@@ -100,8 +100,9 @@ function defaultEnv(): ProbeEnv {
   };
 }
 
-export function probeMedia(env: ProbeEnv = defaultEnv()): ProbeRow[] {
-  return CANDIDATES.map((candidate) => {
+export function probeMedia(env: ProbeEnv = defaultEnv(), ids?: readonly string[]): ProbeRow[] {
+  const candidates = ids ? CANDIDATES.filter(({ id }) => ids.includes(id)) : CANDIDATES;
+  return candidates.map((candidate) => {
     const answer = env.canPlayType(candidate.mime);
     return {
       ...candidate,

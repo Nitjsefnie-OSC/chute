@@ -1,5 +1,6 @@
 import Hls from 'hls.js';
-import { canonicalLanguageTag } from '../../i18n/languages';
+import { canonicalLanguageTag, knownLanguageName } from '../../i18n/languages';
+import { getPlatform } from '../../platform';
 import type {
   AudioInventory,
   EngineError,
@@ -15,6 +16,21 @@ const MAX_MEDIA_RECOVERIES = 2;
 type AudioVideo = HTMLVideoElement & {
   audioTracks?: EventTarget & ArrayLike<{ language: string; enabled: boolean }>;
 };
+
+/** The C1 can drop the leading TrueHD track. Silo's codec list omits TrueHD by policy,
+ * so only the native decoder's answers can corroborate that omission. */
+function canOmitTrueHd(video: HTMLVideoElement, file: AudioInventory): boolean {
+  const first = file.audioTracks[0];
+  if (file.container !== 'mkv' || first?.codec !== 'truehd' || first.default !== true) return false;
+  const platform = getPlatform();
+  if (platform.id !== 'webos' || !platform.isTv || platform.readChromeMajor() !== 79) return false;
+  if (!/^OLED\d\dC1/.test(platform.readModelName?.() ?? '')) return false;
+  const rows = platform.probeMedia(video, ['ac3', 'truehd']);
+  return (
+    rows.find((row) => row.id === 'ac3')?.canPlayType === 'probably' &&
+    rows.find((row) => row.id === 'truehd')?.canPlayType === ''
+  );
+}
 
 export function supportsAudioSelection(): boolean {
   const { AudioTrack } = window as Window & { AudioTrack?: { prototype: object } };
@@ -137,17 +153,22 @@ export class HtmlVideoEngine implements PlayerEngine {
     this.el.src = options.hls && options.nativeUrl ? options.nativeUrl() : url;
   }
 
-  selectAudioTrack(index: number, inventory: AudioInventory): boolean {
+  selectAudioTrack(fileIndex: number, file: AudioInventory): boolean {
     try {
       const list = (this.el as AudioVideo).audioTracks;
-      if (!(list instanceof EventTarget) || list.length !== inventory.length) return false;
-      // Native ids count other streams too. Only use ordinals when the whole list agrees.
+      if (!(list instanceof EventTarget)) return false;
+      const missing = file.audioTracks.length - list.length;
+      if (missing !== 0 && (missing !== 1 || !canOmitTrueHd(this.el, file))) return false;
+      const index = fileIndex - missing;
       const tracks = Array.from(list);
       const target = tracks[index];
       if (!target) return false;
       for (const [i, track] of tracks.entries()) {
-        const expected = canonicalLanguageTag(inventory[i]!.language ?? '');
+        const source = file.audioTracks[i + missing]!;
+        const expected = canonicalLanguageTag(source.language ?? '');
         if (canonicalLanguageTag(track.language) !== expected) return false;
+        // Native ids are the same with or without TrueHD on the C1.
+        if (missing && (source.codec !== 'ac3' || !knownLanguageName(expected, 'en'))) return false;
       }
       // Some decoders disable the other tracks themselves when the target is enabled.
       if (!target.enabled) target.enabled = true;

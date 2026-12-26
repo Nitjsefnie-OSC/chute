@@ -23,6 +23,18 @@ describe('probeMedia', () => {
     expect(rows.find((r) => r.id === 'h264-high-40')).toMatchObject({ canPlayType: '', mse: true });
   });
 
+  it('asks the native decoder only about the requested AC-3 and TrueHD codecs', () => {
+    const ac3 = 'audio/mp4; codecs="ac-3"';
+    const truehd = 'audio/mp4; codecs="mlpa"';
+    const canPlayType = vi.fn((mime: string) => (mime === ac3 ? 'probably' : ''));
+    const rows = probeMedia({ canPlayType }, ['ac3', 'truehd']);
+    expect(canPlayType.mock.calls.map(([mime]) => mime).sort()).toEqual([ac3, truehd]);
+    expect(Object.fromEntries(rows.map((row) => [row.id, row.canPlayType]))).toEqual({
+      ac3: 'probably',
+      truehd: '',
+    });
+  });
+
   it.each(['dvh1.05', 'dvhe.05', 'dvh1.08', 'dvhe.08'])(
     'probes Dolby Vision levels 01 through 13 for %s and keeps the level 06 ID',
     (codec) => {
