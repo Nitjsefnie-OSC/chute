@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import Hls from 'hls.js';
 import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -572,6 +573,26 @@ describe('native audio selection on webOS', () => {
     metadata(fallback, ['de']);
     expect(fallback.currentTime).toBe(position);
     expect(fallback.autoplay).toBe(true);
+  });
+
+  it('starts HLS at the queued seek after an audio mismatch without seeking again at metadata', async () => {
+    // Keep the real source configuration, but leave MediaSource and segment requests to the TV.
+    vi.spyOn(Hls, 'isSupported').mockReturnValue(true);
+    vi.spyOn(Hls.prototype, 'attachMedia').mockImplementation(() => {});
+    let start: number | undefined;
+    vi.spyOn(Hls.prototype, 'loadSource').mockImplementation(function (this: Hls) {
+      start = this.config.startPosition;
+    });
+    const { calls, currentVideo, metadata } = await playingSwitch('refused', 'network with seek');
+    expect(calls.replan[1]?.body).toMatchObject({
+      failure: { classification: 'audio_track_mismatch' },
+      selected_tracks: { audio: audio(2) },
+    });
+    expect.soft(start).toBe(103);
+    const fallback = currentVideo()!;
+    fakeVideo(fallback).currentTime = Math.max(0, start ?? 0);
+    metadata(fallback, ['de']);
+    expect(fakeVideo(fallback).seeks).toEqual([]);
   });
 
   it.each([

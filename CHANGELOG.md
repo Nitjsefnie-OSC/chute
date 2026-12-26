@@ -7,6 +7,98 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 generated automatically from the commit messages with [git-cliff](https://git-cliff.org) –
 **do not edit it by hand**.
 
+## [0.10.0] - 2026-12-26
+
+### Added
+
+- **for-you**: The For You tab shows the server's recommendation rows
+- **app**: A screen that fails shows a message with a way on, and failures are recorded on the TV
+- **shell**: The search magnifier stands left of the Home tab, with a larger symbol
+- **player**: A library can be shuffled, and the end screen offers the shuffle's next title
+- **calendar**: The Calendar tab shows a week of releases and airings
+- **for-you**: Watch Tonight suggests one title at a time
+- **settings**: Text size, text weight and high contrast, for this TV
+- **player**: A collection, a series and a season can be shuffled
+- **settings**: "Less motion" stops slides and fades on this TV
+- **player**: Subtitles can be searched and downloaded from the player
+- **calendar**: The head follows the web app: a heading, and the week in one panel
+- **library**: The Collections view has a heading and says how many there are
+- **player**: The menu buttons say what plays: the audio, the subtitle, the quality
+- **player**: Forced and SDH subtitles are named on the button and in the menu
+- **detail**: Subtitles can be searched and downloaded from a title's page
+- **detail**: The picture shows brighter: the shade follows the text column
+- **player**: The bar looks like the web player's: eased scrims, quiet discs
+- **player**: The info panel names what it shows, and its subtitle row reads like the menu
+- **ui**: One shape rule, list rows without frames, and nothing but a card grows with the focus
+
+### Changed
+
+- **roadmap**: The bar's grace period and glass and the settings' selection are confirmed on the TV
+- **roadmap**: The rest of Phase 4 comes in two rounds, with two additions
+- **api**: The specification of 2026-12-26, with the recommendations and the calendar
+- **styles**: Every text size is a multiple of one scale factor
+- **claude**: Tests check behaviour, new screens are shown first, and features stop sharing files
+- **i18n**: The texts are kept in one file per group and language
+- **e2e**: The fake server's routes are kept in one file per part of the app
+- **e2e**: The flows and the reachability walks are kept in one file per part of the app
+- Where a feature's texts, e2e flows and fake routes live now
+- **profiles**: Leaving a profile drops every read but the server's own
+- The magnifier stands before the Home tab
+- The round for v0.10.0 and its design round, and three rules from it
+- Timer counts give way to checks of what happens
+- **tools**: The changelog helper's release test starts fewer processes and has a limit that fits a full run
+- V0.10.0 is the released state in the roadmap and the README
+
+### Fixed
+
+- **calendar**: Room between the day strip and the first day's heading
+- **shell**: Every profile that opens gets a new shell memory
+- **cards**: Badges that do not fit are left out whole instead of overlapping
+- **player**: The bar's focus is a soft wash, and nothing in it grows
+- **player**: The Quality button reads "Auto" in German, which leaves the bar's labels room
+
+## [0.9.3] - 2026-12-26
+
+### Changed
+
+- **roadmap**: V0.9.2 is released and the user reports it working on the test TV (#20)
+- **roadmap**: The HLS start position, and what the server's log said about the marker
+- **claude**: A fault has an issue before it is fixed, and a pull request has one topic
+- **claude**: No link to a Claude session in commits, pull requests and issues
+- **roadmap**: The HLS start position is confirmed on the TV
+
+### Fixed
+
+- **search**: Keep results visible below the top bar on webOS 6 (#18)
+- **player**: An HLS stream starts loading where it is to play, not at the beginning of its playlist
+
+## [0.9.2] - 2026-12-26
+
+### Changed
+
+- **roadmap**: The transport marker is built, the store round is on hold
+- **roadmap**: 0.9.2 holds hardening only
+- **claude**: Code stays compact and readable, and a fix replaces before it adds
+- **player**: One owner of a load in the recovery, in place of three flags
+- **player**: One record per load, and what ran for a replaced load or session ends with it
+- **player**: One place holds a waiting seek and a Restore, and one rule says when they are due
+- **player**: One session epoch says whether a late answer is still wanted, and the freeze count lives in the load
+- **roadmap**: The player hardening for 0.9.2, and where a reconnect differs from the web player
+
+### Fixed
+
+- **player**: A player that a quality or track change replaced can no longer restart the new transcode
+- **player**: A player that fails while a change is under way is recovered when the change brought no new stream
+- **player**: A seek or a Restore asked while a failed stream is recovered waits for the stream the recovery brings
+- **player**: A seek that waits for a stream survives that stream's failure, and counts as the position at once
+- **player**: Before the first frame, the position follows every seek the player takes, and a reconnect ends when a picked stream plays
+- **player**: A late answer no longer acts on a playback that was stopped, restarted or is being recovered
+- **player**: A seek during a reconnect, or one the server did not take before the stream died, is where the stream comes back
+- **player**: A seek that waits is where the next request for the playback goes
+- **player**: The position the app reports is the player's own, as Silo's web player reports it
+- **playback**: Preserve HDR fallback and measure Dolby Vision levels on webOS (#5)
+- **player**: A reconnect keeps a seek made since it began, and a lost session starts anew where the viewer is by now
+
 ## [0.9.1] - 2026-12-25
 
 ### Changed
