@@ -28,6 +28,7 @@ import deServers from './de/servers.json';
 import deSettings from './de/settings.json';
 import deShell from './de/shell.json';
 import deSignIn from './de/signIn.json';
+import deSubtitleSearch from './de/subtitleSearch.json';
 import deWatchTonight from './de/watchTonight.json';
 import enBoxset from './en/boxset.json';
 import enCalendar from './en/calendar.json';
@@ -59,6 +60,7 @@ import enServers from './en/servers.json';
 import enSettings from './en/settings.json';
 import enShell from './en/shell.json';
 import enSignIn from './en/signIn.json';
+import enSubtitleSearch from './en/subtitleSearch.json';
 import enWatchTonight from './en/watchTonight.json';
 
 /*
@@ -98,6 +100,7 @@ export const de = {
   ...deSettings,
   ...deShell,
   ...deSignIn,
+  ...deSubtitleSearch,
   ...deWatchTonight,
 };
 
@@ -132,5 +135,6 @@ export const en = {
   ...enSettings,
   ...enShell,
   ...enSignIn,
+  ...enSubtitleSearch,
   ...enWatchTonight,
 };

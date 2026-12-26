@@ -27,7 +27,7 @@ export interface PlaybackOptions {
   upNext?: { autoPlay?: boolean; rich?: boolean };
 }
 
-export const playbackArea: Area = (options) => {
+export const playbackArea: Area = (options, { storedSubtitles }) => {
   // The plan's tracks for `playerTracks`; the replan after a subtitle pick keeps them.
   const playerTracksPlan = options.playerTracks
     ? {
@@ -50,10 +50,10 @@ export const playbackArea: Area = (options) => {
           ],
         },
       }
-    : {};
+    : { subtitle: { mode: 'off', inventory: [] } };
   return {
     recordedBodies: /^\/api\/v2\/playback\/(start|e2e-session\/replan)$/,
-    answer({ route, send, sendFile }) {
+    answer({ route, body, send, sendFile }) {
       switch (route) {
         case 'GET /api/v2/playback/capabilities':
           return send(200, {
@@ -101,7 +101,21 @@ export const playbackArea: Area = (options) => {
                   }),
             },
           });
-        case 'POST /api/v2/playback/e2e-session/replan':
+        case 'POST /api/v2/playback/e2e-session/replan': {
+          const embedded = playerTracksPlan.subtitle.inventory;
+          const stored = storedSubtitles.map((label, index) => ({
+            combined_index: embedded.length + index,
+            default: false,
+            delivery: 'sidecar',
+            forced: false,
+            hearing_impaired: false,
+            language: 'de',
+            label,
+            source: 'downloaded',
+            stored_subtitle_id: index + 1,
+            track_id: `sub-stored-${index + 1}`,
+            codec: 'srt',
+          }));
           return send(200, {
             outcome: 'playable',
             protocol_version: 3,
@@ -113,6 +127,14 @@ export const playbackArea: Area = (options) => {
               session_id: 'e2e-session',
               selected_tracks: options.subtitleOn ? { subtitle: { id: 'sub-1', index: 0 } } : {},
               ...playerTracksPlan,
+              // With a stored subtitle the plan plays the tracks it was asked for.
+              ...(stored.length > 0
+                ? {
+                    selected_tracks: (JSON.parse(body) as { selected_tracks: unknown })
+                      .selected_tracks,
+                    subtitle: { mode: 'off', inventory: [...embedded, ...stored] },
+                  }
+                : {}),
               effective_recipe: { bitrate_kbps: 5000 },
               degradation_warnings: [],
               available_qualities: [{ label: '1080p', preserves_source: false }],
@@ -121,6 +143,7 @@ export const playbackArea: Area = (options) => {
               timeline: { player_start_seconds: 0, timeline_offset_seconds: 0 },
             },
           });
+        }
         case 'POST /api/v2/playback/e2e-session/progress':
           return send(200, { outcome: 'applied' });
         case 'DELETE /api/v2/playback/e2e-session':

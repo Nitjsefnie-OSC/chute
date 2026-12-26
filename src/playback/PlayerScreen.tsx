@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { suspendWheel, useBackHandler } from '../app/nav';
 import { Button, Screen } from '../app/ui';
+import { useNotify } from '../app/notice';
 import { useSilo } from '../app/SiloContext';
 import { useLanguage, useT, type MessageKey } from '../i18n';
 import { SubtitleAppearanceDialog } from '../features/settings/SubtitleAppearanceDialog';
+import { useSubtitleProviders } from '../features/subtitleSearch/queries';
+import { SubtitleSearchDialog } from '../features/subtitleSearch/SubtitleSearchDialog';
 import {
   useProfileSetting,
   useProfileSettings,
@@ -30,6 +33,7 @@ import {
   subtitleRows,
   tracksForAudioPick,
   tracksForSubtitlePick,
+  type InventoryItem,
   type TrackText,
 } from './menus/trackMenus';
 import { isPopover, MENU_ORDER, usePanelState, type PanelState } from './menus/usePanelState';
@@ -59,6 +63,8 @@ import type { Heading, MediaFacts, PreviewFacts, Plan, SessionFailure } from './
 
 /** How long the hint about a quality that did not play stays on screen. */
 export const QUALITY_NOTICE_MS = 4_000;
+/** How long the notice about a downloaded subtitle that does not play stays on screen. */
+const SUBTITLE_NOTICE_MS = 4_000;
 /** How long the buffering notices ("Quality lowered", "can't go lower") stay on screen. */
 export const BUFFERING_NOTICE_MS = 5_000;
 
@@ -260,6 +266,17 @@ export function PlayerScreen({
     return () => clearTimeout(handle);
   }, [noticeId]);
   const shownNotice = bufferingNotice && bufferingNotice.id !== goneNotice ? bufferingNotice : null;
+  // Asked here and not in the playing view, which every load mounts anew.
+  const searchOffered = useSubtitleProviders();
+  const notify = useNotify();
+  // A downloaded subtitle does not play (the new plan lacks it, or the viewer picked another one),
+  // or its download failed after the dialog was closed.
+  const [subtitleNotice, setSubtitleNotice] = useState<MessageKey | null>(null);
+  useEffect(() => {
+    if (!subtitleNotice) return undefined;
+    const handle = setTimeout(() => setSubtitleNotice(null), SUBTITLE_NOTICE_MS);
+    return () => clearTimeout(handle);
+  }, [subtitleNotice]);
   // A message from the server; like the notices above it outlives the playing view.
   const serverNoticeShown = useServerNoticeShown(playback.serverNotice);
   // A server end that carries nothing to read (no administrator, no message) leaves as Back does.
@@ -345,6 +362,12 @@ export function PlayerScreen({
         panel={panel}
         subtitleDelay={subtitleDelay}
         trackPrefs={trackPrefs}
+        searchOffered={searchOffered}
+        onSubtitleNotice={(key) => {
+          setSubtitleNotice(key);
+          // The app's notice is quiet over the player; it shows when the viewer has left it.
+          notify(t(key));
+        }}
         started={started}
         onStarted={markStarted}
         contentId={contentId}
@@ -363,6 +386,11 @@ export function PlayerScreen({
       {notice && !postRoll ? (
         <p className="player-notice" role="status" data-testid="player-quality-notice">
           {t('player.menu.quality.unavailable')}
+        </p>
+      ) : null}
+      {subtitleNotice && !postRoll ? (
+        <p className="player-notice subtitle-notice" role="status">
+          {t(subtitleNotice)}
         </p>
       ) : null}
       {shownNotice && !postRoll ? (
@@ -437,6 +465,8 @@ function PlayingView({
   panel,
   subtitleDelay,
   trackPrefs,
+  searchOffered,
+  onSubtitleNotice,
   started,
   onStarted,
   contentId,
@@ -463,6 +493,10 @@ function PlayingView({
   panel: PanelState;
   subtitleDelay: ReturnType<typeof useSubtitleDelay>;
   trackPrefs: TrackPrefWriter;
+  /** The server can search its subtitle providers. */
+  searchOffered: boolean;
+  /** Says what became of a download that does not play. */
+  onSubtitleNotice(key: MessageKey): void;
   started: boolean;
   onStarted(): void;
   contentId: string;
@@ -520,12 +554,15 @@ function PlayingView({
   // The appearance dialog over the player; the Subtitles menu under it stays open, so the overlay
   // stays up and the video keeps playing.
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  // The subtitle search, over the player in the same way.
+  const [searchOpen, setSearchOpen] = useState(false);
   const knowsAppearance = useServerKnowsSetting('playback.subtitle_appearance');
   const total = plan.source.duration_seconds;
   const popoverOpen = isPopover(panel.open);
 
   // The menu buttons the playing file has something for, in the order of the row. Audio needs a
-  // choice between tracks; Subtitles has the delay besides the tracks, so any subtitle is enough.
+  // choice between tracks; Subtitles has the delay besides the tracks, so any subtitle is enough,
+  // and the search finds one where there is none.
   const qualities = useMemo(
     () => qualityMenu(plan, quality, activeQualityFeature),
     [plan, quality, activeQualityFeature],
@@ -534,7 +571,7 @@ function PlayingView({
   const hasChapters = previews.chapters.length > 0;
   const hasAudio = media.audioTracks.length > 1;
   // A plan that leaves `subtitle` out (the schema requires it; a partial server may not) has none.
-  const hasSubtitles = (plan.subtitle?.inventory?.length ?? 0) > 0;
+  const hasSubtitles = searchOffered || (plan.subtitle?.inventory?.length ?? 0) > 0;
   const menus = useMemo(
     () =>
       MENU_ORDER.filter(
@@ -636,7 +673,7 @@ function PlayingView({
   const controls = usePlayerControls({
     engine,
     started,
-    locked: postRoll,
+    locked: postRoll || searchOpen,
     paused,
     buffering,
     position,
@@ -811,6 +848,9 @@ function PlayingView({
   };
   // Where a pick is remembered: the episode's series, else the movie.
   const prefKey = trackPrefKey(media, contentId);
+  const saveSubtitle = (item: InventoryItem | null) => {
+    if (prefKey) void trackPrefs.subtitle(prefKey, item);
+  };
   let popover = null;
   if (panel.open === 'audio') {
     popover = (
@@ -833,13 +873,12 @@ function PlayingView({
         offChecked={plan.selected_tracks.subtitle === undefined}
         delayMs={subtitleDelay.delayMs}
         pick={(item) => playback.trackChange(tracksForSubtitlePick(plan, item), 'subtitle')}
-        save={(item) => {
-          if (prefKey) void trackPrefs.subtitle(prefKey, item);
-        }}
+        save={saveSubtitle}
         onDelay={subtitleDelay.nudge}
         onDelayReset={subtitleDelay.reset}
         onApplied={() => panel.finish('subtitles')}
         onAppearance={knowsAppearance ? () => setAppearanceOpen(true) : undefined}
+        onSearch={searchOffered ? () => setSearchOpen(true) : undefined}
         remember={panel.remember}
         recall={panel.recall}
         onSide={controls.menuSide}
@@ -945,6 +984,27 @@ function PlayingView({
       />
       {appearanceOpen ? (
         <SubtitleAppearanceDialog onClose={() => setAppearanceOpen(false)} />
+      ) : null}
+      {searchOpen && !postRoll ? (
+        <SubtitleSearchDialog
+          mediaFileId={media.fileId}
+          language={settings.values['playback.subtitle_language']?.trim() || lang}
+          onDownload={() => {
+            const play = playback.subtitleDownload();
+            return (storedId) => {
+              if (storedId === null) return onSubtitleNotice('subtitleSearch.downloadFailed');
+              void play(storedId).then((item) => {
+                // It plays like a pick in the menu, and is remembered like one.
+                if (item) saveSubtitle(item);
+                else onSubtitleNotice('subtitleSearch.downloaded');
+              });
+            };
+          }}
+          onClose={(downloaded) => {
+            setSearchOpen(false);
+            if (downloaded) controls.closeMenu();
+          }}
+        />
       ) : null}
       {bufferingOffer && bufferingPill.visible ? (
         <BufferingPill

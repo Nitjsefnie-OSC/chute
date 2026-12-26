@@ -24,6 +24,7 @@ import './styles/calendar.css';
 import './styles/watch-tonight.css';
 import './styles/player-menus.css';
 import './styles/subtitle-dialog.css';
+import './styles/subtitle-search.css';
 
 recordWindowFailures();
 

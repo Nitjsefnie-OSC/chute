@@ -19,6 +19,7 @@ import { playbackArea, type PlaybackOptions } from './fake/playback.ts';
 import { recommendationsArea } from './fake/recommendations.ts';
 import { settingsArea, type SettingsOptions } from './fake/settings.ts';
 import { shuffleArea, type ShuffleOptions } from './fake/shuffle.ts';
+import { subtitleSearchArea, type SubtitleSearchOptions } from './fake/subtitleSearch.ts';
 import { themesArea, type ThemeOptions } from './fake/themes.ts';
 import { translationArea, type TranslationOptions } from './fake/translation.ts';
 import { watchArea, type WatchOptions } from './fake/watch.ts';
@@ -68,6 +69,7 @@ export interface FakeOptions
     PlaybackOptions,
     SettingsOptions,
     ShuffleOptions,
+    SubtitleSearchOptions,
     ThemeOptions,
     TranslationOptions,
     WatchOptions,
@@ -99,6 +101,7 @@ const AREAS: Area[] = [
   recommendationsArea,
   settingsArea,
   shuffleArea,
+  subtitleSearchArea,
   themesArea,
   translationArea,
   watchTonightArea,
@@ -120,6 +123,7 @@ export async function startFakeSilo(
     watched: new Set(),
     profileSettings: new Map(),
     translated: false,
+    storedSubtitles: [],
   };
   const areas = AREAS.map((area) => area(options, context));
   const seen: Seen[] = [];
