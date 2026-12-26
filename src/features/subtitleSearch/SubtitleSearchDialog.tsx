@@ -15,7 +15,7 @@ import { languageName } from '../../i18n/languages';
 import { groupThousands } from '../../i18n/numbers';
 import { ChoiceDialog } from '../detail/ChoiceDialog';
 import { languageOptions, listsRegionalLanguages } from '../settings/languageChoices';
-import { useSettingsRevision } from '../settings/profileSettings';
+import { useProfileSettings, useSettingsRevision } from '../settings/profileSettings';
 import {
   useSubtitleDownload,
   useSubtitleSearch,
@@ -34,17 +34,15 @@ const scoreTone = (score: number) => (score >= 70 ? 'good' : score >= 40 ? 'fair
 
 /**
  * Searches the server's subtitle providers for a media file and downloads one result, over whatever
- * opened it. Back closes it and the focus returns to where it was.
+ * opened it. It starts with the profile's subtitle language, else the app's. Back closes it and the
+ * focus returns to where it was.
  */
 export function SubtitleSearchDialog({
   mediaFileId,
-  language: preselected,
   onDownload,
   onClose,
 }: {
   mediaFileId: string;
-  /** The language the dialog starts with; it is in the list whatever its spelling. */
-  language: string;
   onDownload: OnDownload;
   /** `downloaded`: it closes because a download is through, not by the viewer. */
   onClose: (downloaded: boolean) => void;
@@ -52,6 +50,9 @@ export function SubtitleSearchDialog({
   const t = useT();
   const lang = useLanguage();
   const regional = listsRegionalLanguages(useSettingsRevision());
+  const { values } = useProfileSettings();
+  // It is in the list of languages whatever its spelling.
+  const [preselected] = useState(values['playback.subtitle_language']?.trim() || lang);
   const [language, setLanguage] = useState(preselected);
   const [choosing, setChoosing] = useState(false);
   const search = useSubtitleSearch(mediaFileId);

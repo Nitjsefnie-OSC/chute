@@ -1010,7 +1010,6 @@ function PlayingView({
       {searchOpen && !postRoll ? (
         <SubtitleSearchDialog
           mediaFileId={media.fileId}
-          language={settings.values['playback.subtitle_language']?.trim() || lang}
           onDownload={() => {
             const play = playback.subtitleDownload();
             return (storedId) => {

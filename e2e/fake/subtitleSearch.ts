@@ -1,7 +1,10 @@
 import type { Area } from './area.ts';
 
 export interface SubtitleSearchOptions {
-  /** The server can search subtitle providers, which find twelve subtitles, or none. */
+  /**
+   * The server can search subtitle providers, which find twelve subtitles, or none. Without
+   * `pills`, "Second Title" then has one file, without subtitles.
+   */
   subtitleSearch?: 'results' | 'none';
 }
 
@@ -19,7 +22,7 @@ const RESULTS = Array.from({ length: 12 }, (_, index) => ({
   format: 'srt',
 }));
 
-/** The subtitle providers. A download joins the plans of the playback area. */
+/** The subtitle providers. A download joins the plans of the playback area and the file's list of the watch area. */
 export const subtitleSearchArea: Area = ({ subtitleSearch }, { storedSubtitles }) => ({
   recordedBodies: /^\/api\/v2\/subtitles\/(search|download)$/,
   answer({ route, body, send }) {

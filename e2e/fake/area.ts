@@ -9,7 +9,7 @@ export interface FakeContext {
   profileSettings: Map<string, unknown>;
   /** Whether the translation of "Second Title" was requested; its detail page then carries it. */
   translated: boolean;
-  /** The subtitles downloaded for the playing file, by release name; every plan after that lists them. */
+  /** The subtitles downloaded for the playing file, by release name; every plan after that lists them, and so does the file's own list. */
   storedSubtitles: string[];
 }
 

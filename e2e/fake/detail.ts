@@ -163,7 +163,14 @@ export const detailArea: Area = (options, context) => {
             ...tallMovie,
             ...longMovie,
             ...(options.heroArt ? { backdrop_url: '/img/bd-bright.svg' } : {}),
-            ...(options.pills ? { versions: trackedFiles('m2') } : {}),
+            ...(options.pills
+              ? { versions: trackedFiles('m2') }
+              : options.subtitleSearch
+                ? // A file without subtitles: the search is what the title has.
+                  {
+                    versions: [{ ...trackedFiles('m2')[0], audio_tracks: [], subtitle_tracks: [] }],
+                  }
+                : {}),
             ...(options.translation
               ? context.translated
                 ? { overview: 'Der übersetzte Text.', machine_translated_fields: ['overview'] }

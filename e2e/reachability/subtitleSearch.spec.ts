@@ -1,6 +1,15 @@
 import { expect, type Page } from '@playwright/test';
 import { pressPlayKey, type FakeOptions } from '../fakeSilo.ts';
-import { activate, byKey, RICH, screenTest, setUpAudits } from './harness.ts';
+import {
+  activate,
+  byKey,
+  DIALOG,
+  LARGE_TEXT,
+  openMovie,
+  RICH,
+  screenTest,
+  setUpAudits,
+} from './harness.ts';
 
 setUpAudits();
 
@@ -50,3 +59,29 @@ for (const [state, options, shown] of states) {
     '[data-testid="subtitle-search"]',
   );
 }
+
+/** The subtitle list of a title's page, which ends with the search. */
+async function openList(page: Page) {
+  await openMovie(page);
+  await activate(page, page.getByTestId('pill-subtitles'));
+  await expect(byKey(page, 'detail-subtitle-search')).toHaveCount(1);
+}
+screenTest(
+  'subtitle list with the search on a title page, in large text',
+  { ...LARGE_TEXT, subtitleSearch: 'results' },
+  openList,
+  DIALOG,
+);
+// The dialog's other states are walked over the player.
+screenTest(
+  'subtitle search over a title page',
+  { ...RICH, subtitleSearch: 'results' },
+  async (page) => {
+    await openList(page);
+    await activate(page, byKey(page, 'detail-subtitle-search'));
+    await expect(page.getByRole('button', { name: 'Suchen', exact: true })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('subtitle-result')).toHaveCount(12);
+  },
+  '[data-testid="subtitle-search"]',
+);

@@ -23,8 +23,8 @@ const INTRO_MARKERS = {
   intro: { start_seconds: 10, end_seconds: 60, source: 'scanner', confidence: 0.9 },
 } as const;
 
-export const watchArea: Area = (options) => ({
-  recordedBodies: /^\/api\/v2\/audio-prefs\//,
+export const watchArea: Area = (options, { storedSubtitles }) => ({
+  recordedBodies: /^\/api\/v2\/(audio|subtitle)-prefs\//,
   answer({ method, path, send, sendNothing }) {
     const watch = /^\/api\/v2\/watch\/(.+)$/.exec(path);
     if (method === 'GET' && watch) {
@@ -147,25 +147,30 @@ export const watchArea: Area = (options) => ({
     }
     // The downloaded subtitles of a file, and the remembered tracks of a title.
     const stored = /^\/api\/v2\/subtitles\/[\w-]+$/.test(path);
-    if (options.pills && method === 'GET' && stored) {
+    if ((options.pills || options.subtitleSearch) && method === 'GET' && stored) {
+      const subtitle = (id: string, language: string, release: string) => ({
+        id,
+        media_file_id: path.split('/').pop(),
+        language,
+        format: 'srt',
+        provider: 'opensubtitles',
+        release_name: release,
+        hearing_impaired: false,
+        score: 90,
+        created_at: '2026-01-01T00:00:00.000Z',
+        timing: { offset_ms: 0, scale: 1 },
+      });
       return send(200, {
         subtitles: [
-          {
-            id: '7',
-            media_file_id: path.split('/').pop(),
-            language: 'es',
-            format: 'srt',
-            provider: 'opensubtitles',
-            release_name: 'Second.Title.2021.WEB',
-            hearing_impaired: false,
-            score: 90,
-            created_at: '2026-01-01T00:00:00.000Z',
-            timing: { offset_ms: 0, scale: 1 },
-          },
+          ...(options.pills ? [subtitle('7', 'es', 'Second.Title.2021.WEB')] : []),
+          ...storedSubtitles.map((release, index) => subtitle(String(index + 1), 'de', release)),
         ],
       });
     }
-    if (options.pills && /^\/api\/v2\/(audio-prefs|subtitle-prefs)\/[\w-]+$/.test(path)) {
+    if (
+      (options.pills || options.subtitleSearch) &&
+      /^\/api\/v2\/(audio-prefs|subtitle-prefs)\/[\w-]+$/.test(path)
+    ) {
       return sendNothing();
     }
     return false;

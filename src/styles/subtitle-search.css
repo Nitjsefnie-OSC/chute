@@ -1,4 +1,4 @@
-/* The subtitle search (player): a dialog whose results scroll under its controls. */
+/* The subtitle search (player, detail page): a dialog whose results scroll under its controls. */
 .subtitle-search {
   display: flex;
   flex-direction: column;
