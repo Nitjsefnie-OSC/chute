@@ -398,6 +398,11 @@ test('cards: a Home row card shows the profile badges top left and the watch sta
   await expect(badges.nth(1).locator('svg')).toHaveCount(0);
   await expect(badges.nth(2).locator('svg')).toHaveCount(1);
   await expect(first.locator('.badge-stack-bottom-left .badge')).toHaveText('BluRay');
+  // At the default text size the lower wide card has room for the full set too.
+  const wide = page.getByRole('button', { name: /Second Title/ }).first();
+  await expect(wide.locator('.badge')).toHaveText(['4K', 'DV HDR10+', 'DTS-HD', 'BluRay']);
+  for (const badge of await wide.locator('.badge').all())
+    await expect(badge).toBeInViewport({ ratio: 1 });
   // They read as upper case, in at least 20 px.
   const look = await badges.first().evaluate((el) => {
     const style = el.ownerDocument.defaultView!.getComputedStyle(el);

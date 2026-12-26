@@ -1,5 +1,5 @@
 import type { Area } from './area.ts';
-import { featuredSection } from './titles.ts';
+import { featuredSection, FULL_BADGES } from './titles.ts';
 
 /** Home's sections, and what its cards write. */
 export interface HomeOptions {
@@ -112,7 +112,7 @@ export const homeArea: Area = (options, { watched }) => {
                       ? { progress_updated_at: '2026-01-02T03:04:05.000Z', ...cardState('m2') }
                       : {}),
                     ...(options.heroArt ? { backdrop_url: '/img/bd-card.svg' } : {}),
-                    ...(options.badges ? { overlay_summary: { resolution: '2160p' } } : {}),
+                    ...(options.badges ? FULL_BADGES : {}),
                   },
                   ...(options.rewatch
                     ? [
@@ -206,6 +206,7 @@ export const homeArea: Area = (options, { watched }) => {
                     title: 'Third Title',
                     type: 'movie',
                     year: 2020,
+                    ...(options.badges ? FULL_BADGES : {}),
                     ...cardState('m3'),
                   },
                 ],

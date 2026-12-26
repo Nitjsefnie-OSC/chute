@@ -22,7 +22,8 @@ export interface SettingsOptions {
    * The server speaks the settings contract (nothing stored for the card overlays, the server-wide
    * defaults apply) and its titles carry what the badges show: "First Title" (m1) is a watched
    * 1080p Dolby Vision BluRay with EAC3 audio, "A Show" (s1) is a started series with three
-   * episodes left, and every movie of the Browse view has a resolution.
+   * episodes left, every movie of the Browse view has a resolution, and "Second Title" (m2) and
+   * "Third Title" (m3) on Home have the full set.
    */
   badges?: boolean;
   /**
@@ -126,8 +127,24 @@ export const settingsArea: Area = (options, { profileSettings }) => {
           if (settingsUnknown) return send(404, { title: 'not found', status: 404 });
           return send(200, {
             enabled: true,
-            // The pill preset prefers glyphs, and no item says otherwise.
-            defaults: JSON.stringify({ version: 2, preset: 'pill', order: [], items: {} }),
+            // The pill preset prefers glyphs, and no item says otherwise. In large text the corners
+            // of the foot and the edges have their badges too.
+            defaults: JSON.stringify({
+              version: 2,
+              preset: 'pill',
+              order: [],
+              items: options.largeText
+                ? Object.fromEntries(
+                    [
+                      'content_rating',
+                      'rating_imdb',
+                      'rating_tmdb',
+                      'rating_rt',
+                      'show_status',
+                    ].map((id) => [id, { enabled: true }]),
+                  )
+                : {},
+            }),
             image_uploads_available: false,
             images: [],
             quick_actions_default: 'both',

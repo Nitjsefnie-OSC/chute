@@ -5,7 +5,8 @@ import type { Page } from '@playwright/test';
  * out of its own box, and two texts drawn over each other. An ellipsis is no fault, and neither is
  * what a scrolling area cuts at its edge. Then those of the rows and grids, which are placed by
  * arithmetic and not by the text: a card that hangs out of its row, grid rows that close up, and a
- * page that scrolls to somewhere else than the start of what has the focus.
+ * page that scrolls to somewhere else than the start of what has the focus. Last the badges on the
+ * pictures: each is whole or not there, and nothing lies over it.
  */
 export const textFaults = (page: Page) =>
   page.locator('body').evaluate((body) => {
@@ -45,7 +46,12 @@ export const textFaults = (page: Page) =>
     const texts = document.createTreeWalker(body, 4 /* NodeFilter.SHOW_TEXT */);
     for (let node = texts.nextNode(); node; node = texts.nextNode()) {
       const el = node.parentElement!;
-      if (!node.nodeValue!.trim() || el.closest('.visually-hidden, script, style') || !drawn(el))
+      // A badge is checked as a whole, below.
+      if (
+        !node.nodeValue!.trim() ||
+        el.closest('.visually-hidden, .badge-stack, script, style') ||
+        !drawn(el)
+      )
         continue;
       const name = `"${node.nodeValue!.trim().slice(0, 40)}" (${el.className || el.tagName})`;
       const range = document.createRange();
@@ -149,6 +155,33 @@ export const textFaults = (page: Page) =>
         if (bottom < innerHeight - 1 && caption.top < bottom && caption.bottom > bottom + 1)
           faults.push('a grid is lower than its rows');
       }
+    }
+    for (const layer of body.querySelectorAll<Element>('.card-badges')) {
+      const art = layer.closest('.card-art')!;
+      const taken = boxes('.card-progress, .watch-status, .card-pill', art);
+      const badges = [...layer.querySelectorAll<Element>('.badge')];
+      let shown = 0;
+      for (const badge of badges) {
+        const name = `the badge "${badge.textContent}"`;
+        const box = badge.getBoundingClientRect();
+        const stack = badge.parentElement!;
+        const picture = art.getBoundingClientRect();
+        const clip =
+          getComputedStyle(stack).overflowY === 'visible'
+            ? picture
+            : cut(picture, stack.getBoundingClientRect());
+        const seen = cut(box, clip);
+        // Left out, because the picture has no room for it.
+        if (seen.right - seen.left < 1 || seen.bottom - seen.top < 1) continue;
+        shown += 1;
+        if (seen.right - seen.left < box.width - 1 || seen.bottom - seen.top < box.height - 1)
+          faults.push(`${name} is cut`);
+        const under = taken.map((other) => cut(box, other));
+        if (under.some((both) => both.right - both.left > 1 && both.bottom - both.top > 1))
+          faults.push(`${name} touches another badge or mark`);
+        taken.push(box);
+      }
+      if (badges.length > 0 && shown === 0) faults.push('a card shows none of its badges');
     }
     const focus = document.activeElement;
     const block = focus?.closest('.search-page')

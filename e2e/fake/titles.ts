@@ -48,6 +48,21 @@ export const asCard = (movie: FakeTitle, badges = false) => ({
   ...(badges ? { overlay_summary: { resolution: '2160p' } } : {}),
 });
 
+/** A title whose file has everything the badges show, as a real library's do. */
+export const FULL_BADGES = {
+  overlay_summary: {
+    resolution: '2160p',
+    hdr: 'DV HDR10+',
+    audio: 'DTS-HD',
+    release_type: 'BluRay',
+  },
+  content_rating: 'PG-13',
+  rating_imdb: 7.9,
+  rating_tmdb: 8.1,
+  rating_rt_critic: 91,
+  show_status: 'ended',
+};
+
 /** The featured section of Home or of the Movies library: the first three titles as slides. */
 export const featuredSection = (id: string) => ({
   id,

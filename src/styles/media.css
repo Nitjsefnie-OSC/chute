@@ -267,73 +267,114 @@
 
 /* The profile's overlay badges (CardBadges): stacks in three corners and rails on the two edges,
    all in one look, 20 px text (LG checklist). The top right belongs to .watch-status, so there is
-   no stack for it. Nothing here takes focus or the pointer. */
+   no stack for it. Nothing here takes focus or the pointer.
+   One grid over the picture, so nothing in it can overlap: the foot takes the height it needs, the
+   top stack what is left of it, and the rails the rest. The corners of the foot share the width,
+   and so do the rails. Every badge brings the space under it, hence 4 px at the foot and not 8. */
 .card-badges {
   position: absolute;
-  inset: 0;
+  top: 8px;
+  right: 8px;
+  bottom: 4px;
+  left: 8px;
   z-index: 2;
+  display: grid;
+  grid-template-rows: minmax(0, max-content) minmax(0, 1fr) auto;
+  grid-template-columns: repeat(2, minmax(0, max-content));
+  justify-content: space-between;
   pointer-events: none;
 }
 
+/* A card with a progress bar (10 px from the foot, 8 px high): the badges end above it. */
+.card-badges-raised {
+  bottom: 22px;
+}
+
+/* The marker of a box set's current film: the badges end above it. */
+.card-pill-foot + .card-badges {
+  bottom: calc(16px + 26px * var(--text-scale));
+}
+
 .badge-stack {
-  position: absolute;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  align-items: flex-start;
+  max-width: 100%;
+}
+
+/* These give way to the foot. A badge that does not fit wraps into a second column, which the
+   margin puts past the edge that cuts: the last ones go first, and each goes whole. The empty first
+   item lets even the first badge wrap. */
+.badge-stack-top-left,
+.badge-stack-left-edge,
+.badge-stack-right-edge {
+  flex-wrap: wrap;
+  overflow: hidden;
+}
+
+.badge-stack-top-left::before,
+.badge-stack-left-edge::before,
+.badge-stack-right-edge::before {
+  content: '';
+}
+
+.badge-stack-top-left::before,
+.badge-stack-top-left > .badge,
+.badge-stack-left-edge::before,
+.badge-stack-left-edge > .badge {
+  margin-right: 100%;
 }
 
 .badge-stack-top-left {
-  top: 8px;
-  left: 8px;
-  align-items: flex-start;
-  /* Leaves the corner of the watch status free. */
-  max-width: calc(100% - 64px);
-}
-
-.badge-stack-bottom-left,
-.badge-stack-bottom-right {
-  bottom: 8px;
-  max-width: calc(100% - 16px);
-}
-
-/* Both bottom corners in use: each gets half of the width, a long badge is cut with an ellipsis. */
-.card-badges-split .badge-stack-bottom-left,
-.card-badges-split .badge-stack-bottom-right {
-  max-width: calc(50% - 12px);
-}
-
-.badge-stack-bottom-left {
-  left: 8px;
-  align-items: flex-start;
-}
-
-.badge-stack-bottom-right {
-  right: 8px;
-  align-items: flex-end;
+  grid-row: 1;
+  grid-column: 1 / -1;
+  /* All of the width but the corner of the watch status, without a say in the columns' widths. */
+  width: 0;
+  min-width: calc(100% - 48px);
 }
 
 .badge-stack-left-edge,
 .badge-stack-right-edge {
-  top: 50%;
-  gap: 8px;
-  max-width: calc(100% - 16px);
-  transform: translateY(-50%);
+  grid-row: 2;
+  justify-content: center;
 }
 
-.badge-stack-left-edge {
-  left: 8px;
-  align-items: flex-start;
+.badge-stack-bottom-left,
+.badge-stack-bottom-right {
+  grid-row: 3;
+  align-self: end;
+}
+
+.badge-stack-left-edge,
+.badge-stack-bottom-left {
+  grid-column: 1;
+  justify-self: start;
+}
+
+.badge-stack-right-edge,
+.badge-stack-bottom-right {
+  grid-column: 2;
+  justify-self: end;
+  /* Room to the stack on the left. */
+  max-width: calc(100% - 8px);
+  margin-left: 8px;
 }
 
 .badge-stack-right-edge {
-  right: 8px;
+  flex-wrap: wrap-reverse;
+}
+
+.badge-stack-right-edge::before,
+.badge-stack-right-edge > .badge {
+  margin-left: 100%;
+}
+
+.badge-stack-bottom-right {
   align-items: flex-end;
 }
 
-/* A card with a progress bar (10 px from the foot, 8 px high): the bottom stacks sit above it. */
-.card-badges-raised .badge-stack-bottom-left,
-.card-badges-raised .badge-stack-bottom-right {
-  bottom: 26px;
+.badge-stack > .badge {
+  margin-bottom: 4px;
 }
 
 .badge {
