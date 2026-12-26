@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { activate, byKey, DIALOG, RICH, screenTest, setUpAudits, tab } from './harness.ts';
+import { activate, byKey, DIALOG, RICH, screenTest, setUpAudits } from './harness.ts';
 
 setUpAudits();
 
@@ -23,10 +23,6 @@ screenTest(
   DIALOG,
 );
 
-screenTest('placeholder tab', RICH, async (page) => {
-  await activate(page, tab(page, 'Kalender'));
-  await expect(page.getByTestId('coming-soon')).toBeVisible();
-});
 screenTest(
   'avatar menu, launch choices',
   RICH,

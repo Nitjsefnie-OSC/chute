@@ -13,8 +13,5 @@
   "shell.menu.launch": "Profile at launch",
   "shell.menu.switchServer": "Switch server",
   "shell.menu.signOut": "Sign out",
-  "shell.comingSoon.title": "Coming soon",
-  "shell.comingSoon.text": "This page arrives in a later version.",
-  "shell.comingSoon.home": "Go to Home",
   "shell.menu.settings": "Settings"
 }

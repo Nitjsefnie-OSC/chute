@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { toApiError, type SiloClient } from '../../api/client';
 import type { components, operations } from '../../api/generated/schema';
-import { SiloApiError } from '../../api/problem';
+import { lacksRoute } from '../../api/problem';
 import { useSilo } from '../../app/SiloContext';
 import { gridImageQuery, imageSlots } from '../../ui/media';
 
@@ -28,8 +28,6 @@ export function isRecommendationKind(kind: string | undefined): kind is Recommen
   return kind !== undefined && Object.hasOwn(KINDS, kind);
 }
 
-const lacksPage = (error: Error | null) => error instanceof SiloApiError && error.status === 404;
-
 /** The rows of the For You page, in the server's order. */
 export function useDiscover() {
   const { client, baseUrl, session } = useSilo();
@@ -38,7 +36,7 @@ export function useDiscover() {
     queryKey: ['recommendations', 'discover', baseUrl, profileId],
     staleTime: RECOMMENDATIONS_FRESH_MS,
     // A server without the page is not asked again: every new read would show the tab until it fails.
-    enabled: (query) => !lacksPage(query.state.error),
+    enabled: (query) => !lacksRoute(query.state.error),
     queryFn: async () => {
       const { data, error, response } = await client.GET('/api/v2/recommendations/discover', {
         // Every row draws posters, and an episode there shows its series poster.
@@ -50,12 +48,9 @@ export function useDiscover() {
   });
 }
 
-/**
- * Whether the For You tab is drawn. No capability says it, so the page's own read does: only a 404
- * takes the tab away. The shell asks when it opens, so the page opens from the cache.
- */
+/** Whether the For You tab is drawn: the page's own read tells. */
 export function useForYouOffered(): boolean {
-  return !lacksPage(useDiscover().error);
+  return !lacksRoute(useDiscover().error);
 }
 
 /** The genres and directors the profile likes best. */

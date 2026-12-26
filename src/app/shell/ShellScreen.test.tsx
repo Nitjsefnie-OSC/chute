@@ -3,7 +3,7 @@ import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Session } from '../../api/session';
-import { BASE_URL, account } from '../../test/apiFixtures';
+import { BASE_URL, account, problemResponse } from '../../test/apiFixtures';
 import {
   branding,
   catalogItem,
@@ -470,29 +470,6 @@ describe('ShellScreen tab content', () => {
     await pressKey(KEY.down);
     await pressKey(KEY.enter);
     expect(onOpenDetail).toHaveBeenCalledWith({ itemId: 'h2' });
-  });
-
-  it('Calendar shows a calm placeholder that keeps Up and Down working', async () => {
-    serve();
-    setup();
-    await ready();
-    await goToTab(KEY.right, 4, 'calendar');
-    expect(screen.getByTestId('coming-soon')).toHaveTextContent('Coming soon');
-    await pressKey(KEY.down);
-    expect(screen.getByRole('button', { name: 'Go to Home' })).toHaveFocus();
-    await pressKey(KEY.up);
-    expect(tab('Calendar')).toHaveFocus();
-  });
-
-  it('the placeholder button leads to Home', async () => {
-    serve();
-    setup();
-    await ready();
-    await goToTab(KEY.right, 4, 'calendar');
-    await pressKey(KEY.down);
-    await pressKey(KEY.enter);
-    await waitFor(() => expect(shown()).toBe('home'));
-    expect(tab('Home')).toHaveFocus();
   });
 
   it('keeps the selected tab and its focus in the memory for the next visit', async () => {
@@ -1010,12 +987,11 @@ describe('ShellScreen search', () => {
     expect(screen.queryByTestId('exit-dialog')).not.toBeInTheDocument();
   });
 
-  it('shows the keyboard and the hint instead of the placeholder', async () => {
+  it('shows the keyboard and the hint', async () => {
     serve();
     serveSearch(server, { capabilities: {} });
     setup();
     await openSearch();
-    expect(screen.queryByTestId('coming-soon')).toBeNull();
     expect(screen.getByTestId('search-keyboard')).toBeInTheDocument();
     expect(await screen.findByText('Search Test Server')).toBeInTheDocument();
   });
@@ -1112,7 +1088,7 @@ describe('ShellScreen floating top bar', () => {
     await waitFor(() => expect(bar()).toHaveAttribute('data-hidden', 'false'));
   });
 
-  it('comes back when a key moves the focus onto it, wherever the content is', async () => {
+  it('comes back when a key moves the focus onto it, wherever the content is, and leaves again with it', async () => {
     serve();
     setup();
     await ready();
@@ -1122,53 +1098,8 @@ describe('ShellScreen floating top bar', () => {
     await move(KEY.back);
     expect(tab('Home')).toHaveFocus();
     expect(bar()).toHaveAttribute('data-hidden', 'false');
-  });
-
-  it('leaves a natively scrolled page once it has scrolled, and returns when it is back at the top', async () => {
-    serve();
-    setup();
-    await ready();
-    await goToTab(KEY.right, 4, 'calendar');
     await move(KEY.down);
-    expect(getCurrentFocusKey()).toBe('shell-placeholder');
-    const scrollTo = (y: number) => {
-      Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
-      act(() => {
-        window.dispatchEvent(new Event('scroll'));
-      });
-    };
-    try {
-      scrollTo(300);
-      expect(bar()).toHaveAttribute('data-hidden', 'true');
-      scrollTo(0);
-      expect(bar()).toHaveAttribute('data-hidden', 'false');
-    } finally {
-      Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
-    }
-  });
-
-  it('shows the bar while a key has the focus on it, though the content is still away, and hides it when a key leaves for the content', async () => {
-    serve();
-    setup();
-    await ready();
-    await goToTab(KEY.right, 4, 'calendar');
-    await move(KEY.down);
-    expect(getCurrentFocusKey()).toBe('shell-placeholder');
-    try {
-      Object.defineProperty(window, 'scrollY', { value: 300, configurable: true });
-      act(() => {
-        window.dispatchEvent(new Event('scroll'));
-      });
-      expect(bar()).toHaveAttribute('data-hidden', 'true');
-      await move(KEY.up);
-      expect(tab('Calendar')).toHaveFocus();
-      expect(bar()).toHaveAttribute('data-hidden', 'false');
-      await move(KEY.down);
-      expect(getCurrentFocusKey()).toBe('shell-placeholder');
-      expect(bar()).toHaveAttribute('data-hidden', 'true');
-    } finally {
-      Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
-    }
+    await waitFor(() => expect(bar()).toHaveAttribute('data-hidden', 'true'));
   });
 
   it('is brought back by a pointer in the top edge, and hover on a tab leaves the content where it is', async () => {
@@ -1232,22 +1163,35 @@ describe('ShellScreen floating top bar', () => {
   });
 });
 
-describe('ShellScreen without a For You page on the server', () => {
-  it('drops the tab on a 404, moves a viewer who stands on it to Home, and does not ask again', async () => {
-    serve();
-    const reads = serveForYou(server, { rows: 404 });
-    const memory = new ShellMemory();
-    memory.selectTab('forYou');
-    const { queryClient } = setup({ memory });
-    await waitFor(() => expect(tab('Home')).toHaveFocus());
-    expect(shown()).toBe('home');
-    expect(screen.queryByRole('button', { name: 'For You' })).toBeNull();
-    await act(() => queryClient.invalidateQueries({ queryKey: ['recommendations'] }));
-    expect(screen.queryByRole('button', { name: 'For You' })).toBeNull();
-    expect(reads).toHaveLength(1);
-    await pressKey(KEY.left);
-    expect(tab('Search')).toHaveFocus();
-  });
+describe('ShellScreen without a page on the server', () => {
+  it.each([
+    ['forYou', 'For You', 'recommendations', 'recommendations/discover'],
+    ['calendar', 'Calendar', 'calendar', 'calendar'],
+  ] as const)(
+    'drops the tab %s on a 404, moves a viewer who stands on it to Home, and does not ask again',
+    async (id, name, read, path) => {
+      serve();
+      serveForYou(server);
+      let reads = 0;
+      server.use(
+        http.get(`${BASE_URL}/api/v2/${path}`, () => {
+          reads += 1;
+          return problemResponse('not_found', 404);
+        }),
+      );
+      const memory = new ShellMemory();
+      memory.selectTab(id);
+      const { queryClient } = setup({ memory });
+      await waitFor(() => expect(tab('Home')).toHaveFocus());
+      expect(shown()).toBe('home');
+      expect(screen.queryByRole('button', { name })).toBeNull();
+      await act(() => queryClient.invalidateQueries({ queryKey: [read] }));
+      expect(screen.queryByRole('button', { name })).toBeNull();
+      expect(reads).toBe(1);
+      await pressKey(KEY.left);
+      expect(tab('Search')).toHaveFocus();
+    },
+  );
 
   it('keeps the tab on any other error and hands its focus to Retry, which goes to Home when it finds no page', async () => {
     serve();

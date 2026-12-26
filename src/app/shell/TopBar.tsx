@@ -4,7 +4,6 @@ import { useT } from '../../i18n';
 import { ServerMark } from '../../features/branding/components';
 import { initialOf } from '../../features/branding/branding';
 import { useBranding } from '../../features/branding/queries';
-import { useForYouOffered } from '../../features/forYou/queries';
 import { getPlatform } from '../../platform';
 import { FocusGroup, Focusable, useKeyFocusWithin } from '../nav';
 import { BarClock } from './BarClock';
@@ -16,7 +15,7 @@ import {
   useContentAway,
   useReportBarHidden,
 } from './ShellBar';
-import { AVATAR_KEY, TAB_IDS, TAB_LABELS, tabKey, type TabId } from './tabs';
+import { AVATAR_KEY, TAB_LABELS, tabKey, type TabId } from './tabs';
 
 /** The first engine that draws the glass; older ones get a gradient in its place. */
 const GLASS_CHROME_MAJOR = 120;
@@ -48,6 +47,7 @@ function drawsGlass(): boolean {
  * nav/origin.ts. Otherwise a cursor left at the top would keep the bar shown against the keys.
  */
 export function TopBar({
+  tabs,
   selected,
   initialTab,
   focusAvatar = false,
@@ -55,6 +55,8 @@ export function TopBar({
   onTabPick,
   onAvatar,
 }: {
+  /** The places the server has, in their order. */
+  tabs: readonly TabId[];
   selected: TabId;
   /** The tab (or the magnifier) that takes the focus when the shell opens. */
   initialTab: TabId;
@@ -67,7 +69,6 @@ export function TopBar({
 }) {
   const t = useT();
   const branding = useBranding();
-  const forYouOffered = useForYouOffered();
   const [keyFocused, setKeyFocused] = useState(false);
   const focusWithin = useKeyFocusWithin(setKeyFocused);
   const away = useContentAway();
@@ -122,7 +123,7 @@ export function TopBar({
               <Search size={38} strokeWidth={2.25} />
             </span>
           </Focusable>
-          {TAB_IDS.filter((tab) => tab !== 'forYou' || forYouOffered).map((tab) => (
+          {tabs.map((tab) => (
             <Focusable key={tab} className="tab" {...opens(tab)}>
               {t(TAB_LABELS[tab])}
             </Focusable>

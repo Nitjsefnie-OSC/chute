@@ -1,0 +1,120 @@
+/* ---- Calendar: the week's controls over one row of posters per day ---- */
+.calendar {
+  /* A fixed height: the rows move past the controls by this much. */
+  --calendar-head: 290px;
+}
+
+/* Above the top bar (z-index 5), whose fade would dim it, and gone with the bar the same way, like
+   the heading of For You. */
+.calendar-head {
+  position: relative;
+  z-index: 6;
+  box-sizing: border-box;
+  height: var(--calendar-head);
+  padding: 0 80px;
+  transition:
+    transform var(--transition),
+    opacity var(--transition);
+  will-change: transform, opacity;
+}
+
+/* It lies over the place of the bar then, and must not keep the pointer from it. */
+.calendar-head[data-away='true'] {
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-100%);
+}
+
+.calendar-rows {
+  transition: transform var(--transition);
+}
+
+.calendar-week {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.calendar-week .btn,
+.calendar-days .btn {
+  margin: 0;
+}
+
+.calendar-week .btn[aria-label] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+/* One width for every range, so the buttons beside it stay where they are. */
+.calendar-range {
+  width: 440px;
+  margin: 0;
+  font-weight: 600;
+  text-align: center;
+}
+
+.calendar-week [data-focus-key='calendar-today'] {
+  margin-left: 24px;
+}
+
+/* Like the library's tools beside its views; a long name gives way. */
+.calendar-filters .lib-tool {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: 24px;
+}
+
+.calendar-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  column-gap: 12px;
+  margin-top: 12px;
+}
+
+.calendar-days .calendar-day {
+  position: relative;
+  height: 96px;
+  padding: 0 0 10px;
+  font-weight: 700;
+  line-height: 34px;
+}
+
+.calendar-weekday {
+  display: block;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  line-height: 26px;
+}
+
+.calendar-day[aria-current='date']:not(:focus) {
+  background: var(--chrome-selected);
+  border-color: var(--accent, var(--text-secondary));
+}
+
+.calendar-dot {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+/* Three lines: the title, what the entry is, the time. */
+.calendar-card .card-caption {
+  height: 83px;
+}
+
+/* As written, not in capitals: "Neue Staffel" would not fit across the poster. */
+.calendar-card .badge {
+  text-transform: none;
+}
+
+/* Watched: only the picture steps back, the labels and the tick keep their contrast. */
+.calendar-card-watched .art {
+  opacity: 0.45;
+}

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo } from 'react';
 import { getCurrentFocusKey, setFocus } from '../../app/nav';
-import { useNotify } from '../../app/notice';
+import { useRefreshNotice } from '../../app/notice';
 import { useBarAway } from '../../app/shell/ShellBar';
 import { tabKey } from '../../app/shell/tabs';
 import { Button } from '../../app/ui';
@@ -73,8 +73,9 @@ export function ForYouScreen({
 }: ForYouScreenProps) {
   const t = useT();
   const titleOf = useSectionTitle();
-  const notify = useNotify();
-  const { data, isPending, isRefetchError, errorUpdatedAt, refetch } = useDiscover();
+  const discover = useDiscover();
+  const { data, isPending, refetch } = discover;
+  useRefreshNotice(discover, t('forYou.refreshFailed'));
   const { open, play, menu } = useItemOpener({ onPlay, onOpenDetail });
   const rows = useMemo(
     () =>
@@ -84,14 +85,6 @@ export function ForYouScreen({
   const { activeRow, offset, stack } = useRowStack(rows, memory);
   const away = activeRow > 0;
   useBarAway(away);
-
-  // Each failed refresh is said once; one from before the page was shown is not said at all.
-  const saidAt = useRef(errorUpdatedAt);
-  useEffect(() => {
-    if (!isRefetchError || errorUpdatedAt === saidAt.current) return;
-    saidAt.current = errorUpdatedAt;
-    notify(t('forYou.refreshFailed'));
-  }, [isRefetchError, errorUpdatedAt, notify, t]);
 
   let body;
   if (isPending) {

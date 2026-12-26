@@ -15,6 +15,7 @@ describe('refreshCards', () => {
       'search',
       'progress',
       'recommendations',
+      'calendar',
     ];
     const others = ['settings', 'libraries', 'profiles', 'branding'];
     for (const key of [...reads, ...others]) client.setQueryData([key, 'some', 'server'], []);

@@ -2161,18 +2161,10 @@ html {
     inset 0 -8px 0 var(--accent, rgba(255, 255, 255, 0.1));
 }
 
-.shell-content {
-  padding: calc(var(--bar-h) + 24px) 88px 120px;
-}
-
 .section-title {
   margin: 0 0 16px;
   font-size: var(--fs-row-title);
   font-weight: 600;
-}
-
-.coming-soon {
-  max-width: 900px;
 }
 
 .menu-backdrop {

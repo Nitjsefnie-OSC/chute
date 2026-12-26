@@ -169,10 +169,10 @@ test('server entry, code sign-in, single profile and the first list, keyboard on
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('button', { name: 'Kalender', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('coming-soon')).toHaveText(/Kommt bald/);
-  // Down reaches the placeholder in the content, Up returns to the tab.
+  await expect(page.getByTestId('calendar')).toBeVisible();
+  // Down reaches the content, Up returns to the tab.
   await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('button', { name: 'Zur Startseite' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Vorherige Woche' })).toBeFocused();
   await page.keyboard.press('ArrowUp');
   await expect(page.getByRole('button', { name: 'Kalender', exact: true })).toBeFocused();
   // Your Stuff, then the avatar; OK opens its menu, Back closes it.

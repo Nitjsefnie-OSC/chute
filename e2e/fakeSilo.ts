@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import type { Area, FakeContext, FakeRequest } from './fake/area.ts';
 import { authArea, type AuthOptions } from './fake/auth.ts';
 import { boxSetsArea, type BoxSetOptions } from './fake/boxSets.ts';
+import { calendarArea, type CalendarOptions } from './fake/calendar.ts';
 import { catalogArea, type CatalogOptions } from './fake/catalog.ts';
 import { connectionArea, type ConnectionOptions } from './fake/connection.ts';
 import { detailArea, type DetailOptions } from './fake/detail.ts';
@@ -53,6 +54,7 @@ export interface FakeOptions
   extends
     AuthOptions,
     BoxSetOptions,
+    CalendarOptions,
     CatalogOptions,
     ConnectionOptions,
     DetailOptions,
@@ -85,6 +87,7 @@ const AREAS: Area[] = [
   peopleArea,
   watchArea,
   authArea,
+  calendarArea,
   catalogArea,
   connectionArea,
   homeArea,

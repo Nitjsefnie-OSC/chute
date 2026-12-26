@@ -5,7 +5,7 @@ import { notLosingTitles } from '../lists/removals';
  * The first part of the keys of every read that holds cards or a title's state: Home's rows and
  * their full lists, a library's rows, Browse list and collections, the detail page with its rows
  * (the end screen's cards are read as items too), a box set, a person's titles, the search results,
- * the list of what is in progress and the For You page with its rows' full lists.
+ * the list of what is in progress, the For You page with its rows' full lists and the calendar.
  */
 const CARD_READS = [
   'home',
@@ -15,6 +15,7 @@ const CARD_READS = [
   'search',
   'progress',
   'recommendations',
+  'calendar',
 ] as const;
 
 /**

@@ -1,4 +1,5 @@
 import type { MessageKey } from '../../i18n';
+import { CalendarMemory } from '../../features/calendar/calendarMemory';
 import { LibraryMemory } from '../../features/library/libraryMemory';
 import { ListsMemory } from '../../features/lists/listsMemory';
 import { SearchMemory } from '../../features/search/searchMemory';
@@ -48,6 +49,8 @@ export class ShellMemory {
   readonly rows = new FocusIndexMemory();
   /** The same for the rows of For You. */
   readonly forYou = new FocusIndexMemory();
+  /** The week, day and focused cards of the Calendar. */
+  readonly calendar = new CalendarMemory();
   /** The library, sub-view, Browse choices and focus of the Movies and Series tabs. */
   readonly library = new LibraryMemory();
   /** The view, sorts, types and focused cards of the viewer's own lists. */
@@ -85,6 +88,7 @@ export class ShellMemory {
     this.focus = {};
     this.rows.clear();
     this.forYou.clear();
+    this.calendar.reset();
     this.library.reset();
     this.lists.reset();
     this.search.reset();

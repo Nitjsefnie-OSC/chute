@@ -1,4 +1,5 @@
 import deBoxset from './de/boxset.json';
+import deCalendar from './de/calendar.json';
 import deCard from './de/card.json';
 import deCommon from './de/common.json';
 import deDetail from './de/detail.json';
@@ -28,6 +29,7 @@ import deSettings from './de/settings.json';
 import deShell from './de/shell.json';
 import deSignIn from './de/signIn.json';
 import enBoxset from './en/boxset.json';
+import enCalendar from './en/calendar.json';
 import enCard from './en/card.json';
 import enCommon from './en/common.json';
 import enDetail from './en/detail.json';
@@ -65,6 +67,7 @@ import enSignIn from './en/signIn.json';
 
 export const de = {
   ...deBoxset,
+  ...deCalendar,
   ...deCard,
   ...deCommon,
   ...deDetail,
@@ -97,6 +100,7 @@ export const de = {
 
 export const en = {
   ...enBoxset,
+  ...enCalendar,
   ...enCard,
   ...enCommon,
   ...enDetail,
