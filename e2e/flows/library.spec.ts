@@ -915,27 +915,53 @@ test('library header: one row with the view switch at the left and the Browse to
   await expect(page.getByRole('button', { name: 'Filme', exact: true })).toBeFocused();
 });
 
-test('library header: Collections shows no tools, and Up from its grid lands on the selected segment', async ({
-  page,
-}) => {
-  await openMovies(page, { seriesLibrary: true });
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('Enter');
-  await expect(page.getByTestId('tab-series')).toBeVisible();
-  await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('tab', { name: 'Empfohlen' })).toBeFocused();
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('Enter');
-  await expect(page.getByTestId('collections')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Sortierung/ })).toHaveCount(0);
-  await expect(page.getByTestId('browse-count')).toHaveCount(0);
-  expect((await page.getByTestId('collections').boundingBox())!.y).toBe(248);
-  await page.keyboard.press('ArrowDown');
-  await expect(page.getByTestId('grid-track').getByRole('button').first()).toBeFocused();
-  await page.keyboard.press('ArrowUp');
-  await expect(page.getByRole('tab', { name: 'Sammlungen' })).toBeFocused();
-});
+for (const largeText of [false, true])
+  test(`library header: Collections shows its count and no buttons, its heading scrolls away with the grid and comes back, and Up lands on the selected segment${largeText ? ', in large text' : ''}`, async ({
+    page,
+  }) => {
+    await openMovies(page, { seriesLibrary: true, collections: 14, largeText });
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('tab-series')).toBeVisible();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('tab', { name: 'Empfohlen' })).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('collections')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Sortierung/ })).toHaveCount(0);
+    // The count ends where the row of the header ends.
+    const count = page.getByTestId('browse-count');
+    await expect(count).toHaveText('14 Sammlungen');
+    const countBox = (await count.boundingBox())!;
+    expect(countBox.x + countBox.width).toBeCloseTo(1840, 0);
+
+    // The heading stands between the header (its lower edge at y 248) and the first row.
+    const heading = page.getByRole('heading', { name: 'Sammlungen' });
+    const note = page.getByText('Handverlesene Regale und intelligente Listen dieser Mediathek.');
+    const slots = page.locator('.grid-slot');
+    const top = async (target: Locator) => (await target.boundingBox())!.y;
+    await expect(note).toBeVisible();
+    const headingTop = await top(heading);
+    expect(headingTop).toBeGreaterThanOrEqual(248);
+    const noteBox = (await note.boundingBox())!;
+    const firstRowTop = await top(slots.first());
+    expect(firstRowTop - (noteBox.y + noteBox.height)).toBeGreaterThanOrEqual(24);
+
+    // Down: the first card, then the second row, which takes the place of the heading.
+    await page.keyboard.press('ArrowDown');
+    await expect(slots.first().getByRole('button')).toBeFocused();
+    expect(await top(heading)).toBe(headingTop);
+    await page.keyboard.press('ArrowDown');
+    await expect(slots.nth(6).getByRole('button')).toBeFocused();
+    await expect.poll(() => top(slots.nth(6))).toBe(262);
+    expect(await top(heading)).toBeLessThan(0);
+    // Up: the heading is back with the first row, and is no stop on the way to the header.
+    await page.keyboard.press('ArrowUp');
+    await expect.poll(() => top(heading)).toBe(headingTop);
+    await page.keyboard.press('ArrowUp');
+    await expect(page.getByRole('tab', { name: 'Sammlungen' })).toBeFocused();
+  });
 
 test("library header: the hero's scrim starts at the window's top and leaves no hard edge under the top bar", async ({
   page,

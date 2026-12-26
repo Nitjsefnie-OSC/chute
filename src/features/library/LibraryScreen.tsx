@@ -154,6 +154,7 @@ export function LibraryScreen({
             library={library}
             kind={kind}
             memory={memory}
+            toolsSlot={tools.toolsSlot}
             onOpenCollection={onOpenCollection}
           />
         );

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useT } from '../../i18n';
 import {
   DEFAULT_GRID,
@@ -72,11 +73,28 @@ export function RowSkeleton({
   );
 }
 
-/** The loading stand-in of a grid: two rows of posters in the grid's columns. */
-export function GridSkeleton({ layout = DEFAULT_GRID }: { layout?: GridMetrics }) {
+/** A grid's heading: it hangs over the track's upper edge, so it moves with the rows. */
+export function GridHead({ children }: { children: ReactNode }) {
+  const height = useMeasures().gridHeadHeight;
+  return children ? (
+    <div className="grid-head" style={{ top: -height }}>
+      {children}
+    </div>
+  ) : null;
+}
+
+/** The loading stand-in of a grid: its heading and two rows of posters in the grid's columns. */
+export function GridSkeleton({
+  layout = DEFAULT_GRID,
+  head,
+}: {
+  layout?: GridMetrics;
+  head?: ReactNode;
+}) {
   const t = useT();
   const { columns } = layout;
-  const rowPitch = useMeasures().gridRowPitch(layout);
+  const measures = useMeasures();
+  const rowPitch = measures.gridRowPitch(layout);
   const rows = 2;
   const step = layout.card.width + layout.gap;
   return (
@@ -86,7 +104,15 @@ export function GridSkeleton({ layout = DEFAULT_GRID }: { layout?: GridMetrics }
       aria-label={t('home.grid.loading')}
       data-testid="grid-skeleton"
     >
-      <div className="grid-track" style={{ left: layout.inset, height: rows * rowPitch }}>
+      <div
+        className="grid-track"
+        style={{
+          left: layout.inset,
+          height: rows * rowPitch,
+          transform: head ? `translateY(${measures.gridHeadHeight}px)` : undefined,
+        }}
+      >
+        <GridHead>{head}</GridHead>
         {Array.from({ length: rows * columns }, (_, i) => (
           <div
             className="grid-slot"

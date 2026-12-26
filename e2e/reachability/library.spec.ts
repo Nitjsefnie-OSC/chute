@@ -131,11 +131,13 @@ screenTest('series recommended', RICH, async (page) => {
 });
 
 screenTest('series browse', RICH, (page) => openBrowse(page, 'Serien'));
-screenTest('series collections', RICH, async (page) => {
+const openCollections = async (page: Page) => {
   await activate(page, tab(page, 'Serien'));
   await activate(page, page.getByRole('tab', { name: 'Sammlungen' }));
   await expect(page.getByTestId('collections')).toBeVisible();
-});
+};
+screenTest('series collections', RICH, openCollections);
+screenTest('series collections in large text', { ...LARGE_TEXT, collections: 14 }, openCollections);
 
 // The fake lists collections for its series library only: the movies library shows the error state.
 screenTest('movies collections, failed', RICH, async (page) => {
@@ -167,8 +169,7 @@ screenTest('box set page', RICH, async (page) => {
 });
 
 const openCollection = async (page: Page) => {
-  await activate(page, tab(page, 'Serien'));
-  await activate(page, page.getByRole('tab', { name: 'Sammlungen' }));
+  await openCollections(page);
   await activate(page, page.getByTestId('collections').getByRole('button').first());
   await expect(page.getByTestId('collection-page')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Zufallswiedergabe' })).toBeVisible();

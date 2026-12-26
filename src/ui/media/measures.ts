@@ -3,6 +3,7 @@
 // the folder's index, so no screen can pass a wrong one or forget to follow a new one.
 import { useTextScale } from '../textScale';
 import {
+  GRID_HEAD_HEIGHT,
   metricsOf,
   ROW_SPACING,
   ROW_TITLE_HEIGHT,
@@ -51,5 +52,6 @@ export function useMeasures() {
     rowsHeight: (rows: readonly Cards[]) =>
       rows.reduce<number>((sum, cards) => sum + rowHeight(cards, textScale), 0),
     gridRowPitch: (layout: GridMetrics) => gridRowPitch(layout, textScale),
+    gridHeadHeight: scaledHeight(GRID_HEAD_HEIGHT, textScale),
   };
 }

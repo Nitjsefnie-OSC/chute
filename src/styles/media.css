@@ -574,6 +574,13 @@
   position: absolute;
 }
 
+/* Wider than the track of a narrow grid; its lines never wrap, or they would reach the cards. */
+.grid-head {
+  position: absolute;
+  left: 0;
+  white-space: nowrap;
+}
+
 .section-grid.screen {
   /* The top safe line, the title and the space under it. */
   --section-grid-head: calc(66px + 64px * var(--text-scale));

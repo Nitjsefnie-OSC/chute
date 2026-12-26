@@ -285,6 +285,11 @@
   color: var(--text-secondary);
 }
 
+/* Without a button after it, it ends at the row's right edge. */
+.library-tools:last-child > .browse-count {
+  margin-right: 0;
+}
+
 .library-head-row .lib-tool {
   display: inline-flex;
   flex: none;
@@ -389,6 +394,26 @@
 .collections {
   position: absolute;
   inset: 0;
+}
+
+/* The heading's two lines are GRID_HEAD_HEIGHT without the space under them (ui/media/layout.ts). */
+.collections-title {
+  margin: 0 0 calc(8px * var(--text-scale));
+  font-size: var(--fs-profile-title);
+  font-weight: var(--fw-bold);
+  line-height: calc(72px * var(--text-scale));
+}
+
+.collections-note {
+  margin: 0;
+  font-size: var(--fs-card-title);
+  line-height: calc(32px * var(--text-scale));
+  color: var(--text-secondary);
+}
+
+/* Where no grid carries the heading (no collections, an error) it stands at the same place. */
+.collections-head {
+  padding: 14px 80px 0;
 }
 
 /* The rail runs down the whole right edge of Browse; letters share its height. */
