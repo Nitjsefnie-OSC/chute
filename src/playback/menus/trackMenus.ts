@@ -1,7 +1,7 @@
 // What the Audio and Subtitles menus list and what a pick sends, as pure functions over the plan and
 // the played version's track lists. Nothing here reads or returns a path, a file name or a URL.
 import type { Language } from '../../i18n';
-import { languageName } from '../../i18n/languages';
+import { knownLanguageName, languageName } from '../../i18n/languages';
 import { groupThousands } from '../../i18n/numbers';
 import { audioCodecBadge } from '../audioLabel';
 import type { MediaFacts, Plan, S, SelectedTracks } from '../session/types';
@@ -121,12 +121,12 @@ export function trackChoice(
   menuName: string,
   text: TrackText,
   channels: string | null = null,
-): string | null {
+): string {
   if (track?.forced) return text.forced;
-  const name = languageName(track?.language, lang, menuName);
-  const known = name !== menuName;
-  if (track?.hearing_impaired) return known ? `${name} ${text.sdh}` : text.sdh;
-  return channels && known ? `${name} ${channels}` : name;
+  const name = knownLanguageName(track?.language, lang);
+  if (track?.hearing_impaired) return name ? `${name} ${text.sdh}` : text.sdh;
+  if (!name) return menuName;
+  return channels ? `${name} ${channels}` : name;
 }
 
 export type SubtitleSource = 'embedded' | 'external' | 'downloaded';

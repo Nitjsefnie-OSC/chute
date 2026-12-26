@@ -56,7 +56,7 @@ test('player Info (blue key): two columns of readable rows, inside the safe area
       return { left: box.left, right: box.right, title: el.querySelector('h2')!.textContent };
     }),
   );
-  expect(columns.map((column) => column.title)).toEqual(['Jetzt', 'Quelldatei']);
+  expect(columns.map((column) => column.title)).toEqual(['Wiedergabe', 'Quelldatei']);
   expect(columns[1]!.left).toBeGreaterThanOrEqual(columns[0]!.right);
 
   const rows = await panel.locator('.player-info-fact').evaluateAll((els) =>
