@@ -156,6 +156,8 @@
   "settings.stillWatching.title": "Still watching?",
   "settings.stillWatching.hint": "How many episodes start on their own in a row before the next one waits for you.",
   "settings.stillWatching.never": "Never",
+  "settings.lessMotion.title": "Less motion",
+  "settings.lessMotion.hint": "Screens and focus change without sliding or fading.",
   "settings.language.title": "App language",
   "settings.language.hint": "The language of the app's menus and messages, saved for this profile. Match device follows the TV's language.",
   "settings.language.unavailable": "This profile uses {language}. Chute does not have it yet and shows English.",

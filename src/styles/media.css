@@ -690,7 +690,7 @@
   position: absolute;
   inset: 0;
   opacity: 0;
-  transition: opacity 1000ms ease-in-out;
+  transition: opacity var(--slide-transition);
 }
 
 .hero-slide[data-active='true'] {
@@ -704,7 +704,7 @@
   object-fit: cover;
   object-position: center 20%;
   opacity: 0;
-  transition: opacity 600ms ease-out;
+  transition: opacity var(--slide-picture-transition);
 }
 
 .hero-slide-img[data-loaded='true'] {
@@ -864,7 +864,7 @@
   height: 100%;
   object-fit: cover;
   object-position: right top;
-  animation: hero-fade 240ms ease-out;
+  animation: hero-fade var(--picture-transition);
 }
 
 /* The full-HD picture over the card's small one, in the same box. It stays invisible until it has
@@ -878,7 +878,7 @@
   object-fit: cover;
   object-position: right top;
   opacity: 0;
-  transition: opacity 240ms ease-out;
+  transition: opacity var(--picture-transition);
   will-change: opacity;
 }
 

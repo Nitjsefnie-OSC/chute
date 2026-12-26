@@ -905,7 +905,7 @@ test('a screen taller than the window scrolls the document to the focused elemen
   // A window much shorter than the settings: moving the focus brings its row into the pane.
   await expect(page.getByRole('button', { name: 'Dieser TV' })).toBeFocused();
   await page.keyboard.press('ArrowRight');
-  // The rows of This TV: launch, time display, rewind, still watching.
+  // The rows of This TV: launch, time display, rewind, still watching, less motion.
   await expect(page.getByTestId('settings-launch').locator(':focus')).toHaveCount(1);
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
@@ -949,7 +949,7 @@ test('Settings: the rows scroll with the focus and back up to the section headin
   const paneTop = () =>
     page.evaluate<number>(`document.querySelector('.settings-pane').getBoundingClientRect().top`);
 
-  // Down to This TV, OK, and into its rows, down to the last one: the rows have moved up.
+  // Down to This TV, OK, and into its rows, down to the fourth: the rows have moved up.
   for (let i = 0; i < 4; i += 1) await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('button', { name: 'Dieser TV' })).toBeFocused();
   await page.keyboard.press('Enter');
@@ -1006,13 +1006,13 @@ test('Settings: Right on a section and the keys past the ends of the rows leave 
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('radio', { name: 'Endet um' })).toBeFocused();
   // Down to the last row and past it.
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press('ArrowDown');
+  const off = page.getByTestId('settings-less-motion').getByRole('radio', { name: 'Aus' });
+  await expect(off).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(off).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
-  await expect(page.getByTestId('settings-still-watching').locator(':focus')).toHaveCount(1);
-  for (let i = 0; i < 4; i += 1) await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('radio', { name: '20', exact: true })).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('radio', { name: '20', exact: true })).toBeFocused();
+  await expect(off).toBeFocused();
 });
 
 /** Signs in, opens Settings from the avatar menu and the Show Next Up dialog of the Playback section. */

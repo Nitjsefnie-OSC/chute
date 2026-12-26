@@ -32,6 +32,7 @@ import {
 import { useLibrarySettings } from './libraries';
 import { LanguageRow } from './LanguageRow';
 import { LAUNCH_KEY, LaunchRow } from './LaunchRow';
+import { getLessMotion, setLessMotion } from './lessMotion';
 import {
   LearnedLimitRow,
   LEARNED_LIMIT_KEY,
@@ -91,7 +92,7 @@ const TIME_TEXT: Record<TimeMode, MessageKey> = {
  * `SettingsShell`). A section is listed here with its rows as elements; a new row is one more
  * element. The profile's rows (quality, skipping, languages, subtitles, …) are stored on the server
  * for the profile, as Silo's web app does; the device rows are kept on this device only (see
- * `resumeRewind`, `timeDisplay`).
+ * `resumeRewind`, `timeDisplay`, `lessMotion`).
  */
 export function SettingsScreen({
   onBack,
@@ -172,6 +173,7 @@ export function SettingsScreen({
   const [rewind, setRewind] = useState(getResumeRewind);
   const [stillWatching, setStillWatching] = useState(() => getStillWatchingThreshold());
   const [timeMode, setMode] = useState(getTimeMode);
+  const [lessMotion, setLessMotionShown] = useState(getLessMotion);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
 
   const subtitlesRow = {
@@ -247,6 +249,23 @@ export function SettingsScreen({
         onPick={(count) => {
           setStillWatchingThreshold(count);
           setStillWatching(count);
+        }}
+      />
+    ),
+  };
+  const lessMotionRow = {
+    focusKey: 'settings-less-motion',
+    element: (
+      <PillRow
+        id="settings-less-motion"
+        title={t('settings.lessMotion.title')}
+        hint={t('settings.lessMotion.hint')}
+        scope="device"
+        choices={onOff}
+        selected={lessMotion}
+        onPick={(on) => {
+          setLessMotion(on);
+          setLessMotionShown(on);
         }}
       />
     ),
@@ -696,6 +715,7 @@ export function SettingsScreen({
         timeRow,
         rewindRow,
         stillWatchingRow,
+        lessMotionRow,
       ],
     },
   ];

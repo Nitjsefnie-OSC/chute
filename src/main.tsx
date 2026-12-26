@@ -7,6 +7,7 @@ import { recordWindowFailures } from './app/failure/record';
 import { renderApp } from './app/failure/renderApp';
 import { initNavigation } from './app/nav';
 import { createQueryClient } from './app/queryClient';
+import { applyLessMotion } from './features/settings/lessMotion';
 import { getPlatform } from './platform';
 import { I18nProvider } from './i18n';
 import './styles/fonts.css';
@@ -28,6 +29,9 @@ recordWindowFailures();
 
 // Before the first render: focusable elements register with the service as they mount.
 initNavigation();
+
+// Before the first render too: the first screen must not slide or fade in either.
+applyLessMotion();
 
 const queryClient = createQueryClient();
 

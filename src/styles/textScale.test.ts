@@ -65,6 +65,25 @@ describe('the text scale', () => {
   });
 });
 
+describe('less motion', () => {
+  /** What goes on moving: it tells the viewer that something is going on or running out. */
+  const CUES = ['spin', 'player-skip-fill', 'hero-rail'];
+
+  it('reaches every time in the stylesheets: only the named cues have one that --motion does not scale', () => {
+    const timed = stylesheets().flatMap((file) =>
+      declarations(file, /(?:transition|animation|--)[\w-]*/),
+    );
+    const raw = timed.filter(({ value }) =>
+      /(?<![\w.])(?!0m?s\b)[\d.]+m?s\b/.test(
+        value.replace(/calc\([\d.]+ms \* var\(--motion\)\)/g, ''),
+      ),
+    );
+    const cueOf = ({ value, place }: (typeof raw)[number]) =>
+      CUES.find((cue) => place.includes(` animation: ${cue} `) && !value.includes(',')) ?? place;
+    expect(raw.map(cueOf).sort()).toEqual([...CUES].sort());
+  });
+});
+
 describe('the text weight', () => {
   it('reaches every font weight in the stylesheets: each is a token', () => {
     const weights = stylesheets()
