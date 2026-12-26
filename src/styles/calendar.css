@@ -1,7 +1,8 @@
 /* ---- Calendar: the week's controls over one row of posters per day ---- */
 .calendar {
-  /* A fixed height: the rows move past the controls by this much. */
-  --calendar-head: 290px;
+  /* A fixed height: the rows move past the controls by this much. The weeks 75, 12, the presets
+     with their padding 99, 12, the days 96, and 28 of room above the first row. */
+  --calendar-head: 322px;
 }
 
 /* Above the top bar (z-index 5), whose fade would dim it, and gone with the bar the same way, like
