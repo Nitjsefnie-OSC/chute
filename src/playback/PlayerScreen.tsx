@@ -923,6 +923,7 @@ function PlayingView({
       <ChaptersMenu
         chapters={previews.chapters}
         current={currentChapter(previews.chapters, position)}
+        images={trickplay}
         remember={panel.remember}
         recall={panel.recall}
         onSide={controls.menuSide}

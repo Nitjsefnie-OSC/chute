@@ -42,6 +42,16 @@ export function cssUrl(url: string): string {
 }
 
 /**
+ * The sheet that holds the thumbnail for `seconds`, and the style that shows that thumbnail alone in
+ * an element of its own. Null when the manifest has no usable sheet for that time.
+ */
+export function frameAt(seconds: number, images: TrickplayImages, displayWidth?: number) {
+  const { sheet, ...box } = thumbnailBox(seconds, images.manifest, displayWidth);
+  const url = images.sheetUrls[sheet];
+  return url ? { sheet, style: { ...box, backgroundImage: cssUrl(url) } } : null;
+}
+
+/**
  * The card above the scrubber, as Silo's web player draws it: the thumbnail for `time` (one
  * element, the sheet as its background) on top, then, if `time` lies in a segment, its dot, name
  * and range, then the time (with the rate while scrubbing) and the chapter's name, and a notch
@@ -57,16 +67,14 @@ export function PreviewCard({
   segment,
 }: PreviewCardProps) {
   const t = useT();
-  const box = images ? thumbnailBox(time, images.manifest) : null;
-  const url = box && images ? (images.sheetUrls[box.sheet] ?? null) : null;
-  const withImage = box !== null && url !== null;
+  const frame = images ? frameAt(time, images) : null;
   useSheetPreload(
-    withImage && images ? images.sheetUrls : NO_URLS,
-    box?.sheet ?? 0,
+    frame && images ? images.sheetUrls : NO_URLS,
+    frame?.sheet ?? 0,
     scrub ? (Math.sign(scrub.rate) as 1 | -1) : 0,
   );
 
-  const wide = withImage || chapterTitle !== null || segment !== null;
+  const wide = frame !== null || chapterTitle !== null || segment !== null;
   const width = wide ? CARD_WIDTH_WIDE : CARD_WIDTH_PLAIN;
   const left = cardLeft(centerX, width, trackWidth);
   const rateLabel = scrub ? `${Math.abs(scrub.rate)}×` : '';
@@ -78,17 +86,11 @@ export function PreviewCard({
       style={{ width, transform: `translateX(${left}px)` }}
     >
       <div className="player-preview-card">
-        {withImage ? (
+        {frame ? (
           <div
             className="player-preview-image"
             data-testid="player-preview-image"
-            style={{
-              width: box.width,
-              height: box.height,
-              backgroundImage: cssUrl(url),
-              backgroundSize: box.backgroundSize,
-              backgroundPosition: box.backgroundPosition,
-            }}
+            style={frame.style}
           />
         ) : null}
         <div className="player-preview-text">
