@@ -1,3 +1,10 @@
+/**
+ * The runs of suggestions started since the app opened. Every profile that opens gets a new memory,
+ * but the cards read under an old one can still be cached (a change of server and back), so a
+ * number never comes twice.
+ */
+let runs = 0;
+
 /** What Watch Tonight remembers while its screens are gone or covered; it lives with the flow. */
 export class WatchTonightMemory {
   private chosen: readonly string[] = [];
@@ -29,6 +36,7 @@ export class WatchTonightMemory {
 
   startOver(): void {
     this.index = 0;
-    this.started += 1;
+    runs += 1;
+    this.started = runs;
   }
 }

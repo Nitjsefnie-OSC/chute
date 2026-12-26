@@ -35,7 +35,7 @@ import { MoodScreen } from '../features/watchTonight/MoodScreen';
 import type { WatchTonightMode } from '../features/watchTonight/queries';
 import { SuggestionScreen } from '../features/watchTonight/SuggestionScreen';
 import { SettingsScreen } from '../features/settings/SettingsScreen';
-import { CardPrefsProvider, FocusIndexMemory } from '../ui/media';
+import { CardPrefsProvider } from '../ui/media';
 import type { Launch } from './launch';
 import { KeepOkRepeats, Navigator, useNavigator, type NavApi } from './nav';
 import { NoticeProvider, QuietNotices } from './notice';
@@ -220,9 +220,7 @@ export function FlowApp({
   /** "Open {name} automatically?", asked once after the first pick on this server. */
   const [offer, setOffer] = useState<{ origin: string; name: string } | null>(null);
   const clearOffer = useCallback(() => setOffer(null), []);
-  const [shellMemory] = useState(() => new ShellMemory());
-  /** Where the focus was in each row grid; it survives the player being opened over the grid. */
-  const [gridMemory] = useState(() => new FocusIndexMemory());
+  const [shellMemory, setShellMemory] = useState(() => new ShellMemory());
   /** What each open detail page remembers (season, focused cards) while the player covers it. */
   const [detailMemory] = useState(() => new DetailMemory());
   /** What each open person page remembers (filter, focused card) while a title covers it. */
@@ -242,14 +240,10 @@ export function FlowApp({
   }, [origin, registry, prefs]);
 
   /** Opens the shell as the root of a fresh visit: Home selected, no focus remembered. */
-  const openShell = useCallback(
-    (nav: NavApi<FlowScreen>) => {
-      shellMemory.reset();
-      gridMemory.clear();
-      nav.reset({ name: 'shell' });
-    },
-    [shellMemory, gridMemory],
-  );
+  const openShell = useCallback((nav: NavApi<FlowScreen>) => {
+    setShellMemory(new ShellMemory());
+    nav.reset({ name: 'shell' });
+  }, []);
 
   /** Makes a server the active one and goes on at the step its session allows. */
   const enter = useCallback(
@@ -445,7 +439,7 @@ export function FlowApp({
         return provideCards(
           <SectionGridScreen
             target={screen}
-            memory={gridMemory}
+            memory={shellMemory.grids}
             onPlay={(item, intent) =>
               nav.push({ name: 'player', contentId: item.content_id, title: item.title, intent })
             }
@@ -481,7 +475,7 @@ export function FlowApp({
         return provideCards(
           <CollectionScreen
             target={screen}
-            memory={gridMemory}
+            memory={shellMemory.grids}
             onPlay={(item, intent, shuffle) =>
               nav.push({
                 name: 'player',

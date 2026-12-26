@@ -662,3 +662,85 @@ test('floating top bar on Search: nothing of the page lies under the tabs at res
   for (let i = 0; i < 6; i += 1) await page.keyboard.press('ArrowUp');
   await expectBarShown(page, true);
 });
+
+/**
+ * What every place of the bar shows when it is opened, and where two steps down lead from there.
+ * The places come from the bar itself, so one that is added later is looked at too.
+ */
+async function lookAround(page: Page) {
+  const places: Record<string, string> = {};
+  for (const place of await page.getByRole('navigation').getByRole('button').all()) {
+    await place.focus();
+    await page.keyboard.press('Enter');
+    let look = '';
+    const settled = async () => {
+      const before = look;
+      look = await page.locator('[data-testid^="tab-"]').innerText();
+      return look !== '' && look === before;
+    };
+    await expect(page.locator('[class*="skeleton"]')).toHaveCount(0);
+    await expect.poll(settled, { intervals: [300] }).toBe(true);
+    await page.keyboard.press('ArrowDown');
+    await expect(place).not.toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    look += await page.locator(':focus').getAttribute('data-focus-key');
+    places[(await place.getAttribute('aria-label')) ?? (await place.innerText())] = look;
+  }
+  return places;
+}
+
+test('another profile finds nothing of what the last one chose, typed or stood on, in any place of the bar', async ({
+  page,
+}) => {
+  const person = { has_pin: false, is_child: false };
+  const { origin } = await startFakeSilo({
+    lists: true,
+    seriesLibrary: true,
+    profiles: [
+      { ...person, id: 'profile-1', name: 'Alex', is_primary: true },
+      { ...person, id: 'profile-2', name: 'Sam', is_primary: false },
+    ],
+  });
+  const press = async (...keys: string[]) => {
+    for (const key of keys) await page.keyboard.press(key);
+  };
+  const activate = async (target: Locator) => {
+    await target.focus();
+    await press('Enter');
+  };
+  const named = (name: string) => page.getByRole('button', { name, exact: true });
+  await page.goto(`${distIndexUrl}?server=${origin}`);
+  await expect(page.getByLabel('Serveradresse')).toBeFocused();
+  await press('ArrowDown', 'Enter');
+  await activate(named('Alex'));
+  await activate(named('Nein'));
+  const fresh = await lookAround(page);
+
+  await activate(named('Suche'));
+  await activate(page.getByTestId('osk-s'));
+  await activate(named('Start'));
+  await press('ArrowDown', 'ArrowDown');
+  await activate(named('Filme'));
+  await activate(page.getByRole('tab', { name: 'Mediathek' }));
+  await activate(named('Sortierung · Titel'));
+  await activate(page.getByRole('menuitemradio', { name: /^Jahr/ }));
+  await activate(named('Serien'));
+  await activate(page.getByRole('tab', { name: 'Sammlungen' }));
+  await activate(named('Für dich'));
+  await expect(page.locator('[data-testid="for-you"] .card').first()).toBeVisible();
+  await press('ArrowDown', 'ArrowDown', 'ArrowRight');
+  await activate(named('Kalender'));
+  await activate(named('Nächste Woche'));
+  await activate(named('Deine Inhalte'));
+  await activate(page.getByRole('tab', { name: 'Verlauf' }));
+  // All of it holds while the profile is open: no place looks as it did at first.
+  const used = await lookAround(page);
+  expect(Object.keys(fresh).filter((place) => used[place] === fresh[place])).toEqual([]);
+
+  await activate(named('Profilmenü für Alex'));
+  await activate(page.getByRole('menuitem', { name: 'Profil wechseln' }));
+  await activate(named('Sam'));
+  await expect(named('Start')).toBeFocused();
+  await expect(named('Start')).toHaveAttribute('aria-current', 'page');
+  expect(await lookAround(page)).toEqual(fresh);
+});

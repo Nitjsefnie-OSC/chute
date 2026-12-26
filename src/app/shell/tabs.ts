@@ -40,12 +40,13 @@ export function tabOfKey(focusKey: string): TabId | null {
 /**
  * What the shell remembers while another screen (the player) is on top of it: the selected tab
  * and, per tab, the content element that had the focus. The screen stack unmounts the shell
- * then, so this lives with the flow, not in the shell.
+ * then, so this lives with the flow, not in the shell. The flow makes a new one for every profile
+ * that opens, so whatever is kept in here ends with the visit.
  */
 export class ShellMemory {
   tab: TabId = 'home';
   private avatarReturn = false;
-  private focus: Partial<Record<TabId, string>> = {};
+  private readonly focus: Partial<Record<TabId, string>> = {};
   /** The focused card of every Home row; the rows read it when they are shown again. */
   readonly rows = new FocusIndexMemory();
   /** The same for the rows of For You. */
@@ -60,6 +61,8 @@ export class ShellMemory {
   readonly search = new SearchMemory();
   /** The genres and the suggestion of Watch Tonight, which opens over For You. */
   readonly watchTonight = new WatchTonightMemory();
+  /** Where the focus was in the grids that open over the shell: a row's full list, a collection. */
+  readonly grids = new FocusIndexMemory();
 
   /** Whether the shell opens with the avatar focused (it does after the settings screen). */
   get returnToAvatar(): boolean {
@@ -82,19 +85,5 @@ export class ShellMemory {
 
   focusOf(tab: TabId): string | undefined {
     return this.focus[tab];
-  }
-
-  /** A new visit (another profile, a fresh sign-in) starts on Home with nothing remembered. */
-  reset(): void {
-    this.tab = 'home';
-    this.avatarReturn = false;
-    this.focus = {};
-    this.rows.clear();
-    this.forYou.clear();
-    this.calendar.reset();
-    this.library.reset();
-    this.lists.reset();
-    this.search.reset();
-    this.watchTonight.chooseGenres([]);
   }
 }

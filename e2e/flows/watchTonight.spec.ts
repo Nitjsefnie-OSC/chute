@@ -193,3 +193,29 @@ test('Watch Tonight on a server without it: said once, back on For You, and the 
   await page.keyboard.press('ArrowRight');
   await expect(button(page, 'Kalender')).toBeFocused();
 });
+
+test('Watch Tonight: read afresh after the way over the server list, which keeps what was read', async ({
+  page,
+}) => {
+  const { seen } = await openForYou(page);
+  const suggest = async () => {
+    await page.keyboard.press('Enter');
+    await expect(button(page, 'Etwas weiterschauen')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(button(page, 'Fortsetzen')).toBeFocused();
+  };
+  await suggest();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(button(page, 'Heute Abend')).toBeFocused();
+
+  await button(page, 'Profilmenü für Alex').focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('menuitem', { name: 'Server wechseln' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('button.server')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await walkToForYou(page);
+  await suggest();
+  await expect.poll(() => asked(seen, 'exclude_ids')).toEqual([[], []]);
+});

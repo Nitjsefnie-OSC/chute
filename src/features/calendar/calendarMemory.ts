@@ -24,10 +24,4 @@ export class CalendarMemory {
   rememberRow(day: string | null): void {
     this.day = day;
   }
-
-  reset(): void {
-    this.monday = null;
-    this.day = null;
-    this.cards.clear();
-  }
 }
