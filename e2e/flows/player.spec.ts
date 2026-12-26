@@ -198,7 +198,7 @@ test('player controls: a key opens the overlay on the scrubber, Up reaches Exit,
   await page.keyboard.press('Enter');
   const menu = page.getByTestId('player-menu-settings');
   await expect(menu).toBeVisible();
-  const auto = page.getByRole('menuitemradio', { name: 'Automatisch', exact: true });
+  const auto = page.getByRole('menuitemradio', { name: 'Auto', exact: true });
   await expect(auto).toBeFocused();
   await expect(auto).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('ArrowDown');
@@ -411,8 +411,8 @@ for (const size of [
       const labels = page.locator('.player-osd-menus .player-btn-label');
       await expect(labels).toHaveText(
         playerBar === 'long'
-          ? ['Spanisch (Lateinamerika) 5.1', 'Kapitel', 'Portugiesisch (Brasilien)', 'Automatisch']
-          : ['Deutsch 5.1', 'Kapitel', 'Aus', 'Automatisch'],
+          ? ['Spanisch (Lateinamerika) 5.1', 'Kapitel', 'Portugiesisch (Brasilien)', 'Auto']
+          : ['Deutsch 5.1', 'Kapitel', 'Aus', 'Auto'],
       );
       await expect(page.getByRole('button', { name: 'Nächste Folge' })).toBeVisible();
       if (playerBar === 'usual') {

@@ -325,7 +325,7 @@ describe('the transport row and the menu buttons', () => {
       ['Ton', 'Englisch Stereo'],
       ['Kapitel', 'Kapitel'],
       ['Untertitel', 'Aus'],
-      ['Einstellungen', 'Automatisch'],
+      ['Einstellungen', 'Auto'],
       ['Info', ''],
     ]);
   });
