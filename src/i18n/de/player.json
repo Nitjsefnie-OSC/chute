@@ -27,6 +27,7 @@
   "player.menu.on": "An",
   "player.menu.off": "Aus",
   "player.menu.chapterN": "Kapitel {n}",
+  "player.menu.chapterPlaying": "Läuft gerade",
   "player.menu.audio": "Ton",
   "player.menu.audio.heading": "Audio",
   "player.menu.audio.generic": "Audio",
