@@ -13,6 +13,7 @@ import {
 } from './session/BufferingManager';
 import { PlaybackController } from './session/PlaybackController';
 import { SUBTITLE_DEFAULTS, type SubtitleDefaults } from './subtitleAuto';
+import type { InventoryItem } from './menus/trackMenus';
 import type {
   MediaFailure,
   PlayerReading,
@@ -51,6 +52,8 @@ export interface PlaybackSession {
   attachEngine(engine: PlayerEngine | null): void;
   /** The position on the source's timeline, for the screen's own display. */
   reading(): PlayerReading | null;
+  /** See `PlaybackController.takeStart`. */
+  takeStart(): number;
   onLoadedMetadata(): void;
   onPlaying(): void;
   onPause(): void;
@@ -62,6 +65,8 @@ export interface PlaybackSession {
   /** `kind` is what the viewer picked; see `PlaybackController.trackChange`. */
   trackChange(selected: SelectedTracks, kind: 'audio' | 'subtitle'): Promise<ReplanResult>;
   qualityChange(label: string): Promise<ReplanResult>;
+  /** See `PlaybackController.subtitleDownload`. */
+  subtitleDownload(): (storedId: string) => Promise<InventoryItem | null>;
   stop(): Promise<void>;
   /** What the buffering controller offers: the prompt, the undo pill and the notices. */
   buffering: BufferingView;
@@ -170,6 +175,7 @@ export function usePlaybackSession(
     [],
   );
   const reading = useCallback(() => controller.current?.reading() ?? null, []);
+  const takeStart = useCallback(() => controller.current?.takeStart() ?? 0, []);
   const onLoadedMetadata = useCallback(() => controller.current?.onLoadedMetadata(), []);
   const onPlaying = useCallback(() => controller.current?.onPlaying(), []);
   const onPause = useCallback(() => controller.current?.onPause(), []);
@@ -200,6 +206,10 @@ export function usePlaybackSession(
       controller.current?.qualityChange(label) ?? Promise.resolve<ReplanResult>({ kind: 'busy' }),
     [],
   );
+  const subtitleDownload = useCallback(
+    () => controller.current?.subtitleDownload() ?? (() => Promise.resolve(null)),
+    [],
+  );
   const stop = useCallback(() => controller.current?.stop() ?? Promise.resolve(), []);
 
   return useMemo(
@@ -213,6 +223,7 @@ export function usePlaybackSession(
       bindPlayer,
       attachEngine,
       reading,
+      takeStart,
       onLoadedMetadata,
       onPlaying,
       onPause,
@@ -223,6 +234,7 @@ export function usePlaybackSession(
       seekTo,
       trackChange,
       qualityChange,
+      subtitleDownload,
       stop,
       buffering,
       bufferingAnswer,
@@ -238,6 +250,7 @@ export function usePlaybackSession(
       bindPlayer,
       attachEngine,
       reading,
+      takeStart,
       onLoadedMetadata,
       onPlaying,
       onPause,
@@ -248,6 +261,7 @@ export function usePlaybackSession(
       seekTo,
       trackChange,
       qualityChange,
+      subtitleDownload,
       stop,
       buffering,
       bufferingAnswer,

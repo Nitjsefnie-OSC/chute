@@ -27,7 +27,8 @@ import {
 } from '../test/playbackFixtures';
 import { memoryStorage, testDevice } from '../test/renderFlow';
 import type { StartIntent } from './resume';
-import { PlaybackController } from './session/PlaybackController';
+import { PlaybackController, type ControllerDeps } from './session/PlaybackController';
+import { LONG_STALL_MS, STARTUP_GRACE_MS } from './session/bufferingQuality';
 import { MAX_RECOVERIES } from './session/replan';
 import { PROGRESS_INTERVAL_MS } from './session/ProgressReporter';
 import { clearInstallationCache } from './session/startSession';
@@ -63,7 +64,12 @@ function signedIn() {
   return session;
 }
 
-function build(client: SiloClient, session: Session, intent?: StartIntent) {
+function build(
+  client: SiloClient,
+  session: Session,
+  intent?: StartIntent,
+  over: Partial<ControllerDeps> = {},
+) {
   const states: SessionState[] = [];
   const onEnded = vi.fn();
   const controller = new PlaybackController({
@@ -75,6 +81,7 @@ function build(client: SiloClient, session: Session, intent?: StartIntent) {
     onState: (state) => states.push(state),
     onMediaError: () => undefined,
     onEnded,
+    ...over,
   });
   controllers.push(controller);
   const engine = new FakeEngine();
@@ -765,6 +772,19 @@ describe('position before the first frame', () => {
     await controller.stop();
     expect(calls.stop[0]?.body).toMatchObject({ position: 2750 });
   });
+
+  it('is what a paused timeout reports that comes before the video has an engine', async () => {
+    const { controller, states } = make({ serve: { watch: resumable } });
+    server.use(
+      http.post(`${BASE_URL}/api/v2/playback/sessions/:sessionId/control/ws-ticket`, () =>
+        HttpResponse.json(problem('playback_session_paused_timeout', 410), { status: 410 }),
+      ),
+    );
+    await controller.begin();
+    await controller.start(2700);
+    await until(() => states.at(-1)?.kind === 'pausedTimeout');
+    expect(states.at(-1)).toMatchObject({ position: 2700 });
+  });
 });
 
 describe('start request fields', () => {
@@ -1301,6 +1321,268 @@ describe('a seek on a load that has not shown its metadata', () => {
   });
 });
 
+describe('a load whose engine starts at the position by itself (hls.js)', () => {
+  const hlsPlan = (n: number, overrides: Partial<S['TimelineV3']> = {}) =>
+    playbackPlan({
+      plan_id: `plan:${n}`,
+      plan_attempt_key: `v3:key-${n}`,
+      stream: {
+        header_refresh: 'none',
+        headers: {},
+        protocol: 'hls',
+        url: `/api/v2/stream/${SESSION_ID}/index.m3u8?st=${n}`,
+      },
+      timeline: timeline({ player_start_seconds: 120, ...overrides }),
+    });
+  const refused = () => HttpResponse.json(problem('bad_request', 400), { status: 400 });
+
+  /** What the screen does for a new load: a new element, and an engine that asks where to begin. */
+  function mountHls(controller: PlaybackController) {
+    const next = new FakeEngine();
+    controller.attachEngine(null);
+    controller.attachEngine(next);
+    const start = controller.takeStart();
+    next.currentTime = start;
+    return { next, start };
+  }
+
+  /** Playing, then the quality changes at 120 s; `during` runs before the new load has its element. */
+  async function changed(
+    overrides: Partial<S['TimelineV3']> = {},
+    during: (controller: PlaybackController) => Promise<void> = () => Promise.resolve(),
+  ) {
+    const ctx = await playing({ serve: { replan: [playableDecision(hlsPlan(2, overrides))] } });
+    ctx.engine.currentTime = 120;
+    expect(await ctx.controller.qualityChange('720p')).toEqual({ kind: 'applied' });
+    await during(ctx.controller);
+    return { ...ctx, ...mountHls(ctx.controller) };
+  }
+
+  it('begins at the plan start after a quality change, with no seek at the metadata', async () => {
+    const { controller, next, start } = await changed();
+    expect(start).toBe(120);
+    controller.onLoadedMetadata();
+    expect(next.seeks).toEqual([]);
+  });
+
+  it('does not take the start position at the metadata for the container origin', async () => {
+    // The transport begins at 60 s of the source: 120 s are 60 s on the player's timeline.
+    const { controller, next, start } = await changed({
+      player_start_seconds: 60,
+      timeline_offset_seconds: 60,
+    });
+    expect(start).toBe(60);
+    controller.onLoadedMetadata();
+    expect(controller.reading()?.position).toBe(120);
+    controller.onPlaying();
+    expect(controller.reading()?.position).toBe(120);
+    await controller.seekTo(200);
+    expect(next.seeks).toEqual([140]);
+  });
+
+  it('begins at a seek made during the change, and seeks no second time', async () => {
+    const { controller, next, start } = await changed({ timeline_offset_seconds: 10 }, (c) =>
+      c.seekTo(300),
+    );
+    expect(start).toBe(290);
+    expect(controller.reading()?.position).toBe(300);
+    controller.onLoadedMetadata();
+    expect(next.seeks).toEqual([]);
+    controller.onPlaying();
+    expect(controller.reading()?.position).toBe(300);
+  });
+
+  it('asks for the seek it began at when it fails before its metadata', async () => {
+    const { controller, calls } = await changed({}, (c) => c.seekTo(300));
+    await controller.onMediaError({ code: 4, message: 'unsupported' });
+    expect(calls.replan).toHaveLength(2);
+    expect(calls.replan[1]?.body).toMatchObject({ position_seconds: 300 });
+  });
+
+  it('still takes a seek made between its start and its metadata', async () => {
+    const { controller, next, start } = await changed();
+    expect(start).toBe(120);
+    await controller.seekTo(300);
+    expect(next.seeks).toEqual([]);
+    controller.onLoadedMetadata();
+    expect(next.seeks).toEqual([300]);
+  });
+
+  it('begins at the plan start when only the server can go to the seek, and asks it then', async () => {
+    const { controller, next, start, calls } = await changed({ can_seek_anywhere: false }, (c) =>
+      c.seekTo(300),
+    );
+    expect(start).toBe(120);
+    controller.onLoadedMetadata();
+    await until(() => calls.replan.length === 2);
+    expect(calls.replan[1]?.body).toMatchObject({
+      operation: 'seek_reanchor',
+      position_seconds: 300,
+    });
+    expect(next.seeks).toEqual([]);
+  });
+
+  it('leaves a seek to the replan that runs meanwhile, and takes it when that changed nothing', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let change: Promise<unknown> = Promise.resolve();
+    const { controller, next, start } = await changed({}, async (c) => {
+      server.use(
+        http.post(`${BASE_URL}/api/v2/playback/:sessionId/replan`, async () => {
+          await gate;
+          return refused();
+        }),
+      );
+      change = c.qualityChange('480p');
+      await c.seekTo(300);
+    });
+    expect(start).toBe(120);
+    controller.onLoadedMetadata();
+    expect(next.seeks).toEqual([]);
+    release();
+    await change;
+    expect(next.seeks).toEqual([300]);
+  });
+
+  describe('while a recovery still runs for the load before', () => {
+    const unavailable = () => HttpResponse.json(problem('unavailable', 503), { status: 503 });
+
+    /** The connection is lost at 120 s; the reconnect waits 1 s for its first retry. */
+    async function lost(...replan: S['PlaybackPlan'][]) {
+      const ctx = await playing({
+        serve: { replan: replan.map((plan) => playableDecision(plan)) },
+      });
+      ctx.engine.currentTime = 120;
+      void ctx.controller.onMediaError({ code: 2, message: 'network' });
+      return ctx;
+    }
+
+    /** The viewer's pick is answered between two retries, then the viewer seeks to 300 s. */
+    async function picked(...replan: S['PlaybackPlan'][]) {
+      const ctx = await lost(...replan);
+      expect(await ctx.controller.qualityChange('720p')).toEqual({ kind: 'applied' });
+      await ctx.controller.seekTo(300);
+      return ctx;
+    }
+
+    it('begins at a seek made after a pick between two retries was answered', async () => {
+      const { controller, calls } = await picked(hlsPlan(2));
+      const { next, start } = mountHls(controller);
+      expect(start).toBe(300);
+      expect(controller.reading()?.position).toBe(300);
+      controller.onLoadedMetadata();
+      expect(next.seeks).toEqual([]);
+      controller.onPlaying();
+      expect(controller.reading()?.position).toBe(300);
+      expect(calls.replan).toHaveLength(1);
+    });
+
+    it('sends a retry that comes before the metadata to the seek the load began at', async () => {
+      const { controller, calls, ready } = await picked(
+        hlsPlan(2),
+        hlsPlan(3, { player_start_seconds: 300 }),
+      );
+      expect(mountHls(controller).start).toBe(300);
+      await until(() => ready().plan.plan_id === 'plan:3');
+      expect(calls.replan[1]?.body).toMatchObject({
+        operation: 'track_change',
+        position_seconds: 300,
+      });
+      const { next, start } = mountHls(controller);
+      expect(start).toBe(300);
+      controller.onLoadedMetadata();
+      expect(next.seeks).toEqual([]);
+    });
+
+    it('leaves a seek to a retry that is out when the load mounts', async () => {
+      const { controller } = await picked(hlsPlan(2));
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      let retries = 0;
+      server.use(
+        http.post(`${BASE_URL}/api/v2/playback/:sessionId/replan`, async () => {
+          retries += 1;
+          await gate;
+          return unavailable();
+        }),
+      );
+      await until(() => retries === 1);
+      const { next, start } = mountHls(controller);
+      expect(start).toBe(120);
+      controller.onLoadedMetadata();
+      expect(next.seeks).toEqual([]);
+      release();
+      await until(() => next.seeks.length > 0);
+      expect(next.seeks).toEqual([300]);
+    });
+
+    it("begins the retry's own load, on the same plan, at the seek it asked for", async () => {
+      const { controller, calls, ready } = await lost(hlsPlan(2));
+      expect(await controller.qualityChange('720p')).toEqual({ kind: 'applied' });
+      const before = ready().loadId;
+      await controller.seekTo(300);
+      await until(() => ready().loadId > before);
+      expect(calls.replan[1]?.body).toMatchObject({ position_seconds: 300 });
+      const { next, start } = mountHls(controller);
+      expect(start).toBe(300);
+      controller.onLoadedMetadata();
+      expect(next.seeks).toEqual([]);
+      expect(controller.reading()?.position).toBe(300);
+    });
+
+    it('begins the load of a restarted session at a seek made while it started', async () => {
+      const { controller, engine, calls, ready } = await playing({
+        serve: { start: [playableDecision(), playableDecision(hlsPlan(2))], startDelayMs: 30 },
+      });
+      engine.currentTime = 120;
+      server.use(
+        http.post(`${BASE_URL}/api/v2/playback/:sessionId/replan`, () =>
+          HttpResponse.json(problem('playback_session_not_found', 404), { status: 404 }),
+        ),
+      );
+      const change = controller.qualityChange('720p');
+      await until(() => calls.start.length === 2);
+      await controller.seekTo(300);
+      await change;
+      expect(ready().plan.plan_id).toBe('plan:2');
+      const { next, start } = mountHls(controller);
+      expect(start).toBe(300);
+      controller.onLoadedMetadata();
+      expect(next.seeks).toEqual([]);
+      expect(controller.reading()?.position).toBe(300);
+    });
+
+    it('begins the session after a paused timeout at a seek, with the old recovery still out', async () => {
+      const { controller, engine, states } = await playing({
+        serve: { start: [playableDecision(), playableDecision(hlsPlan(2))] },
+      });
+      engine.currentTime = 120;
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      server.use(
+        http.post(`${BASE_URL}/api/v2/playback/:sessionId/replan`, async () => {
+          await gate;
+          return refused();
+        }),
+        http.post(`${BASE_URL}/api/v2/playback/:sessionId/progress`, () =>
+          HttpResponse.json(problem('playback_session_paused_timeout', 410), { status: 410 }),
+        ),
+      );
+      const recovery = controller.onMediaError({ code: 3, message: 'decode' });
+      controller.onPause();
+      await until(() => states.at(-1)?.kind === 'pausedTimeout');
+      await controller.continueAt(120);
+      await controller.seekTo(300);
+      const { next, start } = mountHls(controller);
+      expect(start).toBe(300);
+      controller.onLoadedMetadata();
+      release();
+      await recovery;
+      expect(next.seeks).toEqual([]);
+    });
+  });
+});
+
 describe('a seek that waits for a replan, then the session starts over or stops', () => {
   /** The replan answer waits for `release()`; it answers applied (same stream) or refused. */
   function gated(kind: 'applied' | 'refused') {
@@ -1401,6 +1683,10 @@ describe('frozen playback', () => {
       response: okStatus(),
     });
 
+  const endedBy = (code: string) => () =>
+    Promise.resolve({ error: { type: `x/${code}`, status: 410 }, response: okStatus(410) });
+  const pausedTimeout = endedBy('playback_session_paused_timeout');
+
   // The element reports no waiting and no error; only the position stands still.
   it('reloads the same route at the frozen position once the position stood for 5 s', async () => {
     const { log, engine, ready } = await playingFor(12);
@@ -1483,69 +1769,127 @@ describe('frozen playback', () => {
     expect(log.replan).toHaveLength(1);
   });
 
-  it('leaves no timer behind after stop', async () => {
-    const { controller } = await playingFor(12);
-    expect(vi.getTimerCount()).toBeGreaterThan(0);
+  it('sends the stop and nothing else after stop', async () => {
+    const { log, controller, states } = await playingFor(12);
+    const sent = log.requests.length;
+    const shown = states.length;
     void controller.stop();
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(vi.getTimerCount()).toBe(0);
+    expect(log.requests.slice(sent)).toEqual(['DELETE /api/v2/playback/{session_id}']);
+    expect(states).toHaveLength(shown);
   });
 
   describe.each([
     ['a paused timeout', 'playback_session_paused_timeout', 'pausedTimeout'],
     ['any other end by the server', 'playback_session_ended', 'error'],
-  ])('leaves no timer behind when it is disposed after %s', (_name, code, kind) => {
-    const gone = () =>
-      Promise.resolve({ error: { type: `x/${code}`, status: 410 }, response: okStatus(410) });
+  ])('sends and shows nothing more once it is disposed after %s', (_name, code, kind) => {
+    const gone = endedBy(code);
 
     it('that a pick met during a stall, before the metadata', async () => {
-      const { controller, engine, states } = await begun(gone);
+      const { log, controller, engine, states } = await begun(gone);
       controller.attachEngine(engine);
       engine.paused = false;
       controller.onPlaying();
       controller.onWaiting();
       await controller.qualityChange('720p');
       expect(states.at(-1)?.kind).toBe(kind);
+      const sent = log.requests.length;
+      const shown = states.length;
       controller.dispose();
-      expect(vi.getTimerCount()).toBe(0);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(log.requests).toHaveLength(sent);
+      expect(states).toHaveLength(shown);
     });
 
     it('that came while a reconnect was waiting', async () => {
-      const { controller, engine, states } = await begun(applied, gone);
+      const { log, controller, engine, states } = await begun(applied, gone);
       controller.attachEngine(engine);
       engine.paused = false;
       controller.onPlaying();
       void controller.onMediaError({ code: 2, message: 'network' });
       await vi.advanceTimersByTimeAsync(0);
       expect(states.at(-1)?.kind).toBe(kind);
+      const sent = log.requests.length;
+      const shown = states.length;
       controller.dispose();
-      expect(vi.getTimerCount()).toBe(0);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(log.requests).toHaveLength(sent);
+      expect(states).toHaveLength(shown);
     });
   });
 
-  it('leaves no timer behind when the engine is detached', async () => {
-    const { controller, engine } = await begun();
+  it('shows nothing about buffering behind the notice when a pick during a stall ended the session', async () => {
+    const onBuffering = vi.fn();
+    const { controller, engine, states } = await begun(pausedTimeout, undefined, {
+      buffering: () => ({ feature: true, mode: 'ask' }),
+      onBuffering,
+    });
+    engine.autoAdvance = true;
     controller.attachEngine(engine);
-    expect(vi.getTimerCount()).toBeGreaterThan(0);
-    controller.attachEngine(null);
-    expect(vi.getTimerCount()).toBe(0);
+    controller.onLoadedMetadata();
+    engine.paused = false;
+    controller.onPlaying();
+    await vi.advanceTimersByTimeAsync(STARTUP_GRACE_MS + 1);
+    // Data keeps arriving, so the wait is a stall and no outage. The pick is sent a second before
+    // the stall is long enough for the offer.
+    engine.emit('data');
+    engine.waiting = true;
+    controller.onWaiting();
+    for (let ms = 1_000; ms < LONG_STALL_MS; ms += 1_000) {
+      await vi.advanceTimersByTimeAsync(1_000);
+      engine.emit('data');
+    }
+    await controller.qualityChange('720p');
+    expect(states.at(-1)?.kind).toBe('pausedTimeout');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(onBuffering).not.toHaveBeenCalled();
   });
 
-  it('starts no timer for an engine attached after stop', async () => {
-    const { controller, engine } = await begun();
+  it('retries nothing of the old session once the viewer continues after a paused timeout', async () => {
+    const { log, controller, engine, states } = await begun(applied, pausedTimeout);
+    controller.attachEngine(engine);
+    engine.paused = false;
+    controller.onPlaying();
+    void controller.onMediaError({ code: 2, message: 'network' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(states.at(-1)?.kind).toBe('pausedTimeout');
+    controller.attachEngine(null);
+    await controller.continueAt(10);
+    expect(states.at(-1)?.kind).toBe('ready');
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(log.replan).toHaveLength(0);
+  });
+
+  it('recovers nothing once the engine is detached before its metadata', async () => {
+    const { log, controller, engine, states } = await begun();
+    controller.attachEngine(engine);
+    const shown = states.length;
+    controller.attachEngine(null);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(log.replan).toHaveLength(0);
+    expect(states).toHaveLength(shown);
+  });
+
+  it('recovers nothing for an engine attached after stop', async () => {
+    const { log, controller, engine, states } = await begun();
     void controller.stop();
     await vi.advanceTimersByTimeAsync(1_000);
+    const sent = log.requests.length;
+    const shown = states.length;
     controller.attachEngine(engine);
-    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(log.requests).toHaveLength(sent);
+    expect(states).toHaveLength(shown);
   });
 
   /** A controller that began and has not attached an engine. */
   async function begun(
     answer: (call: number) => Promise<unknown> = applied,
     progress: () => Promise<unknown> = () => Promise.resolve({ response: okStatus() }),
+    over: Partial<ControllerDeps> = {},
   ) {
     vi.useFakeTimers();
-    const log = { replan: [] as { body: Json }[] };
+    const log = { replan: [] as { body: Json }[], requests: [] as string[] };
     const client = {
       GET: vi.fn((path: string) =>
         Promise.resolve(
@@ -1555,6 +1899,7 @@ describe('frozen playback', () => {
         ),
       ),
       POST: vi.fn((path: string, init: { body: Json }) => {
+        log.requests.push(`POST ${path}`);
         if (path.endsWith('/start')) {
           return Promise.resolve({
             data: playableDecision(playbackPlan({ session_id: SESSION_ID }), SESSION_ID),
@@ -1567,9 +1912,12 @@ describe('frozen playback', () => {
         }
         return path.endsWith('/progress') ? progress() : Promise.resolve({ response: okStatus() });
       }),
-      DELETE: vi.fn(() => Promise.resolve({ response: okStatus(204) })),
+      DELETE: vi.fn((path: string) => {
+        log.requests.push(`DELETE ${path}`);
+        return Promise.resolve({ response: okStatus(204) });
+      }),
     } as unknown as SiloClient;
-    const ctx = build(client, signedIn());
+    const ctx = build(client, signedIn(), undefined, over);
     await ctx.controller.begin();
     return { log, ...ctx };
   }

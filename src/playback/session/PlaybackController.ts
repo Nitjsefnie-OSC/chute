@@ -19,6 +19,7 @@ import { controlSocketUrl } from '../control/protocol';
 import { mintTicket } from '../control/ticket';
 import { isHlsStream, type PlayerEngine } from '../engine/PlayerEngine';
 import { mediaUrlWithToken } from '../mediaUrl';
+import { tracksForSubtitlePick } from '../menus/trackMenus';
 import { rewound, type StartIntent } from '../resume';
 import { getResumeRewind } from '../resumeRewind';
 import {
@@ -47,6 +48,7 @@ import {
   requestStart,
   startedSession,
   type DeviceProfile,
+  type DolbyVisionMkv,
   type Installation,
 } from './startSession';
 import {
@@ -122,7 +124,7 @@ export class PlaybackController {
   private planAttemptId = '';
   private mediaUrl = '';
   private profile: DeviceProfile | null = null;
-  private tryNativeHls = false;
+  private dolbyVisionMkv: DolbyVisionMkv = null;
   private startPosition = 0;
   private resumeAt: number | null = null;
   private heading: Heading | null = null;
@@ -154,6 +156,10 @@ export class PlaybackController {
   private subtitleAuto: 'pending' | 'following' | 'manual';
   /** The subtitle (none = `undefined`) an automatic `track_change` in flight asks the plan for. */
   private requestedSubtitle: { id: string | undefined } | null = null;
+  /** Counts the viewer's subtitle picks, the refused ones too. */
+  private subtitlePicks = 0;
+  /** The screen shows the error: nothing may bring the playback back. */
+  private failed = false;
   /** The control channel of the session that plays; one per session id. */
   private control: ControlChannel | null = null;
   private noticeId = 0;
@@ -221,11 +227,12 @@ export class PlaybackController {
       buffering: () => ({ ...this.bufferingSettings(), keptKbps: this.buffering.keptKbps }),
       onQualityFallback: () => this.buffering.qualityFellBack(),
       refreshProfile: async (nativeHlsFailed, unwanted) => {
-        const profile = await this.readProfile(nativeHlsFailed);
-        if (!unwanted()) {
-          if (nativeHlsFailed) this.tryNativeHls = false;
-          this.profile = profile;
-        }
+        const profile = await readDeviceProfile(
+          this.server,
+          this.dolbyVisionMkv,
+          nativeHlsFailed || this.profile!.nativeHlsFailed,
+        );
+        if (!unwanted()) this.profile = profile;
         return profile;
       },
       setStartPosition: (position) => {
@@ -285,6 +292,7 @@ export class PlaybackController {
   }
 
   private fail(reason: SessionFailure, message?: string, code?: string): void {
+    this.failed = true;
     // An errored session is not worth a heartbeat, nor a control channel.
     this.closeControl();
     this.progress.clearTimer();
@@ -363,7 +371,7 @@ export class PlaybackController {
       this.versions = watch.versions;
       this.item = watch.item;
       this.fileId = watch.fileId;
-      this.tryNativeHls = watch.dolbyVisionMkv;
+      this.dolbyVisionMkv = watch.dolbyVisionMkv;
       this.resumeAt = watch.resume;
       this.heading = watch.heading;
       this.subtitleWatch = watch.subtitles;
@@ -385,12 +393,6 @@ export class PlaybackController {
 
   // --- Start ---------------------------------------------------------------------------------
 
-  private readProfile(nativeHlsFailed = false): Promise<DeviceProfile> {
-    return readDeviceProfile(
-      !nativeHlsFailed && this.tryNativeHls && this.server.literalRemux === true,
-    );
-  }
-
   /**
    * Starts at the resume point, moved back by the "Rewind on resume" setting (read now, so a
    * change applies to the next start); from the beginning when there is no resume point.
@@ -411,16 +413,13 @@ export class PlaybackController {
     try {
       // The first start decides the quality: the intent's, else what the profile prefers (the
       // server does not apply that setting itself). Later starts keep what the viewer picked.
-      const quality = this.quality ?? (await this.deps.profileQuality?.()) ?? 'auto';
+      this.quality ??= (await this.deps.profileQuality?.()) ?? 'auto';
       // Read before the start, not after it: a start that is left in flight must not wait on this.
-      const subtitle =
-        this.subtitleAuto === 'pending'
-          ? subtitleSettings(this.subtitleWatch, await this.deps.subtitleDefaults?.())
-          : this.subtitle;
-      const profile = await this.readProfile();
+      if (this.subtitleAuto === 'pending') {
+        this.subtitle = subtitleSettings(this.subtitleWatch, await this.deps.subtitleDefaults?.());
+      }
+      const profile = await readDeviceProfile(this.server, this.dolbyVisionMkv);
       if (unwanted()) return;
-      this.quality = quality;
-      this.subtitle = subtitle;
       this.profile = profile;
       this.attemptId = uuidV4();
       const answer = await requestStart(this.deps.client, {
@@ -485,7 +484,7 @@ export class PlaybackController {
     }
     // HLS keeps a stable URL across token refreshes. The screen authenticates at load time.
     const hls = isHlsStream(plan.stream);
-    const nativeHls = hls && this.profile!.nativeHls;
+    const nativeHls = hls && this.profile!.nativeHls(plan);
     const url = mediaUrlWithToken(
       plan.stream.url,
       this.deps.baseUrl,
@@ -670,7 +669,18 @@ export class PlaybackController {
     };
   }
 
-  /** The container's first timestamp is the origin; then the player moves to the plan's start. */
+  /**
+   * The start position for an engine that begins there by itself. hls.js places the segments by
+   * playlist time, so the load's origin stays 0, whatever the element's time is at the metadata.
+   */
+  takeStart(): number {
+    const { engine, plan } = this;
+    if (!engine || !plan) return 0;
+    this.load.startsItself = true;
+    return this.replanner.takeStart(plan, engine);
+  }
+
+  /** The load can seek now: what waited for that is done. */
   onLoadedMetadata(): void {
     if (this.outdated) return;
     const engine = this.engine;
@@ -678,9 +688,15 @@ export class PlaybackController {
     this.watchdog.disarm();
     if (!engine || !plan) return;
     this.load.metadataShown = true;
-    this.load.origin = plausible(engine.currentTime) ? engine.currentTime : 0;
     // First: what still runs for the load before would keep the seek and the Restore from it.
     this.recovery.loadShown();
+    if (!this.load.startsItself) this.seekToStart(engine, plan);
+    this.replanner.settlePending();
+  }
+
+  /** The container's first timestamp is the origin; then the player moves to the plan's start. */
+  private seekToStart(engine: PlayerEngine, plan: Plan): void {
+    this.load.origin = plausible(engine.currentTime) ? engine.currentTime : 0;
     // A seek the viewer asked for before this, on this load or during the replan that started it,
     // replaces the plan's start seek: one seek, from the new origin. One that only the server can
     // do leaves the player at the plan's start until the server has answered.
@@ -689,7 +705,6 @@ export class PlaybackController {
     if (start > 0 && (owed === null || this.replanner.playerTarget(plan, engine, owed) === null)) {
       engine.seek(this.load.origin + start);
     }
-    this.replanner.settlePending();
   }
 
   onPlaying(): void {
@@ -774,7 +789,10 @@ export class PlaybackController {
    * audio and sends the result with the audio change, as Silo's web player does.
    */
   trackChange(selected: SelectedTracks, kind: 'audio' | 'subtitle'): Promise<ReplanResult> {
-    if (kind === 'subtitle') this.subtitleAuto = 'manual';
+    if (kind === 'subtitle') {
+      this.subtitleAuto = 'manual';
+      this.subtitlePicks += 1;
+    }
     const plan = this.plan;
     if (this.subtitleAuto !== 'following' || !plan) return this.replanner.trackChange(selected);
     const wanted = this.resolveSubtitle(plan, selected.audio?.index);
@@ -782,6 +800,31 @@ export class PlaybackController {
       { ...(selected.audio ? { audio: selected.audio } : {}) },
       wanted,
     );
+  }
+
+  /**
+   * A subtitle download for the playing file begins. The function this returns takes the id of the
+   * stored subtitle once the server has it, and plays it: a `track_change` that changes nothing
+   * brings the plan that lists it, because a track can only be picked by its place in the plan's
+   * inventory (protocol §8), and then it is picked like any other. It resolves with the track that
+   * plays, or null when that did not happen; a subtitle the viewer picked since the beginning stays.
+   */
+  subtitleDownload(): (storedId: string) => Promise<InventoryItem | null> {
+    const picks = this.subtitlePicks;
+    return async (storedId) => {
+      if (this.failed) return null;
+      await this.replanner.whenFree();
+      const listed = await this.replanner.trackChange(this.plan!.selected_tracks);
+      if (listed.kind !== 'applied') return null;
+      await this.replanner.whenFree();
+      const plan = this.plan!;
+      const item = plan.subtitle.inventory.find(
+        (track) => String(track.stored_subtitle_id) === storedId,
+      );
+      if (!item || picks !== this.subtitlePicks) return null;
+      const picked = await this.trackChange(tracksForSubtitlePick(plan, item), 'subtitle');
+      return picked.kind === 'applied' ? item : null;
+    };
   }
 
   /** Switches to a quality label from the plan's `available_qualities` (or `auto`). */

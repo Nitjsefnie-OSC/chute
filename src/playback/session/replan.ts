@@ -110,6 +110,8 @@ export class Replanner {
   private seek: number | null = null;
   /** A Restore that met a running replan. */
   private restore = false;
+  /** Who waits in `whenFree`. */
+  private waiting: (() => void)[] = [];
 
   constructor(private readonly deps: ReplanDeps) {}
 
@@ -167,16 +169,54 @@ export class Replanner {
    * a seek that starts a replan makes the Restore wait for that one too.
    */
   settlePending(): void {
-    if (!this.due) return;
-    const { seek, restore } = this;
-    this.dropPending();
-    if (seek !== null) void this.seekTo(seek);
-    if (restore) void this.qualityChange('auto', { restore: true });
+    if (this.due) {
+      const { seek, restore } = this;
+      this.dropPending();
+      if (seek !== null) void this.seekTo(seek);
+      if (restore) void this.qualityChange('auto', { restore: true });
+    }
+    // What was pending goes first: a replan it has started keeps the others waiting.
+    if (this.free) this.waiting.splice(0).forEach((resolve) => resolve());
+  }
+
+  /** The session goes on, and nothing else decides about its load: a replan goes out at once. */
+  private get free(): boolean {
+    return !this.deps.isStopped() && !this.undecided && this.deps.plan() !== null;
+  }
+
+  /**
+   * Resolves when a replan can go out: at once, or after the one that runs and what is pending
+   * behind it. Never for a session that ends before that.
+   */
+  whenFree(): Promise<void> {
+    return this.free ? Promise.resolve() : new Promise((resolve) => this.waiting.push(resolve));
   }
 
   /** The position of the next request when a seek is pending, else null. */
   seekTarget(): number | null {
     return this.seek === null ? null : this.withinSource(this.seek);
+  }
+
+  /**
+   * Where a new load begins, on the player's timeline from 0: at the pending seek, which the load
+   * takes with it, when no replan is out that carries it and the player can go there; else at the
+   * plan's start. A recovery that still owns the load before has no say: this load ends it at its
+   * metadata, and a retry until then asks for the same position.
+   */
+  takeStart(plan: Plan, engine: PlayerEngine): number {
+    const target =
+      this.seek === null || this.isReplanning ? null : this.playerTarget(plan, engine, this.seek);
+    if (target === null) return plan.timeline.player_start_seconds;
+    this.seek = null;
+    this.startsFrom(plan, target);
+    return target;
+  }
+
+  /** The player goes to `target`: the start position from then on. */
+  private startsFrom(plan: Plan, target: number): void {
+    this.deps.setStartPosition(
+      this.withinSource(target - this.deps.load().origin + plan.timeline.timeline_offset_seconds),
+    );
   }
 
   // --- Seeking --------------------------------------------------------------------------------
@@ -203,9 +243,7 @@ export class Replanner {
     const target = this.playerTarget(plan, engine, sourceSeconds);
     if (target !== null) {
       engine.seek(target);
-      this.deps.setStartPosition(
-        this.withinSource(target - this.deps.load().origin + plan.timeline.timeline_offset_seconds),
-      );
+      this.startsFrom(plan, target);
       return;
     }
     this.seek = sourceSeconds;

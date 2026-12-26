@@ -1,11 +1,12 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { http } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSiloClient } from '../api/client';
 import type { components } from '../api/generated/schema';
 import { currentTransport } from '../api/transport';
 import { CANDIDATES, getPlatform, setPlatformForTests, type ProbeRow } from '../platform';
-import { BASE_URL } from '../test/apiFixtures';
+import { BASE_URL, problemResponse } from '../test/apiFixtures';
 import { FakeEngine } from '../test/fakeEngine';
 import { fakeVideo, installFakeMedia } from '../test/fakeVideo';
 import { KEY, pressKey } from '../test/keys';
@@ -44,7 +45,11 @@ vi.mock('hls.js', () => ({
   },
 }));
 
-const server = setupServer();
+const server = setupServer(
+  http.get(`${BASE_URL}/api/v2/subtitles/providers/status`, () =>
+    problemResponse('not_found', 404),
+  ),
+);
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterAll(() => server.close());
 
@@ -95,9 +100,11 @@ type Runtime =
   | 'no DV flag'
   | 'MSE-only HLS'
   | 'MSE-only HEVC'
+  | 'native-only HEVC'
   | 'MSE-only DV'
   | 'native DV through level 9'
   | 'dvhe.08 but no dvh1.08'
+  | 'no compatibility ID feature'
   | 'no remux delivery'
   | 'a legacy server';
 
@@ -119,11 +126,15 @@ function device(runtime: Runtime) {
         if (id.startsWith('hevc-') && runtime === 'MSE-only HEVC') {
           return { ...row, canPlayType: '', mse: true };
         }
+        if (id.startsWith('hevc-') && runtime === 'native-only HEVC') {
+          return { ...row, mse: false };
+        }
         if (id.startsWith('hls-') && runtime === 'MSE-only HLS') {
           return { ...row, canPlayType: '', mse: true };
         }
         if (id.startsWith('dv-')) {
           if (runtime === 'MSE-only DV') return { ...row, canPlayType: 'maybe', mse: true };
+          if (row.mime.includes('dvh1.05.06')) return row;
           const tag = runtime === 'dvhe.08 but no dvh1.08' ? 'dvhe' : 'dvh1';
           return {
             ...row,
@@ -182,8 +193,12 @@ function playlist(
 
 function capabilitiesFor(runtime: Runtime) {
   const capabilities = playbackCapabilities();
+  capabilities.deliveries.push('server_transcode_hls');
   // Only a server that negotiates substitutions can promise literal URLs to the native player.
   if (runtime !== 'a legacy server') capabilities.features.push('hls_variable_substitution_v1');
+  if (runtime !== 'no compatibility ID feature' && runtime !== 'a legacy server') {
+    capabilities.features.push('dv8_base_layer_compatibility_ids_v1');
+  }
   if (runtime === 'no remux delivery') {
     capabilities.deliveries = ['original_http', 'server_transcode_hls'];
   }
@@ -238,47 +253,86 @@ async function play({
   return { start: calls.start[0]!.body, calls, video, session };
 }
 
-function expectNative(body: Record<string, unknown>, maxLevel = 6) {
+function expectMkv(body: Record<string, unknown>) {
   const caps = body.client_capabilities as S['ClientCodecCapabilitiesV3'];
-  const { original_http, hls } = (body.client_playback_context as S['ClientPlaybackContextV3'])
-    .deliveries;
-  expect(caps.containers).not.toContain('mkv');
-  expect(caps.hdr_details?.dolby_vision_profiles).toContain(8);
-  expect(caps.hdr_details?.dolby_vision_profile_levels).toContainEqual({
-    profile: 8,
-    max_level: maxLevel,
+  const { deliveries, output } = body.client_playback_context as S['ClientPlaybackContextV3'];
+  const direct = deliveries.original_http!;
+  expect(caps.containers).toContain('mkv');
+  expect(direct.enabled).toBe(true);
+  expect(direct.containers).toContain('mkv');
+  return { caps, output, direct, hls: deliveries.hls! };
+}
+
+function expectWithoutDv8(delivery: S['DeliveryCapabilityV3']) {
+  expect(delivery.hdr_details).toMatchObject({
+    hdr10: true,
+    dolby_vision_profiles: [5],
+    dolby_vision_profile_levels: [{ profile: 5, max_level: 6 }],
   });
-  expect(original_http!.containers).not.toContain('mkv');
-  expect(hls!.enabled).toBe(true);
-  expect(hls!.video_codecs).toContain('hevc');
-  expect(hls!.video_codecs).not.toContain('h264');
-  expect(hls!.audio_decode_codecs).toContain('ac3');
-  expect(hls!.audio_decode_codecs).not.toContain('eac3');
-  expect(hls!.features).toContain('hls_transport_marker_v1');
-  expect(hls!.features).not.toContain('hls_variable_substitution_v1');
+}
+
+function expectNative(body: Record<string, unknown>, maxLevel = 6) {
+  const { caps, output, direct, hls } = expectMkv(body);
+  expectWithoutDv8(direct);
+  expect(direct.validated_claims).not.toContain('client_dv8_base_layer_fallback_v1');
+  expect(direct.dv8_base_layer_compatibility_ids).toBeUndefined();
+  for (const hdr of [
+    caps.hdr_details,
+    output.hdr_details,
+    output.display?.hdr_types,
+    hls.hdr_details,
+  ]) {
+    expect(hdr?.dolby_vision_profiles).toContain(8);
+    expect(hdr?.dolby_vision_profile_levels).toContainEqual({ profile: 8, max_level: maxLevel });
+  }
+  expect(hls.enabled).toBe(true);
+  expect(hls.video_codecs).toContain('hevc');
+  expect(hls.video_codecs).not.toContain('h264');
+  expect(hls.audio_decode_codecs).toContain('ac3');
+  expect(hls.audio_decode_codecs).not.toContain('eac3');
+  expect(hls.features).toContain('native_hls_playback_v1');
+  expect(hls.features).toContain('hls_transport_marker_v1');
+  expect(hls.features).not.toContain('hls_variable_substitution_v1');
+}
+
+function expectHlsJs(body: Record<string, unknown>) {
+  const { caps, direct, hls } = expectMkv(body);
+  expect(hls.enabled).toBe(true);
+  expect(hls.video_codecs).toContain('h264');
+  expect(hls.video_codecs).toContain('hevc');
+  expect(hls.audio_decode_codecs).toContain('eac3');
+  expect(hls.audio_decode_codecs).not.toContain('ac3');
+  expect(hls.features).not.toContain('native_hls_playback_v1');
+  expect(hls.features).toContain('hls_transport_marker_v1');
+  expect(hls.features).toContain('hls_variable_substitution_v1');
+  return { caps, direct, hls };
 }
 
 function expectOrdinary(body: Record<string, unknown>) {
-  const { original_http, hls } = (body.client_playback_context as S['ClientPlaybackContextV3'])
-    .deliveries;
-  expect((body.client_capabilities as S['ClientCodecCapabilitiesV3']).containers).toContain('mkv');
-  expect(original_http!.enabled).toBe(true);
-  expect(original_http!.containers).toContain('mkv');
-  expect(hls!.enabled).toBe(true);
-  expect(hls!.video_codecs).toContain('h264');
-  expect(hls!.video_codecs).toContain('hevc');
-  expect(hls!.audio_decode_codecs).toContain('eac3');
-  expect(hls!.audio_decode_codecs).not.toContain('ac3');
-  expect(hls!.features).toContain('hls_transport_marker_v1');
-  expect(hls!.features).toContain('hls_variable_substitution_v1');
+  const { caps, direct } = expectHlsJs(body);
+  expect(direct.validated_claims).not.toContain('client_dv8_base_layer_fallback_v1');
+  expect(direct.dv8_base_layer_compatibility_ids).toBeUndefined();
+  return direct.hdr_details ?? caps.hdr_details;
 }
 
-async function startController(replan?: S['PlaybackDecision'][]) {
-  device('webOS');
+function expectRecovery(body: Record<string, unknown>, claim: boolean, ids?: number[]) {
+  const { caps, direct, hls } = expectHlsJs(body);
+  expectWithoutDv8(direct);
+  expectWithoutDv8(hls);
+  expect(direct.validated_claims.includes('client_dv8_base_layer_fallback_v1')).toBe(claim);
+  expect(direct.dv8_base_layer_compatibility_ids).toEqual(ids);
+  expect(caps.hdr_details?.dolby_vision_profile_levels).toContainEqual({
+    profile: 8,
+    max_level: 9,
+  });
+}
+
+async function startController(replan?: S['PlaybackDecision'][], runtime: Runtime = 'webOS') {
+  device(runtime);
   const file = watchVersion(mkv);
   const decision = playlist(1, file, firstUrl);
   const calls = servePlayback(server, {
-    capabilities: capabilitiesFor('webOS'),
+    capabilities: capabilitiesFor(runtime),
     watch: watchDetail({ versions: [file] }),
     start: [decision],
     replan: replan ?? [decision],
@@ -306,19 +360,27 @@ async function startController(replan?: S['PlaybackDecision'][]) {
 }
 
 describe('native Dolby Vision HLS on webOS', () => {
-  it.each([1, 5, 6])(
-    'offers native HLS instead of direct MKV at level %i and leaves automatic audio to Silo',
-    async (level) => {
-      const { start, video } = await play({
-        overrides: { video_tracks: [{ ...dv, dv_level: level }] },
-      });
-      expect(start).not.toHaveProperty('audio_track_index');
-      expect(start).not.toHaveProperty('audio_track_id');
-      expectNative(start);
-      expect(video().src).toBe(`${BASE_URL}${firstUrl}&token=${ACCESS_TOKEN}`);
-      expect(loadSource).not.toHaveBeenCalled();
-    },
-  );
+  it('offers native HLS for single-layer DV8 even with sparse metadata and leaves audio to Silo', async () => {
+    const { start, video } = await play({
+      overrides: {
+        codec_video: 'av1',
+        video_tracks: [
+          {
+            interlaced: false,
+            dv_profile: 8,
+            dv_enhancement_layer: 'none',
+            dv_config_present: false,
+            dv_bl_compat_id_present: false,
+          },
+        ],
+      },
+    });
+    expect(start).not.toHaveProperty('audio_track_index');
+    expect(start).not.toHaveProperty('audio_track_id');
+    expect(loadSource).not.toHaveBeenCalled();
+    expect(video().src).toBe(`${BASE_URL}${firstUrl}&token=${ACCESS_TOKEN}`);
+    expectNative(start);
+  });
 
   it('resumes the last watched level 6 MKV on Auto with the native level 9 the TV measured', async () => {
     const { start, video } = await play({
@@ -433,6 +495,31 @@ describe('native Dolby Vision HLS on webOS', () => {
     }
   });
 
+  it.each([
+    ['aac', 'webOS', 'server_transcode_hls', false, false],
+    ['ac3', 'webOS', 'server_transcode_hls', false, true],
+    ['aac', 'native-only HEVC', 'server_transcode_hls', false, true],
+    ['aac', 'webOS', 'server_transcode_hls', true, true],
+    ['aac', 'webOS', 'server_remux_hls', false, true],
+  ] as const)(
+    'routes 1080p HEVC/%s on %s: %s with DV=%s',
+    async (audio, runtime, delivery, dolbyVision, nativeHls) => {
+      const decision = playlist(2, watchVersion(mkv), nextUrl, delivery);
+      const plan = decision.playback_plan!;
+      plan.claims.video.dolby_vision = dolbyVision;
+      plan.effective_recipe = { video_codec: 'hevc', audio_codec: audio };
+      plan.timeline.player_start_seconds = 81;
+      const { controller, loads } = await startController([decision], runtime);
+      try {
+        expect(loads.at(-1)!.nativeHls).toBe(true);
+        await controller.qualityChange('1080p');
+        expect(loads.at(-1)).toMatchObject({ quality: '1080p', nativeHls });
+      } finally {
+        controller.dispose();
+      }
+    },
+  );
+
   it('returns to Auto on hls.js after a native quality pick fails and stays there on refresh', async () => {
     const file = watchVersion(mkv);
     const { controller, calls, loads } = await startController([
@@ -448,11 +535,11 @@ describe('native Dolby Vision HLS on webOS', () => {
         operation: 'quality_change',
         quality_preference: 'auto',
       });
-      expectOrdinary(calls.replan[1]!.body);
+      expectRecovery(calls.replan[1]!.body, true, [1]);
       expect(loads.at(-1)).toMatchObject({ quality: 'auto', nativeHls: false });
 
       await controller.replan('output_change');
-      expectOrdinary(calls.replan[2]!.body);
+      expectRecovery(calls.replan[2]!.body, true, [1]);
       expect(loads.at(-1)!.nativeHls).toBe(false);
     } finally {
       controller.dispose();
@@ -472,8 +559,30 @@ describe('native Dolby Vision HLS on webOS', () => {
     }
   });
 
-  it('restores direct MKV and hls.js on decode failure and stops on a repeated recovery plan', async () => {
-    const { calls, video } = await play();
+  it.each<[string, S['WatchVideoTrack'], StartIntent | undefined, boolean, number[]?]>([
+    ['unconfirmed ID 1', { ...dv, dv_bl_compat_id_present: false }, undefined, false],
+    ['HLG base', { ...dv, dv_bl_compat_id: 4 }, undefined, false],
+    ['Auto with alternates', dv, { kind: 'resume' }, false],
+    ['Auto with alternates and ID negotiation', dv, { kind: 'resume' }, true, [1]],
+    ['pinned HDR10 file', dv, { kind: 'beginning', fileId: 'file-1' }, true],
+  ])('limits base-layer recovery: %s', async (_, track, intent, claim, ids) => {
+    const { start, calls, video } = await play({
+      runtime: ids ? 'webOS' : 'no compatibility ID feature',
+      overrides: { video_tracks: [track] },
+      alternate: { ...mkv, video_tracks: [{ ...dv, dv_bl_compat_id: 4 }] },
+      intent,
+    });
+    expectNative(start);
+    const first = video();
+    fakeVideo(first).error = { code: 3, message: 'decode' };
+    fireEvent.error(first);
+    await waitFor(() => expect(video()).not.toBe(first));
+    expectRecovery(calls.replan[0]!.body, claim, ids);
+  });
+
+  it('offers the sole HDR10 base without unnegotiated IDs and stops on a repeated hls.js plan', async () => {
+    const { start, calls, video } = await play({ runtime: 'no compatibility ID feature' });
+    expectNative(start);
     const first = video();
     fakeVideo(first).error = { code: 3, message: 'decode' };
     fireEvent.error(first);
@@ -482,11 +591,8 @@ describe('native Dolby Vision HLS on webOS', () => {
       operation: 'failure_recovery',
       attempted_plan_keys: ['v3:key-1'],
       attempt_count: 1,
-      client_capabilities: {
-        hdr_details: { dolby_vision_profile_levels: [{ profile: 8, max_level: 9 }] },
-      },
     });
-    expectOrdinary(calls.replan[0]!.body);
+    expectRecovery(calls.replan[0]!.body, true);
     expect(loadSource).toHaveBeenCalledWith(`${BASE_URL}${nextUrl}`);
     fakeVideo(video()).error = { code: 3, message: 'decode' };
     fireEvent.error(video());
@@ -496,40 +602,33 @@ describe('native Dolby Vision HLS on webOS', () => {
       attempted_plan_keys: ['v3:key-1', 'v3:key-2'],
       attempt_count: 2,
     });
-    expectOrdinary(calls.replan[1]!.body);
+    expectRecovery(calls.replan[1]!.body, true);
     expect(loadSource).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps level 7 on the ordinary route even if the TV reports higher native levels', async () => {
-    const { start } = await play({
-      runtime: 'native DV through level 9',
-      overrides: { video_tracks: [{ ...dv, dv_level: 7 }] },
+  it('leaves source level and base-layer compatibility to Silo, reporting the measured limit', async () => {
+    const { start, video } = await play({
+      overrides: { video_tracks: [{ ...dv, dv_level: 7, dv_bl_compat_id: 4 }] },
     });
-    expectOrdinary(start);
-    expect(loadSource).toHaveBeenCalledWith(`${BASE_URL}${firstUrl}`);
+    expect(loadSource).not.toHaveBeenCalled();
+    expect(video().src).toBe(`${BASE_URL}${firstUrl}&token=${ACCESS_TOKEN}`);
+    expectNative(start);
   });
 
   it.each<[string, Partial<S['WatchFileVersion']>]>([
     ['HDR without DV', { video_tracks: [] }],
     ['profile 8 only on a secondary track', { video_tracks: [{ ...dv, dv_profile: 5 }, dv] }],
     ['MP4', { container: 'mp4' }],
-    ['AV1 as the file codec', { codec_video: 'av1' }],
-    ['AV1 on the primary track', { video_tracks: [{ ...dv, codec: 'av1' }] }],
-    ['no DV configuration', { video_tracks: [{ ...dv, dv_config_present: false }] }],
-    ['no RPU', { video_tracks: [{ ...dv, dv_rpu_present: false }] }],
-    ['no BL compatibility flag', { video_tracks: [{ ...dv, dv_bl_compat_id_present: false }] }],
-    ['another base layer', { video_tracks: [{ ...dv, dv_bl_compat_id: 4 }] }],
     ['an EL presence flag', { video_tracks: [{ ...dv, dv_el_present: true }] }],
     ['a full enhancement layer', { video_tracks: [{ ...dv, dv_enhancement_layer: 'fel' }] }],
-    ['no DV level', { video_tracks: [{ ...dv, dv_level: undefined }] }],
-    ['level 0', { video_tracks: [{ ...dv, dv_level: 0 }] }],
+    ['a minimal enhancement layer', { video_tracks: [{ ...dv, dv_enhancement_layer: 'mel' }] }],
   ])('keeps normal playback for the selected file with %s', async (_, file) => {
     const { start } = await play({
       overrides: file,
       alternate: mkv,
       intent: { kind: 'beginning', fileId: 'file-1' },
     });
-    expectOrdinary(start);
+    expect(expectOrdinary(start)?.dolby_vision_profiles).toContain(8);
     expect(loadSource).toHaveBeenCalledWith(`${BASE_URL}${firstUrl}`);
   });
 

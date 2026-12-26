@@ -28,6 +28,7 @@ export interface Installation {
   activeQuality: boolean;
   /** The server can remux to HLS and negotiate literal playlist URLs. */
   literalRemux?: boolean;
+  dv8CompatibilityIds?: boolean;
 }
 
 // The server's installation id, per server, for the whole app run. Every mutation carries it.
@@ -64,14 +65,19 @@ export async function loadInstallation(client: SiloClient, baseUrl: string): Pro
     markerList: data.features.includes('marker_segments_v1'),
     activeQuality: data.features.includes('plan_active_quality_v1'),
     ...(literalRemux && { literalRemux }),
+    ...(data.features.includes('dv8_base_layer_compatibility_ids_v1') && {
+      dv8CompatibilityIds: true,
+    }),
   };
   installations.set(baseUrl, known);
   return known;
 }
 
+export type DolbyVisionMkv = 'dv8' | 'fixedHdr10Base' | null;
+
 export interface WatchData {
   fileId: string;
-  dolbyVisionMkv: boolean;
+  dolbyVisionMkv: DolbyVisionMkv;
   resume: number | null;
   heading: Heading;
   versions: Version[];
@@ -80,24 +86,20 @@ export interface WatchData {
   subtitles: SubtitleWatchFields;
 }
 
-/** The native dvh1.08.06 probe covers single-layer profile 8.1 up to level 6. */
-function dolbyVisionMkv(file: S['WatchFileVersion']): boolean {
+/** Direct MKV fell back to HDR10 on the LG C1 (webOS 6.5.3). Newer TVs are unverified. */
+function dolbyVisionMkv(file: S['WatchFileVersion'], fixedFile: boolean): DolbyVisionMkv {
   const track = file.video_tracks?.[0];
-  return (
-    file.container === 'mkv' &&
-    file.codec_video === 'hevc' &&
-    track?.codec === 'hevc' &&
-    track.dv_config_present &&
-    track.dv_rpu_present === true &&
-    track.dv_bl_compat_id_present &&
-    track.dv_bl_compat_id === 1 &&
-    track.dv_enhancement_layer === 'none' &&
-    !track.dv_el_present &&
-    track.dv_profile === 8 &&
-    track.dv_level !== undefined &&
-    track.dv_level >= 1 &&
-    track.dv_level <= 6
-  );
+  if (
+    file.container !== 'mkv' ||
+    track?.dv_profile !== 8 ||
+    track.dv_enhancement_layer !== 'none' ||
+    track.dv_el_present
+  )
+    return null;
+  // Without ID negotiation the claim covers every base layer on every selectable version.
+  return fixedFile && track.dv_bl_compat_id_present && track.dv_bl_compat_id === 1
+    ? 'fixedHdr10Base'
+    : 'dv8';
 }
 
 export async function loadWatch(
@@ -159,7 +161,10 @@ export async function loadWatch(
   };
   return {
     fileId: version.file_id,
-    dolbyVisionMkv: dolbyVisionMkv(version),
+    dolbyVisionMkv: dolbyVisionMkv(
+      version,
+      versions.length === 1 || version.file_id === pickedFileId,
+    ),
     resume,
     heading,
     versions,
@@ -171,18 +176,61 @@ export async function loadWatch(
 export interface DeviceProfile {
   capabilities: ClientCapabilities;
   context: PlaybackContext;
-  nativeHls: boolean;
+  nativeHlsFailed: boolean;
+  nativeHls(plan: Plan): boolean;
 }
 
 /** What the device can play and the context it plays in, read from the TV. */
-export async function readDeviceProfile(tryNativeHls: boolean): Promise<DeviceProfile> {
+export async function readDeviceProfile(
+  server: Installation,
+  dolbyVisionMkv: DolbyVisionMkv,
+  nativeHlsFailed = false,
+): Promise<DeviceProfile> {
   const device = await collectProfileProbe();
-  const native = tryNativeHls ? nativeDolbyVisionProbe(device) : null;
+  const native =
+    dolbyVisionMkv && server.literalRemux && !nativeHlsFailed
+      ? nativeDolbyVisionProbe(device)
+      : null;
   const probe = native ?? device;
   const capabilities = buildClientCapabilities(probe);
-  if (native) capabilities.containers = capabilities.containers.filter((c) => c !== 'mkv');
   const context = buildPlaybackContext(probe, capabilities);
-  return { capabilities, context, nativeHls: native !== null };
+  if (native || nativeHlsFailed) {
+    const direct = context.deliveries.original_http!;
+    const hls = context.deliveries.hls!;
+    const hdr = capabilities.hdr_details!;
+    direct.hdr_details = {
+      ...hdr,
+      dolby_vision_profiles: hdr.dolby_vision_profiles.filter((p) => p !== 8),
+      dolby_vision_profile_levels: hdr.dolby_vision_profile_levels?.filter((p) => p.profile !== 8),
+    };
+    // Without a delivery override the failed route would inherit DV8 from the display again.
+    hls.hdr_details = native ? hdr : direct.hdr_details;
+    if (native) {
+      hls.features.push('native_hls_playback_v1');
+    } else if (server.dv8CompatibilityIds || dolbyVisionMkv === 'fixedHdr10Base') {
+      direct.validated_claims.push('client_dv8_base_layer_fallback_v1');
+      if (server.dv8CompatibilityIds) direct.dv8_base_layer_compatibility_ids = [1];
+    }
+  }
+
+  // The C1 requested segment zero even with mediaOption set to 81 s. Let hls.js start a
+  // non-DV transcode at the right segment only when MSE accepted both output codecs.
+  const mse = native && device.hlsJs ? buildPlaybackContext(device).deliveries.hls : null;
+  return {
+    capabilities,
+    context,
+    nativeHlsFailed,
+    nativeHls(plan) {
+      if (!native) return false;
+      const recipe = plan.effective_recipe;
+      return !(
+        plan.delivery === 'server_transcode_hls' &&
+        !plan.claims.video.dolby_vision &&
+        mse?.video_codecs.includes(recipe.video_codec ?? '') &&
+        mse.audio_decode_codecs.includes(recipe.audio_codec ?? '')
+      );
+    },
+  };
 }
 
 export interface StartRequest {

@@ -37,7 +37,7 @@ It works with any Silo server (API v2): you enter the server's address on the TV
 | **Search** | results while you type: box sets, people, movies, series and episodes; the keyboard has ä, ö, ü and ß |
 | **Your Stuff** | your favourites, your watchlist and your history as three views of one tab, with the web app's sorts and its type filter; the sort of the favourites and of the watchlist is saved for your profile, as in the web app |
 | **Card actions** | hold OK on a title's card for its menu: play or resume at once, play from the beginning, mark watched, favourite, watchlist, not interested, and take a title out of Continue Watching, Next Up or a list, with Undo where the web app has it; under the Magic Remote's pointer a card shows a play disc |
-| **Playback** | Silo's playback protocol v3: direct play, HLS remux and transcode, and native HLS for compatible Dolby Vision 8.1 MKVs; resume and start over, with an optional rewind on resume |
+| **Playback** | Silo's playback protocol v3: direct play, and HLS remux and transcode through hls.js; resume and start over, with an optional rewind on resume |
 | **The player** | the layout of Silo's web player: a scrubber with buffer, trickplay previews, chapters and coloured intro, recap and credits; skips by your profile's steps; skip intro, recap and credits; previous and next episode; audio and subtitle menus that remember your pick per series or movie, with a subtitle delay; a quality menu that respects your bitrate limit; an Info panel; subtitles in your profile's appearance, set in the web app's dialog with a live preview |
 | **Up Next** | an end screen with the episode still playing in a mini player, the next episode and what you are watching elsewhere; your profile's "Show Next Up" decides when it comes, and auto-play whether the next episode starts by itself |
 | **Extras** | Trailers & More (a YouTube trailer shows its still from YouTube, the one picture the app loads from outside your server, and opens in the TV's YouTube app), theme music, spoiler protection for unwatched episodes, AI translation of descriptions, each when your profile and server turn it on |
@@ -46,7 +46,7 @@ It works with any Silo server (API v2): you enter the server's address on the TV
 | **Made for the remote** | arrows, OK and Back everywhere, the Magic Remote pointer and wheel, and focus that comes back to where you were; a top bar with the time of day that steps aside while you browse; a start screen from the first moment, and pages you have seen open again at once |
 | **Your server's look** | its name, logo, sign-in background and accent colour |
 | **German and English** | following the TV's language, or the language set for the profile |
-| **Careful with your sign-in** | the access token stays in memory, the sign-in is stored encrypted on the TV, and hls.js and subtitles send the token in a header instead of the URL |
+| **Careful with your sign-in** | the access token stays in memory, the sign-in is stored encrypted on the TV, and HLS and subtitles send the token in a header instead of the URL |
 
 ## Screenshots
 
@@ -89,7 +89,7 @@ Early development, before 1.0: the [releases](https://github.com/Thazzr/chute/re
 | 2 · Browse | home, libraries, detail pages, search, person pages, extras | 🟨 mostly on the TV; the detail pages after Silo's web app and the featured hero are built and partly checked there; AI translation still to check |
 | 3 · Player | playback, the overlay after Silo's web player, skips, quality, audio and subtitles, Up Next and the end screen | 🟨 released in v0.4.0; on the TV (2026-11-13): direct play with seeking, HLS, auto-play and the end screen; HDR titles still to check |
 | Hardening | an encrypted sign-in, HDR detection that does not hang on one TV service, measured start times | 🟨 mostly released in v0.5.0: the sign-in is encrypted, the HDR fallback is built, and launch, opening a title, the start of playback and seeking are measured on the TV and held against budgets; the start of HLS and the store permissions are open |
-| 4 · Personal | profile settings, the player's control channel, For You, calendar, watchlist, requests, shuffle, subtitle search, card actions on a held OK | 🟨 in progress; in v0.9.0: the card actions on a held OK and "Your Stuff" with favourites, watchlist and history (on the TV, 2026-12-23); in v0.7.0: every settings section (playback, languages and subtitles, appearance, Home and libraries, connection, this TV; walked on the TV, 2026-12-22, what the playback settings do to a running title still to check); in v0.6.1: the control channel (on the TV, 2026-12-21); the pages are planned |
+| 4 · Personal | profile settings, the player's control channel, For You, calendar, watchlist, requests, shuffle, subtitle search, card actions on a held OK | 🟨 in progress; in v0.10.0, looked at on the TV (2026-12-26): For You, the calendar, shuffle, the subtitle search, "Watch Tonight", text size, weight, contrast and less motion, and a design round that brings the look nearer to Silo's web app; requests follow in a round of their own; in v0.9.0: the card actions on a held OK and "Your Stuff" with favourites, watchlist and history (on the TV, 2026-12-23); in v0.7.0: every settings section (playback, languages and subtitles, appearance, Home and libraries, connection, this TV; walked on the TV, 2026-12-22, what the playback settings do to a running title still to check); in v0.6.1: the control channel (on the TV, 2026-12-21); the pages are planned |
 | 5 · Extras | Watch Party, notifications, music and audiobooks, a screensaver, diagnostics | ⬜ planned |
 | 6 · Samsung Tizen | the same app for Samsung TVs | ⬜ after the LG release |
 
@@ -106,7 +106,7 @@ It is not in the LG Content Store yet. It is developed and tested on a 2024 LG T
 - It talks only to Silo's native `/api/v2`, through a client generated from Silo's OpenAPI specification.
 - It is written from scratch against Silo's documentation. No code is taken from Silo's repositories.
 - It is built for the TV's old browser engine: React and TypeScript, compiled for Chromium 79 (webOS 6) into one classic script.
-- Direct play uses the TV's own video element. HLS normally plays through [hls.js](https://github.com/video-dev/hls.js). For compatible Dolby Vision 8.1 MKVs, Chute asks Silo for a playlist the TV can play natively to preserve Dolby Vision.
+- Direct play uses the TV's own video element; HLS plays through [hls.js](https://github.com/video-dev/hls.js).
 - Everything webOS-specific sits behind one platform adapter, so a Samsung Tizen port adds an adapter instead of touching the app.
 - It is written with heavy AI assistance (Claude Code): one session plans and reviews, a subagent implements each package, and every change passes the full gate.
 
