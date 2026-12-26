@@ -907,7 +907,13 @@ h3 {
     visibility 0s linear var(--overlay-time);
 }
 
+/* Exit and the buttons of the bar name their look in --btn-fill, --btn-edge and --btn-ring, so that
+   the focus changes values and never the size: the menu buttons stand 2 px apart. There is no
+   :hover look: a moving pointer moves the focus (PlayerOsd), and a resting one marks nothing. */
 .player-exit {
+  --btn-fill: rgba(255, 255, 255, 0.14);
+  --btn-edge: var(--chrome-border);
+
   display: inline-flex;
   align-items: center;
   gap: 12px;
@@ -920,11 +926,11 @@ h3 {
   color: var(--text);
   pointer-events: auto;
   cursor: pointer;
-  background: rgba(255, 255, 255, 0.14);
-  border: 2px solid var(--chrome-border);
+  background: var(--btn-fill);
+  border: 2px solid var(--btn-edge);
   border-radius: calc(var(--target) / 2);
+  box-shadow: var(--btn-ring, none);
   outline: none;
-  transition: transform var(--transition);
 }
 
 .player-exit svg {
@@ -932,12 +938,8 @@ h3 {
   height: 32px;
 }
 
-.player-exit[data-focused='true'],
-.player-exit:hover {
-  color: var(--focus-content);
-  background: var(--focus-fill);
-  border-color: var(--focus-fill);
-  transform: scale(1.1);
+.player-exit[data-focused='true'] {
+  --btn-fill: rgba(255, 255, 255, 0.28);
 }
 
 /* The player's buttons are 75 px targets whose look is the ::before layer (the disc, or the pill),
@@ -958,15 +960,16 @@ h3 {
   background: none;
   border: 0;
   outline: none;
-  transition: transform var(--transition);
 }
 
 .player-btn::before {
   position: absolute;
   inset: 0;
   content: '';
-  border: 1px solid transparent;
+  background: var(--btn-fill, transparent);
+  border: 1px solid var(--btn-edge, transparent);
   border-radius: 999px;
+  box-shadow: var(--btn-ring, none);
   pointer-events: none;
 }
 
@@ -981,25 +984,44 @@ h3 {
   height: var(--target);
 }
 
-/* Previous, back, forward and next: a translucent disc of 67 px in the 75 px target. */
-.player-btn-small::before {
-  inset: 4px;
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.12);
+/* Previous, back, forward and next: a dark disc of 67 px in the 75 px target, lighter and denser
+   with the focus. */
+.player-btn-small {
+  --btn-fill: rgba(20, 20, 24, 0.62);
+  --btn-edge: rgba(255, 255, 255, 0.12);
 }
 
-/* Play and pause: the one white disc (--player-play, 88 px). */
+.player-btn-small::before {
+  inset: 4px;
+}
+
+.player-btn-small[data-focused='true'] {
+  --btn-fill: rgba(40, 40, 46, 0.78);
+}
+
+/* Play and pause: the one white disc (--player-play, 88 px), so its focus is a ring, set
+   off by a dark gap: a white ring straight on the disc would only make it look wider. */
 .player-btn-play {
+  --btn-fill: var(--focus-fill);
+
   width: var(--player-play);
   height: var(--player-play);
   color: #0a0a0b;
 }
 
-.player-btn-play::before {
-  background: var(--focus-fill);
+.player-btn-play[data-focused='true']::before {
+  box-shadow:
+    0 0 0 3px #000,
+    0 0 0 calc(3px + var(--focus-ring-width)) var(--focus-ring);
 }
 
-/* The menu buttons: just the glyph at rest, with the choice in effect beside it. */
+/* The menu buttons: just the glyph at rest, with the choice in effect beside it. A soft wash marks
+   the focused one and the one whose menu is open. */
+.player-btn-tool[data-focused='true'],
+.player-btn-tool[data-open='true'] {
+  --btn-fill: rgba(255, 255, 255, 0.1);
+}
+
 .player-btn-wide {
   width: 100%;
   gap: 6px;
@@ -1035,28 +1057,19 @@ h3 {
   font-variant-numeric: tabular-nums;
 }
 
-/* A button whose menu is open: a ring and a lighter wash, never the white fill, which only the
-   focused element carries (the focus is in the menu then). It comes before the focus rule, so
-   Info (open and focused at once) still shows the focus. */
-.player-btn[data-open='true']::before {
-  background: var(--chrome-selected);
-  border-color: var(--focus-ring);
+/* High contrast: an open menu's button has an edge around its wash. */
+html[data-high-contrast='true'] .player-btn-tool[data-open='true'] {
+  --btn-edge: var(--focus-ring);
 }
 
-/* Focus (the pointer moves it too): the light fill with a dark glyph, a ring and a little larger.
-   Play is white already, so it shows the ring and the scale. The DOM focus and data-focused always
-   agree (PlayerOsd). */
-.player-btn[data-focused='true'],
-.player-btn:hover {
+/* High contrast: the white fill with a dark glyph and the ring, for viewers who need a strong mark. */
+html[data-high-contrast='true'] .player-exit[data-focused='true'],
+html[data-high-contrast='true'] .player-btn[data-focused='true'] {
+  --btn-fill: var(--focus-fill);
+  --btn-edge: var(--focus-fill);
+  --btn-ring: 0 0 0 var(--focus-ring-width) var(--focus-ring);
+
   color: var(--focus-content);
-  transform: scale(1.1);
-}
-
-.player-btn[data-focused='true']::before,
-.player-btn:hover::before {
-  background: var(--focus-fill);
-  border-color: var(--focus-fill);
-  box-shadow: 0 0 0 var(--focus-ring-width) var(--focus-ring);
 }
 
 /* Intro, recap, credits and preview: a coloured stretch of the track (as in Silo's web player),

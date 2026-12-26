@@ -12,33 +12,10 @@ const SEGMENT_KINDS = ['intro', 'recap', 'credits', 'preview'];
 // stylesheet selecting exactly that, so a rename on either side cannot hide the focus again.
 describe('player overlay focus styles', () => {
   it.each([
-    ".player-btn[data-focused='true']",
     ".player-scrubber[data-focused='true']",
     ".player-scrubber[data-focused='true'] .player-scrubber-thumb",
   ])('styles %s', (selector) => {
     expect(css).toContain(selector);
-  });
-
-  it('shows the focused button as a white fill with a dark glyph, a ring and a larger scale', () => {
-    const button =
-      /\.player-btn\[data-focused='true'\],\s*\.player-btn:hover \{([^}]*)\}/.exec(css)?.[1] ?? '';
-    expect(button).toContain('color: var(--focus-content)');
-    expect(button).toContain('transform: scale(1.1)');
-    // The fill and the ring are on the disc layer, so a button may draw smaller than its target.
-    const disc =
-      /\.player-btn\[data-focused='true'\]::before,\s*\.player-btn:hover::before \{([^}]*)\}/.exec(
-        css,
-      )?.[1] ?? '';
-    expect(disc).toContain('background: var(--focus-fill)');
-    expect(disc).toContain('box-shadow: 0 0 0 var(--focus-ring-width) var(--focus-ring)');
-  });
-
-  it('keeps the white play button visible when focused: dark glyph, ring and scale like the rest', () => {
-    // Play is white at rest, so the focus is the ring and the scale; the dark glyph stays dark.
-    expect(css).toMatch(/\.player-btn-play \{[^}]*color: #0a0a0b/);
-    expect(css.indexOf('.player-btn-play {')).toBeLessThan(
-      css.indexOf(".player-btn[data-focused='true']"),
-    );
   });
 
   it('keeps the overlay on a compositor layer and its gradient dark under the text', () => {
@@ -191,13 +168,6 @@ describe('overlay layout styles', () => {
     expect(top).toContain('will-change: opacity');
   });
 
-  it('shows the focused Exit pill like the other buttons: white fill, dark content', () => {
-    const focus = /\.player-exit\[data-focused='true'\][^{]*\{([^}]*)\}/.exec(css)?.[1] ?? '';
-    expect(focus).toContain('background: var(--focus-fill)');
-    expect(focus).toContain('color: var(--focus-content)');
-    expect(css).toMatch(/\.player-exit:hover/);
-  });
-
   it('keeps Exit a pill at least 75 px tall with text of at least 20 px', () => {
     const exit = rule('.player-exit');
     expect(exit).toContain('height: var(--target)');
@@ -223,17 +193,6 @@ describe('overlay layout styles', () => {
     expect(rule('.player-scrubber-band')).not.toMatch(/backdrop-filter|filter:|blur\(/);
   });
 
-  it('marks a button whose menu is open with a ring and a wash, not the white fill', () => {
-    const open = rule(".player-btn[data-open='true']::before");
-    expect(open).toContain('border-color: var(--focus-ring)');
-    expect(open).toContain('background: var(--chrome-selected)');
-    expect(open).not.toContain('--focus-fill');
-    // Before the focus rule, so a focused open button (Info) still shows the focus.
-    expect(css.indexOf(".player-btn[data-open='true']::before")).toBeLessThan(
-      css.indexOf(".player-btn[data-focused='true']"),
-    );
-  });
-
   it('right-aligns the clock above the scrubber, 22 px, never shrinking, inside the safe area', () => {
     const clock = rule('.player-osd-clock');
     expect(clock).toContain('text-align: right');
@@ -246,9 +205,9 @@ describe('overlay layout styles', () => {
     expect(rule('.player-osd-meta')).not.toContain('tabular');
   });
 
-  it('uses no backdrop filter, blur or shadow on the overlay, its buttons and Exit', () => {
+  it('uses no backdrop filter or blur on the overlay, its buttons and Exit', () => {
     for (const selector of ['.player-osd', '.player-osd-top', '.player-btn', '.player-exit']) {
-      expect(rule(selector), selector).not.toMatch(/backdrop-filter|filter:|blur\(|box-shadow/);
+      expect(rule(selector), selector).not.toMatch(/backdrop-filter|filter:|blur\(/);
     }
   });
 
@@ -268,13 +227,7 @@ describe('overlay layout styles', () => {
     expect(rule('.player-btn-spacer')).toContain('height: var(--target)');
     // The small buttons draw 67 px (75 less 4 px each side) in their 75 px target; play draws 88.
     expect(rule('.player-btn-small::before')).toContain('inset: 4px');
-    expect(rule('.player-btn-small::before')).toContain('rgba(255, 255, 255, 0.08)');
-    expect(rule('.player-btn-small::before')).toContain('rgba(255, 255, 255, 0.12)');
     expect(rule('.player-btn-play')).toContain('width: var(--player-play)');
-    expect(rule('.player-btn-play::before')).toContain('background: var(--focus-fill)');
-    // The menu buttons are glyph only at rest: no fill, no border.
-    expect(rule('.player-btn')).toContain('background: none');
-    expect(rule('.player-btn::before')).not.toContain('background');
   });
 
   it('keeps the skip number at 20 px', () => {

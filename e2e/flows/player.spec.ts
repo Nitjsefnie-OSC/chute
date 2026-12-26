@@ -243,11 +243,84 @@ test('player controls: a key opens the overlay on the scrubber, Up reaches Exit,
   await expect(page.getByTestId('player')).toHaveCount(0);
 });
 
+/** The bar's buttons and Exit as they are drawn now: the box with its ring, the fill, the content. */
+const drawnButtons = (page: Page) =>
+  page.locator('.player-exit, .player-osd-row button').evaluateAll((all) =>
+    all.map((el) => {
+      const view = el.ownerDocument.defaultView!;
+      const face = view.getComputedStyle(el, el.matches('.player-exit') ? null : '::before');
+      const ring = Number(/([\d.]+)px$/.exec(face.boxShadow)?.[1] ?? 0);
+      const edges = (
+        { left, right, top, bottom }: Record<'left' | 'right' | 'top' | 'bottom', number>,
+        out = 0,
+      ) => ({ left: left - out, right: right + out, top: top - out, bottom: bottom + out });
+      return {
+        key: el.getAttribute('data-focus-key')!,
+        focused: el.ownerDocument.activeElement === el && el.matches("[data-focused='true']"),
+        fill: face.backgroundColor,
+        ring: face.boxShadow,
+        box: edges(el.getBoundingClientRect(), ring),
+        content: [...el.children].map((child) => edges(child.getBoundingClientRect())),
+      };
+    }),
+  );
+
+/**
+ * Walks the focus from Play over the whole row and up to Exit, and back to Play: each button is
+ * drawn otherwise than at rest and stays off its neighbours' content, and in high contrast it is
+ * the white fill with the ring.
+ */
+async function expectFocusInItsPlace(page: Page, strong: boolean, at: string) {
+  const row = await page.locator('.player-osd-row button').count();
+  const walk = [
+    ...Array<string>(2).fill('ArrowLeft'),
+    ...Array<string>(row - 1).fill('ArrowRight'),
+    'ArrowUp',
+    'ArrowUp',
+    'ArrowDown',
+    'ArrowDown',
+  ];
+  const steps = [];
+  for (const key of walk) {
+    await page.keyboard.press(key);
+    steps.push(await drawnButtons(page));
+  }
+  const reached = new Set<string>();
+  for (const buttons of steps) {
+    const focused = buttons.find((button) => button.focused);
+    if (!focused) continue; // The scrubber, between the row and Exit.
+    const { key, box, fill, ring } = focused;
+    reached.add(key);
+    const rest = steps.flat().find((button) => button.key === key && !button.focused)!;
+    expect(`${fill} ${ring}`, `${key} ${at}`).not.toBe(`${rest.fill} ${rest.ring}`);
+    if (strong) {
+      expect(fill, `${key} ${at}`).toBe('rgb(255, 255, 255)');
+      expect(ring, `${key} ${at}`).not.toBe('none');
+    }
+    const covered = buttons.filter(
+      (other) =>
+        other !== focused &&
+        other.content.some(
+          (part) =>
+            part.left < box.right &&
+            part.right > box.left &&
+            part.top < box.bottom &&
+            part.bottom > box.top,
+        ),
+    );
+    expect(
+      covered.map((other) => other.key),
+      `under ${key} ${at}`,
+    ).toEqual([]);
+  }
+  expect(reached.size, `reached ${at}`).toBe(row + 1);
+}
+
 for (const size of [
   { width: 1920, height: 1080 },
   { width: 1280, height: 720 },
 ]) {
-  test(`player bar: the menu buttons say their choices, whole for a usual episode, and the longest names push nothing, at ${size.width} px`, async ({
+  test(`player bar: the menu buttons say their choices, whole for a usual episode, and the longest names push nothing, nor does the focus cover a neighbour, at ${size.width} px`, async ({
     page,
   }) => {
     await page.setViewportSize(size);
@@ -295,6 +368,21 @@ for (const size of [
         });
       }
       if (playerBar === 'usual') continue;
+      await page.keyboard.press('ArrowDown');
+      for (const scale of [1, 1.125, 1.25]) {
+        for (const strong of [false, true]) {
+          await page.evaluate(
+            `document.documentElement.style.setProperty('--text-scale', '${scale}');
+             document.documentElement.setAttribute('data-high-contrast', '${strong}')`,
+          );
+          await expectFocusInItsPlace(
+            page,
+            strong,
+            `at ${scale}${strong ? ', high contrast' : ''}`,
+          );
+        }
+      }
+      await page.evaluate("document.documentElement.removeAttribute('data-high-contrast')");
       // The menu's fullest row: every badge beside a long language, and a label longer than its line.
       await page.getByRole('button', { name: 'Untertitel' }).click();
       const row = page.getByRole('menuitemradio', { name: /Spanisch/ });
