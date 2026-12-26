@@ -20,6 +20,10 @@ export interface TrackText {
   stereo: string;
   /** "24-bit" / "24 Bit". */
   bitDepth(depth: number): string;
+  /** The word for a forced subtitle. */
+  forced: string;
+  /** The word for a subtitle for the hearing impaired. */
+  sdh: string;
 }
 
 export interface AudioRow {
@@ -107,17 +111,22 @@ export function audioRows(
 }
 
 /**
- * What a track's menu button says: the language (and channels) of the track that plays, or the
- * menu's name when the language is not known.
+ * What a track's menu button says: the language of the track that plays, with its channels or
+ * "SDH", or the menu's name when the language is not known. A forced subtitle is only called that,
+ * and "SDH" says enough without a language.
  */
 export function trackChoice(
-  language: string | undefined,
+  track: Partial<Pick<InventoryItem, 'language' | 'forced' | 'hearing_impaired'>> | undefined,
   lang: Language,
   menuName: string,
+  text: TrackText,
   channels: string | null = null,
 ): string | null {
-  const name = languageName(language, lang, menuName);
-  return channels && name !== menuName ? `${name} ${channels}` : name;
+  if (track?.forced) return text.forced;
+  const name = languageName(track?.language, lang, menuName);
+  const known = name !== menuName;
+  if (track?.hearing_impaired) return known ? `${name} ${text.sdh}` : text.sdh;
+  return channels && known ? `${name} ${channels}` : name;
 }
 
 export type SubtitleSource = 'embedded' | 'external' | 'downloaded';

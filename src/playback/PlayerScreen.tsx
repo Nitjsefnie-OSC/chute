@@ -843,22 +843,26 @@ function PlayingView({
     audio: t('player.menu.audio.generic'),
     stereo: t('player.menu.audio.stereo'),
     bitDepth: (depth) => t('player.menu.audio.bitDepth', { depth }),
+    forced: t('player.menu.subtitles.forced'),
+    sdh: t('player.menu.subtitles.sdh'),
   };
   // The menu buttons say what is in effect: the plan's tracks, which the menus check too.
   const playingAudio = media.audioTracks[currentAudioIndex(plan) ?? -1];
   const playingSubtitle = plan.selected_tracks.subtitle;
   const choices = {
     audio: trackChoice(
-      playingAudio?.language,
+      playingAudio,
       lang,
       t('player.menu.audio.heading'),
+      trackText,
       audioChannelsBadge(playingAudio?.channels, trackText.stereo),
     ),
     subtitles: playingSubtitle
       ? trackChoice(
-          plan.subtitle.inventory.find((item) => item.track_id === playingSubtitle.id)?.language,
+          plan.subtitle.inventory.find((item) => item.track_id === playingSubtitle.id),
           lang,
           t('player.menu.subtitles'),
+          trackText,
         )
       : t('player.menu.subtitles.off'),
     chapters: t('player.menu.chapters'),

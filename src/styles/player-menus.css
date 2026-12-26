@@ -170,7 +170,9 @@
   min-width: 0;
 }
 
+/* Badges that leave the language no room (forced, SDH, format and source) go under it. */
 .player-menu-line-split {
+  flex-wrap: wrap;
   justify-content: space-between;
 }
 

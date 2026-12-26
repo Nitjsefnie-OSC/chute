@@ -19,6 +19,8 @@ const text = (overrides: Partial<TrackText> = {}): TrackText => ({
   audio: 'Audio',
   stereo: 'Stereo',
   bitDepth: (depth) => `${depth}-bit`,
+  forced: 'Erzwungen',
+  sdh: 'SDH',
   ...overrides,
 });
 
@@ -199,7 +201,18 @@ describe('trackChoice', () => {
     [undefined, '5.1', 'Audio'],
     ['und', '5.1', 'Audio'],
   ])('says %s with %s channels as "%s"', (language, channels, said) => {
-    expect(trackChoice(language, 'de', 'Audio', channels)).toBe(said);
+    expect(trackChoice({ language }, 'de', 'Audio', text(), channels)).toBe(said);
+  });
+
+  it.each([
+    [{ language: 'de', forced: true }, 'Erzwungen'],
+    [{ language: 'de', forced: true, hearing_impaired: true }, 'Erzwungen'],
+    [{ language: 'de', hearing_impaired: true }, 'Deutsch SDH'],
+    [{ language: 'und', hearing_impaired: true }, 'SDH'],
+    [{ language: 'de' }, 'Deutsch'],
+    [{ language: '' }, 'Untertitel'],
+  ])('says the subtitle %j as "%s"', (track, said) => {
+    expect(trackChoice(item(track), 'de', 'Untertitel', text())).toBe(said);
   });
 });
 

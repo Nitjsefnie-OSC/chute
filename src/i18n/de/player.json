@@ -35,6 +35,8 @@
   "player.menu.audio.bitDepth": "{depth} Bit",
   "player.menu.subtitles": "Untertitel",
   "player.menu.subtitles.off": "Aus",
+  "player.menu.subtitles.forced": "Erzwungen",
+  "player.menu.subtitles.sdh": "SDH",
   "player.menu.subtitles.source.embedded": "Eingebettet",
   "player.menu.subtitles.source.external": "Extern",
   "player.menu.subtitles.source.downloaded": "Heruntergeladen",

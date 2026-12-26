@@ -294,6 +294,27 @@ for (const size of [
           if (next) expect(next.left >= box.right || next.top >= box.bottom, at).toBe(true);
         });
       }
+      if (playerBar === 'usual') continue;
+      // The menu's fullest row: every badge beside a long language, and a label longer than its line.
+      await page.getByRole('button', { name: 'Untertitel' }).click();
+      const row = page.getByRole('menuitemradio', { name: /Spanisch/ });
+      await expect(row.locator('.player-badge')).toHaveText([
+        'Erzwungen',
+        'SDH',
+        'ASS',
+        'Heruntergeladen',
+      ]);
+      for (const scale of [1, 1.125, 1.25]) {
+        await page.evaluate(
+          `document.documentElement.style.setProperty('--text-scale', '${scale}')`,
+        );
+        expect(await textFaults(page), `menu text at ${scale}`).toEqual([]);
+        const language = row.getByTestId('subtitle-language');
+        expect(
+          await language.evaluate((el) => el.scrollWidth - el.clientWidth),
+          `language cut at ${scale}`,
+        ).toBe(0);
+      }
     }
   });
 }

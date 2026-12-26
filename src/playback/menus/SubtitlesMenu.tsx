@@ -183,6 +183,12 @@ export function SubtitlesMenu({
                     {row.language}
                   </span>
                   <span className="player-menu-badges">
+                    {row.item.forced ? (
+                      <span className="player-badge">{t('player.menu.subtitles.forced')}</span>
+                    ) : null}
+                    {row.item.hearing_impaired ? (
+                      <span className="player-badge">{t('player.menu.subtitles.sdh')}</span>
+                    ) : null}
                     {row.format ? (
                       <span className="player-badge" data-testid="subtitle-format">
                         {row.format}

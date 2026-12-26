@@ -44,6 +44,20 @@ const barPlan = (long: boolean) => ({
         source: 'embedded',
         codec: 'ass',
       },
+      ...(long
+        ? [
+            {
+              track_id: 'sub-es',
+              combined_index: 1,
+              language: 'es-419',
+              source: 'downloaded',
+              codec: 'ass',
+              label: 'A Release Name That Is Longer than Any Line of the Menu Has Room for, 1080p',
+              forced: true,
+              hearing_impaired: true,
+            },
+          ]
+        : []),
     ],
   },
 });
