@@ -24,6 +24,8 @@ All sizes are CSS pixels on the 1920×1080 layout. A TV renders it at device pix
 | `--progress` | fill `#FFFFFF` (or the server accent when it passes the contrast rule) on a track of `rgba(0, 0, 0, 0.6)` with a 1 px `rgba(255, 255, 255, 0.35)` outline, 6 px high, radius 3 px, inset 10 px from the left, right and bottom edge of the artwork | progress on cards and in the player – it must stay visible on bright artwork (TV test 2026-11-09: a 4 px light bar on the edge of bright posters was almost invisible) |
 | `--segment-intro` / `-recap` / `-credits` / `-preview` | `81, 162, 255` / `255, 137, 4` / `194, 122, 255` / `0, 211, 242` (bare channels, drawn at 45 %) | the scrubber's marked stretches and the dot on the preview card, in the colours of Silo's web player (blue, orange, purple, cyan) |
 | `--radius-card` | 16 px | every card and still, as in Silo's web app (`rounded-xl`) |
+| `--radius-control` | 20 px | fields and the rows of a list (see *Focus and interaction* → shapes) |
+| `--chrome-on-picture` / `--chrome-selected-on-picture` | `--chrome` and `--chrome-selected` over 90 % black, as one colour each | chips, pills and buttons that stand on a bare picture (the detail page's hero) |
 | `--font` | Inter (OFL), bundled: Regular 400, Medium 500, SemiBold 600, Bold 700 | everything; tabular digits for timecodes |
 
 ## Layout
@@ -44,7 +46,7 @@ All sizes are CSS pixels on the 1920×1080 layout. A TV renders it at device pix
 ## Type (px, weight)
 
 - Home hero title 84 (700), meta 20 (500, secondary), synopsis 22 (400, secondary).
-- Row title 36 (600); card title 24 (500, 600 when focused); card second line 20 (400).
+- Row title 36 (600); card title 24 (600, white, focused or not); card second line 20 (400).
 - Top bar tab 26 (600).
 - Library header: segment 26 (600, selected 700), Sort and Filter 24 (600), number of titles 22 (500, secondary).
 - Detail title 84 (700), metadata 24 (500), synopsis 26 (400), section header 36 (600).
@@ -55,9 +57,12 @@ All sizes are CSS pixels on the 1920×1080 layout. A TV renders it at device pix
 ## Focus and interaction
 
 - **Cards:** scale 1.05 on whole pixels, the 4 px inner ring, a soft shadow (black 50 %, 20 px blur, 10 px down). Animate only `transform` and `opacity`, 150 ms ease-out.
-- **Buttons and pills:** focused = white fill with black content; scale 1.04 for fields and the library's Sort and Filter buttons, no scale for others.
+- **Buttons, pills and fields:** focused = white fill with black content. **Nothing but a card grows with the focus** (user decision 2026-12-26: the growing was too pronounced beside the web app); the one exception is Play in the player's bar.
+- **Shapes** (user decision 2026-12-26, after the web app's): whatever triggers or toggles something is a pill (`.btn`, 999 px). Fields and the rows of a list are rounded surfaces with `--radius-control` (20 px): the input, the rows of a choice dialog and of the card menu, the settings' section list and its rows that open a dialog, the mood cards, the calendar's days, the keys of the on-screen keyboard, the rows of the server list and of the menus. At 75 px high, the 12 px radius of before looked angular where the web app's 10 px at 36 px does not.
+- **Rows of a list to choose from** (choice dialogs, the card menu, the settings' section list) have no fill and no border at rest and stand 4 px apart; the focused row has the white fill, the selected section its selected fill. High contrast keeps their frame.
 - **Segmented switch** (the library's views and its library chooser, after the web app's): one capsule (white 7 % fill) with the segments inside it edge to edge, each the full 75 px high; the capsule's 2 px outline in white 10 % is drawn over them, so a fill reaches the capsule's edge. Unselected labels are secondary text; the selected segment has a white 20 % fill and white, bold text; the focused one has the white focus fill and does not scale. A segment is as wide as its bold label, so choosing a view moves nothing. The switch is always entered on its selected segment, from every side; Right from its last segment goes to Sort, and Up from the Browse grid to the tool used last.
 - **Page scroll** (detail page): `--scroll-transition`, 400 ms `cubic-bezier(0.33, 1, 0.68, 1)` (ease-out cubic), transform only, the page on its own compositor layer (`will-change: transform`). The focused block's first line sits on the top safe-area line (54 px), measured from the real layout; blocks above it fade out (opacity), so nothing shows half-cut at the top. Once scrolled, the backdrop is dimmed to at least 85 % black across the full width.
+- **The detail page's picture** (user decision 2026-12-26, the lighter of two variants shown on the TV): the shade follows the text instead of covering three quarters of the width. Plain text keeps to a column of 760 px from the 100 px inset; the shade holds 92 % black to the column's edge, falls to 20 % over the next 407 px and to nothing at the right edge. The title and the ratings line may run past the column as far as the shade still carries their colour at 4.5:1 over a white picture; chips, pills and the action row bring their own dark (`--chrome-on-picture`). The cover is 300 to 480 px tall. While the hero has the focus, the sections below it stand on a dark of their own (92 % black, fading in over the hero's bottom padding), so their captions stay readable; once the page has scrolled, the dimming above takes over. The layout (cover top left, user decision 2026-11-12) is unchanged.
 - **Animating over large images** (TV rule, measured on webOS 24 at 4K raster): an element that fades or moves over a full-screen picture, and the picture itself, sit on permanent compositor layers (`will-change`). Without that, every transition start and end promotes or demotes a layer and re-rasters the picture, which costs a visible ~80 ms frame.
 - **Every focusable element has a visible focus state and a hover state** (Magic Remote pointer); hover moves focus. Targets are at least 75×75 px.
 - **The pointer never scrolls** (user decision 2026-11-09, TV test): hover moves the focus where the element is, and nothing moves for it, neither a page, a row strip, a grid nor a native scroll box, so a half-visible card at the edge cannot slide away under the cursor. Only the wheel and the arrow keys scroll; the next key press moves on from the hovered element and brings the element it reaches into view. Code (`src/app/nav/origin.ts`): `focusFromPointer()` is true while the focused element is the one the pointer focused; every scroll-to-focus path checks it.
@@ -94,7 +99,14 @@ One picture, shown twice: by webOS while the app loads (`public/splash.png`, the
 
 ## Player
 
-- **Overlay:** hides 5 s after the last key press. Exit at the top left, a full-width scrubber, the title and episode line below it, playback controls in the middle and the menu buttons on the right. Menus open above their button.
+- **Overlay:** hides 5 s after the last key press. Exit at the top left, a full-width scrubber with the clock above its right end, the title and episode line below it, playback controls in the middle and the menu buttons on the right. Menus open above their button.
+- **The bar's look follows the web player's; its layout is ours** (user decisions 2026-12-26: "only the look, not the layout"; the clock stays above the track).
+  - Two eased scrims carry it, one from the bottom and one behind Exit, so the picture runs out into the dark instead of ending at a slab. One stop of the bottom ramp is deeper than the web's and a soft dark spot lies behind Exit: every text of the bar keeps 4.5:1 over a white frame, which an e2e check measures from the drawn pixels.
+  - The track is 26 % white with the buffered part at 42 %; the thumb is a disc in the text colour with a dark halo.
+  - Play is a disc in the text colour with a soft shadow; focused, it grows to 1.04 and has no ring.
+  - Previous, back, forward, next and Exit carry a tint that is barely there at rest (`rgba(34, 34, 40, 0.1)`, edge 14 % white) and a touch stronger with the focus (0.18, edge 20 %); the menu buttons carry the focused tint without an edge, also while their menu is open. The values were tuned on the TV over a black picture, where the web's dark glass did not read. The focus in the bar is quiet on purpose and the one place where a focused button is not the white fill; high contrast gives every button of the bar the white fill and the ring.
+  - The menu buttons say what plays: the audio's language and channels, the subtitle ("Off", the language, "Forced", "SDH"), "Chapters", the quality. A label ends with an ellipsis at 240 px.
+  - No blur: `backdrop-filter` is accepted by the TV's engine but shows nothing over the video, which lies on a plane of its own (TV, 2026-12-26).
 - **Bottom-right corner:** it holds one pill at a time.
   - The skip pill (intro, recap, credits, preview) wins over the buffering prompt.
   - The skip pill carries the web player's symbol after its label (Lucide `SkipForward`, filled, 36 px beside the 28 px text), the same for every kind and for "Watch intro".
