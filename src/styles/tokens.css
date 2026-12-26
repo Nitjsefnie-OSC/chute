@@ -12,6 +12,10 @@
   --chrome: rgba(255, 255, 255, 0.07);
   --chrome-border: rgba(255, 255, 255, 0.09);
   --chrome-selected: rgba(255, 255, 255, 0.14);
+  /* The same two over 90 % black, as one colour each: chrome that stands on a bare picture. Over a
+     white one, text of 0.6 alpha needs 82 % black for 4.5:1, and 89 % on the selected chrome. */
+  --chrome-on-picture: rgba(20, 20, 20, 0.907);
+  --chrome-selected-on-picture: rgba(39, 39, 39, 0.914);
   --focus-fill: #ffffff;
   --focus-content: #000000;
   --focus-ring: rgba(255, 255, 255, 0.7);
@@ -117,6 +121,8 @@ html[data-high-contrast='true'] {
   --chrome: rgba(255, 255, 255, 0.13);
   --chrome-border: rgba(255, 255, 255, 0.42);
   --chrome-selected: rgba(255, 255, 255, 0.26);
+  --chrome-on-picture: rgba(36, 36, 36, 0.913);
+  --chrome-selected-on-picture: rgba(72, 72, 72, 0.926);
   --focus-ring: #ffffff;
   --focus-ring-width: 6px;
 }

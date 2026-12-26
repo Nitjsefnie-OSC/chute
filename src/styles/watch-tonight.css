@@ -64,7 +64,12 @@
   line-height: 1.2;
 }
 
-/* Lighter than the detail page's, whose text is wider: here the picture is half of the message. The
+/* Its text has no cover beside it and takes the block's whole width. */
+.watch-tonight {
+  --detail-column: 900px;
+}
+
+/* Lighter than the detail page's: here the picture is half of the message. The
    text column ends at 1000 px in every window, so the stops are pixels too. */
 .watch-tonight .detail-shade {
   background:

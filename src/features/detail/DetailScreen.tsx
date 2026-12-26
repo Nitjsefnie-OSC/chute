@@ -844,6 +844,8 @@ function DetailBody({
           />
           <FocusGroup
             focusKey="detail-blocks"
+            className="detail-blocks"
+            data-scrolled={zone !== 'hero'}
             enterable={stops.length > 0}
             // Entering from the hero always lands on the first block, not on the last one used.
             saveLastFocusedChild={false}

@@ -7,6 +7,10 @@
   overflow: hidden;
   color: var(--text);
   background: var(--bg);
+  /* How wide plain text runs from the 100 px inset, which is also where the shade starts to fall,
+     and how far it falls from there. */
+  --detail-column: 760px;
+  --detail-shade-fall: 407px;
 }
 
 /* The page scrolls in steps, from the hero to the block that holds the focus. */
@@ -26,6 +30,9 @@
   /* HERO_HEIGHT */
   min-height: 760px;
   padding: 100px 0 40px 100px;
+  /* The chips and buttons run past the shaded column, so they bring their own dark. */
+  --chrome: var(--chrome-on-picture);
+  --chrome-selected: var(--chrome-selected-on-picture);
 }
 
 /* Blocks above the one that holds the focus fade out, so nothing is half cut at the top edge. */
@@ -42,6 +49,7 @@
 .detail-poster,
 .detail-page [data-zone],
 .detail-dim,
+.detail-blocks::before,
 .detail-backdrop-layer {
   will-change: opacity;
 }
@@ -53,9 +61,10 @@
 }
 
 /* The hero's grid: the cover top left, as tall as the title block beside it (DetailHero measures
-   the block into --cover-height, at least 300 px; the width is the poster's 2:3), and below both,
-   from the cover's left edge, the synopsis, the credits and the actions across the full width.
-   The title block keeps its 800 px column; the third column only gives the body its full width.
+   the block into --cover-height, 300 to 480 px; the width is the poster's 2:3), and below both,
+   from the cover's left edge, the synopsis, the credits and the actions. The chips wrap in the title
+   block's 800 px and the actions have the full width, which the third column gives the body; plain
+   text ends with the shaded column (--detail-column).
    A page without a cover (an episode) has an empty first column, so its parts below the title
    block read alike. The cover's column is sized by the variable, not by `auto`: a body that spans
    all columns would otherwise widen it. */
@@ -114,29 +123,27 @@
   object-position: right top;
 }
 
-/* Darkens the picture so the text keeps 4.5:1 even over a white backdrop. The poster and the text
-   text (up to 1400 px: the synopsis and the credits are at most 1300 px wide from the 100 px inset)
-   lie under at least 92 % black (DETAIL_SHADE_MIN_ALPHA, up to 74 % of the width = 1421 px:
-   the lightest picture is then darker than #141414,
-   which gives the secondary text above 6:1. The foot only darkens a little, so the lower half of
-   the screen still shows the picture behind the episodes. */
+/* Darkens the picture behind the text column and leaves the rest of it free. The column lies under
+   at least 92 % black: a white picture is then #141414, which gives the secondary text above 6:1.
+   From there the dark falls to 20 % (at 66 % of 1920 px); that stop is in pixels like the column,
+   so the fall stays soft in a smaller window. */
 .detail-shade {
   position: absolute;
   inset: 0;
   background:
     linear-gradient(
       180deg,
-      rgba(0, 0, 0, 0.55) 0,
+      rgba(0, 0, 0, 0.45) 0,
       rgba(0, 0, 0, 0) 18%,
-      rgba(0, 0, 0, 0) 70%,
-      rgba(0, 0, 0, 0.6) 100%
+      rgba(0, 0, 0, 0) 75%,
+      rgba(0, 0, 0, 0.5) 100%
     ),
     linear-gradient(
       90deg,
-      rgba(0, 0, 0, 0.96) 0,
-      rgba(0, 0, 0, 0.92) 74%,
-      rgba(0, 0, 0, 0.3) 94%,
-      rgba(0, 0, 0, 0.1) 100%
+      rgba(0, 0, 0, 0.94) 0,
+      rgba(0, 0, 0, 0.92) calc(100px + var(--detail-column)),
+      rgba(0, 0, 0, 0.2) calc(100px + var(--detail-column) + var(--detail-shade-fall)),
+      rgba(0, 0, 0, 0) 100%
     );
 }
 
@@ -155,15 +162,56 @@
   opacity: 1;
 }
 
+/* While the hero has the focus, what shows of the sections below it stands on a dark of its own as
+   strong as the shade's, across the full width: it fades in within the hero's bottom padding (40 px)
+   and moves with the page. Once the page has scrolled, .detail-dim takes over. It is placed by its
+   static position: a positioned .detail-blocks would become what the blocks' tops are measured from. */
+.detail-blocks::before {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: -1;
+  height: 100vh;
+  margin-top: -40px;
+  content: '';
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0.92) 40px);
+  transition: opacity var(--scroll-transition);
+}
+
+.detail-blocks[data-scrolled='true']::before {
+  opacity: 0;
+}
+
 .detail-text {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 16px;
   width: 900px;
+  overflow-wrap: break-word;
+}
+
+/* Plain text stays in the shaded column; beside the cover it has what the cover and its 40 px gap
+   leave of it. The logo and what carries its own fill may run on. */
+.detail-text > * {
+  max-width: calc(var(--detail-column) + var(--past-column, 0px));
+}
+
+.detail-has-poster > .detail-head > * {
+  max-width: calc(
+    var(--detail-column) + var(--past-column, 0px) - var(--cover-height) * 2 / 3 - 40px
+  );
+}
+
+.detail-text > .detail-logo,
+.detail-text > .detail-chiprow {
+  max-width: none;
 }
 
 .detail-title {
+  /* The full text colour needs 58 % black for 4.5:1 over a white picture; 46 % down the shade's fall
+     there is still 59 %. */
+  --past-column: calc(var(--detail-shade-fall) * 0.46);
   display: -webkit-box;
   margin: 0;
   overflow: hidden;
@@ -206,6 +254,7 @@
 .detail-kicker-dot {
   width: 6px;
   height: 6px;
+  flex: none;
   margin: 0 14px;
   background: currentColor;
   border-radius: 50%;
@@ -213,15 +262,20 @@
 }
 
 .detail-kicker-name {
+  min-width: 0;
   color: rgba(237, 237, 237, 0.85);
 }
 
 .detail-tagline {
+  display: -webkit-box;
   margin: 0;
+  overflow: hidden;
   font-size: var(--fs-card-title);
   font-style: italic;
   line-height: calc(34px * var(--text-scale));
   color: rgba(237, 237, 237, 0.72);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 
 /* The line under a season page's series title: the season's own name, upright. */
@@ -270,7 +324,7 @@
   font-size: var(--fs-meta);
   font-weight: var(--fw-semibold);
   line-height: calc(30px * var(--text-scale));
-  background: rgba(237, 237, 237, 0.08);
+  background: var(--chrome);
   border: 1px solid rgba(237, 237, 237, 0.22);
   border-radius: 999px;
 }
@@ -283,11 +337,12 @@
 /* The badges are cornered where the chips are round, as on the web. */
 .detail-badge {
   letter-spacing: 0.06em;
-  background: rgba(237, 237, 237, 0.1);
   border-radius: 8px;
 }
 
 .detail-ratings {
+  /* The names' colour needs 72 % black for 4.5:1, which the shade still has 28 % down its fall. */
+  --past-column: calc(var(--detail-shade-fall) * 0.28);
   display: flex;
   flex-wrap: wrap;
   gap: 8px 28px;
@@ -311,7 +366,6 @@
 
 .detail-synopsis {
   display: -webkit-box;
-  max-width: 1300px;
   margin: 0;
   overflow: hidden;
   font-size: var(--fs-tab);
@@ -335,7 +389,6 @@
 }
 
 .detail-credits {
-  max-width: 1300px;
   margin: 0;
   font-size: calc(23px * var(--text-scale));
   line-height: calc(31px * var(--text-scale));
@@ -535,7 +588,7 @@
 }
 
 .detail-star-outline {
-  color: rgba(237, 237, 237, 0.5);
+  color: var(--text-secondary);
 }
 
 /* The filled copy: whole for a full star, cut to its left half for a half star, absent for none. */
@@ -940,8 +993,7 @@
 }
 
 .detail-skeleton-synopsis {
-  width: 1300px;
-  max-width: 100%;
+  width: 100%;
   height: calc(144px * var(--text-scale));
 }
 

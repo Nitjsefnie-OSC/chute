@@ -1,9 +1,136 @@
 import { expect, test, type Page } from '@playwright/test';
 import { distIndexUrl } from '../paths.ts';
 import { startFakeSilo, stopFakeServers, type FakeOptions } from '../fakeSilo.ts';
+import { textFaults } from '../textFit.ts';
 import { openSecondTitle, openSeriesDetail } from './support.ts';
 
 test.afterAll(stopFakeServers);
+
+const WHITE = [255, 255, 255];
+const parse = (color: string) => {
+  const [r, g, b, a = 1] = color.match(/[\d.]+/g)!.map(Number);
+  return { rgb: [r!, g!, b!], a };
+};
+/** A colour as it comes out over an opaque ground. */
+const over = (color: string, ground: number[], opacity = 1) => {
+  const { rgb, a } = parse(color);
+  return rgb.map((v, i) => v * a * opacity + ground[i]! * (1 - a * opacity));
+};
+const luminance = (rgb: number[]) => {
+  const [r, g, b] = rgb.map((v) =>
+    v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4,
+  );
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+};
+const contrast = (color: string, ground: number[], opacity = 1) => {
+  const both = [luminance(over(color, ground, opacity)), luminance(ground)];
+  return (Math.max(...both) + 0.05) / (Math.min(...both) + 0.05);
+};
+
+/**
+ * Everything the hero says can be read over a white backdrop (4.5:1): plain text ends where the full
+ * shade does, only the title and the ratings run on as far as the falling shade carries their lighter
+ * colours, and a chip or a button brings its own dark, for there may be no shade behind it.
+ */
+async function expectReadableHero(page: Page) {
+  const shade = await page
+    .locator('.detail-shade')
+    .evaluate((el) => el.ownerDocument.defaultView!.getComputedStyle(el).backgroundImage);
+  const [full, edge, low, foot] =
+    /90deg.*? rgba\(0, 0, 0, ([\d.]+)\) ([1-9]\d*)px, rgba\(0, 0, 0, ([\d.]+)\) (\d+)px/
+      .exec(shade)!
+      .slice(1)
+      .map(Number) as [number, number, number, number];
+  /** A white picture under the shade at `x`. */
+  const shaded = (x: number) => {
+    const fallen = Math.min(1, Math.max(0, (x - edge) / (foot - edge)));
+    return over(`rgba(0, 0, 0, ${full - (full - low) * fallen})`, WHITE);
+  };
+  const parts = await page.locator('.detail-hero').evaluate((hero) => {
+    const { getComputedStyle } = hero.ownerDocument.defaultView!;
+    return [...hero.querySelectorAll('.detail-text *')]
+      .filter(
+        (el) =>
+          !el.matches('.detail-credit-sep') &&
+          (el.matches('.btn svg') ||
+            [...el.childNodes].some((node) => node.nodeType === 3 && node.nodeValue!.trim())),
+      )
+      .filter((el) => el.getClientRects().length > 0)
+      .map((el) => {
+        const filled = el.closest('.btn, .detail-chip, .detail-badge');
+        const { color, opacity } = getComputedStyle(el);
+        return {
+          name: `${el.getAttribute('class')} "${el.textContent}"`,
+          color,
+          opacity: Number(opacity),
+          // Any of the ratings may be the one that ends its line.
+          right: (el.closest('.detail-ratings') ?? el).getBoundingClientRect().right,
+          fill: filled && getComputedStyle(filled).backgroundColor,
+          runsOn: el.matches('.detail-title, .detail-ratings *'),
+        };
+      });
+  });
+  expect(parts.length).toBeGreaterThan(8);
+  const faults = parts
+    .map(({ name, color, opacity, right, fill, runsOn }) => ({
+      name,
+      contrast: contrast(color, fill ? over(fill, WHITE) : shaded(right), opacity),
+      past: fill || runsOn ? 0 : right - edge,
+    }))
+    .filter((part) => part.contrast < 4.5 || part.past > 1);
+  expect(faults).toEqual([]);
+}
+
+/**
+ * What the first view shows of the sections below the hero can be read over a white backdrop: each
+ * text against the lightest pixel that is really drawn behind it.
+ */
+async function expectReadableBelowHero(page: Page) {
+  const texts = await page.locator('.detail-page').evaluate((el) => {
+    const { getComputedStyle, innerHeight } = el.ownerDocument.defaultView!;
+    return [
+      ...el.querySelectorAll(
+        '.detail-section-title, .detail-section-total, .row-title, .episode-title, .card-sub',
+      ),
+    ]
+      .map((text) => {
+        const { x, y, width, bottom } = text.getBoundingClientRect();
+        return {
+          name: text.textContent,
+          color: getComputedStyle(text).color,
+          box: [x, y, width, Math.min(bottom, innerHeight) - y].map(Math.floor),
+        };
+      })
+      .filter(({ box }) => box[3]! > 0);
+  });
+  const white = await page.addStyleTag({
+    content:
+      '.detail-backdrop-layer { background: #fff } .detail-backdrop, [data-zone] { visibility: hidden }',
+  });
+  const shot = (await page.screenshot()).toString('base64');
+  await white.evaluate((el) => el.parentNode!.removeChild(el));
+  const grounds = await page.evaluate<number[]>(`(async () => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,${shot}';
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0);
+    return ${JSON.stringify(texts.map(({ box }) => box))}.map((box) =>
+      context.getImageData(...box).data.reduce((most, v, i) => (i % 4 === 3 ? most : Math.max(most, v)), 0));
+  })()`);
+  // The heading, and the first line under each of five cards.
+  expect(texts.length).toBeGreaterThan(5);
+  const faults = texts
+    .map(({ name, color }, i) => ({
+      name,
+      contrast: contrast(color, [grounds[i]!, grounds[i]!, grounds[i]!]),
+    }))
+    .filter((text) => text.contrast < 4.5);
+  expect(faults).toEqual([]);
+}
 
 test('detail page: a focused action pill is black on white, a focused season card shows its ring and grows', async ({
   page,
@@ -45,20 +172,11 @@ test('detail page: a focused action pill is black on white, a focused season car
   await expect.poll(() => scale(season1)).toBe(100);
 });
 
-test('detail page: the backdrop stays, the page snaps to the seasons row, the title block is narrow', async ({
-  page,
-}) => {
+test('detail page: the backdrop stays, the page snaps to the seasons row', async ({ page }) => {
   await openSeriesDetail(page);
   const layer = page.getByTestId('detail-backdrop-layer');
   const before = await layer.boundingBox();
   expect(before).toEqual({ x: 0, y: 0, width: 1920, height: 1080 });
-
-  // The hero's title block, beside the cover, ends inside the full-strength shade (1421 px);
-  // the synopsis below runs at most 1300 px wide from the cover's left edge.
-  const column = await page.locator('.detail-head').boundingBox();
-  expect(column!.x + column!.width).toBeLessThanOrEqual(1421);
-  const synopsis = await page.getByTestId('detail-synopsis').boundingBox();
-  expect(synopsis!.width).toBeLessThanOrEqual(1300);
 
   // Down to the seasons: the actions are out of view, and no pill reaches into the top
   // safe-area band (54 px).
@@ -97,7 +215,7 @@ async function openMovieDetail(page: Page, size: { width: number; height: number
 
 /**
  * The cover top left, as tall as the title block beside it (from its first element's top to its
- * last element's bottom, at least 300 px, 2:3 wide), and the synopsis below both from the cover's
+ * last element's bottom, 300 to 480 px, 2:3 wide), and the synopsis below both from the cover's
  * left edge. Returns the boxes.
  */
 async function expectCoverBesideTitleBlock(page: Page) {
@@ -109,7 +227,8 @@ async function expectCoverBesideTitleBlock(page: Page) {
   const titleBlockHeight = last.y + last.height - first.y;
   expect(Math.abs(first.y - head.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(poster.y - first.y)).toBeLessThanOrEqual(1);
-  expect(Math.abs(poster.height - Math.max(300, titleBlockHeight))).toBeLessThanOrEqual(1);
+  const coverHeight = Math.min(480, Math.max(300, titleBlockHeight));
+  expect(Math.abs(poster.height - coverHeight)).toBeLessThanOrEqual(1);
   expect(Math.abs(poster.width - (poster.height * 2) / 3)).toBeLessThanOrEqual(1);
   expect(Math.round(poster.x)).toBe(100);
   // 40 px between the cover and the title block.
@@ -121,21 +240,13 @@ async function expectCoverBesideTitleBlock(page: Page) {
   return { poster, head, first, last, synopsis };
 }
 
-/** The cover beside the title block, the synopsis below them in the wide width, inside the safe area. */
+/** The cover beside the title block, the synopsis below them, all of it readable over any picture. */
 async function expectHeroLayout(page: Page, size: { width: number; height: number }) {
-  const { poster, head, synopsis } = await expectCoverBesideTitleBlock(page);
+  const { poster, head } = await expectCoverBesideTitleBlock(page);
   // The title block is 800 px wide, and in a 1280 px window it ends at the right safe margin (95 %).
   expect(head.x + head.width).toBeLessThanOrEqual(size.width * 0.95 + 1);
   expect(Math.round(head.width)).toBeLessThanOrEqual(800);
-  // The synopsis is wider than the old 800 px column, at most 1300 px, and keeps the safe area.
-  expect(synopsis.width).toBeGreaterThan(size.width === 1920 ? 800 : 700);
-  expect(synopsis.width).toBeLessThanOrEqual(1300);
-  expect(synopsis.x + synopsis.width).toBeLessThanOrEqual(size.width * 0.95 + 1);
-  // The shade stays at full strength (0.92) up to 74 % of the width, past the widest text (1400 px).
-  const shade = await page
-    .locator('.detail-shade')
-    .evaluate((el) => el.ownerDocument.defaultView!.getComputedStyle(el).backgroundImage);
-  expect(shade).toContain('rgba(0, 0, 0, 0.92) 74%');
+  await expectReadableHero(page);
   const image = page.getByTestId('detail-poster').locator('img');
   await expect(image).toBeVisible();
   // Nothing in the title block reaches under the cover.
@@ -173,6 +284,11 @@ for (const size of [
       'RT 93%',
       'Metacritic 71',
     ]);
+    // They stay on one line, or the title block and the cover beside it would grow.
+    const ratingTops = await page
+      .locator('.detail-ratings li')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+    expect(new Set(ratingTops).size).toBe(1);
     await expect(page.getByTestId('detail-credits')).toHaveText(
       'Regie: Dana Director · Drehbuch: Wen Writer · Drama · Crime',
     );
@@ -213,7 +329,7 @@ test('detail page: a movie with a logo, tagline and ratings has its cover exactl
   page,
 }) => {
   await openLongMovie(page, {});
-  const { poster, first, last, synopsis } = await expectCoverBesideTitleBlock(page);
+  const { poster, first, last } = await expectCoverBesideTitleBlock(page);
   // The cover runs from the kicker's top to the ratings' bottom.
   const kicker = (await page.getByTestId('detail-kicker').boundingBox())!;
   const ratings = (await page.getByTestId('detail-ratings').boundingBox())!;
@@ -222,19 +338,14 @@ test('detail page: a movie with a logo, tagline and ratings has its cover exactl
   expect(poster.height).toBeGreaterThan(300);
   expect(first.y).toBe(kicker.y);
   expect(last.y + last.height).toBe(ratings.y + ratings.height);
-  // The synopsis takes the wide width, not the title block's 800 px.
-  expect(synopsis.width).toBeGreaterThan(800);
-  expect(synopsis.width).toBeLessThanOrEqual(1300);
   expect((await heroFit(page)).pillsBottom).toBeLessThanOrEqual(1026);
 });
 
-test('detail page: a credit line longer than 1300 px wraps inside the text width', async ({
-  page,
-}) => {
+test('detail page: a long credit line wraps inside the text column', async ({ page }) => {
   await page.route('**/api/v2/catalog/items/m2*', async (route) => {
     const response = await route.fetch();
     const item = await response.json();
-    // Long names and many genres make one credit line far wider than 1300 px if nothing caps it
+    // Long names and many genres make one credit line far wider than the column if nothing caps it
     // (the line names two directors and two writers at most).
     const name = (who: string) => `${who} with a remarkably long name of many parts`;
     item.crew = [
@@ -247,10 +358,8 @@ test('detail page: a credit line longer than 1300 px wraps inside the text width
     await route.fulfill({ response, json: item });
   });
   await openLongMovie(page, {});
-  // Only 1920 px discriminates: at 1280 px the body is narrower than 1300 px anyway.
   const credits = (await page.getByTestId('detail-credits').boundingBox())!;
-  expect(credits.width).toBeLessThanOrEqual(1300);
-  expect(credits.x + credits.width).toBeLessThanOrEqual(1400);
+  await expectReadableHero(page);
   // The line did wrap: it is more than one 31 px line high.
   expect(credits.height).toBeGreaterThan(62);
 });
@@ -275,7 +384,6 @@ test('detail page: a series page and a season page have the cover beside the tit
   await openSeriesDetail(page, true);
   const series = await expectCoverBesideTitleBlock(page);
   expect(series.poster.height).toBeGreaterThan(300);
-  expect(series.synopsis.width).toBeGreaterThan(800);
 
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('button', { name: /Staffel 1/ })).toBeFocused();
@@ -287,7 +395,7 @@ test('detail page: a series page and a season page have the cover beside the tit
   expect(Math.abs(season.poster.y - crumb.y)).toBeLessThanOrEqual(1);
 });
 
-test('detail page: an episode page has no cover and its text takes the wide width', async ({
+test('detail page: an episode page has no cover and its text starts at the inset', async ({
   page,
 }) => {
   await openSeriesDetail(page, true);
@@ -306,6 +414,80 @@ test('detail page: an episode page has no cover and its text takes the wide widt
   expect(body.y).toBeGreaterThanOrEqual(head.y + head.height + 16 - 1);
   const synopsis = (await page.getByTestId('detail-synopsis').boundingBox())!;
   expect(Math.round(synopsis.x)).toBe(100);
+  await expectReadableHero(page);
+});
+
+for (const textSize of ['default', 'large', 'x-large']) {
+  test(`detail page: long words and names stay whole and readable in ${textSize} text`, async ({
+    page,
+  }) => {
+    const title = 'The Shawshank Redemption';
+    const { origin } = await startFakeSilo({
+      longMovie: true,
+      pills: true,
+      ...(textSize === 'default' ? {} : { largeText: true }),
+    });
+    await page.route('**/api/v2/settings/values/effective*', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        body: (await response.text()).replace('"x-large"', `"${textSize}"`),
+      });
+    });
+    await page.route('**/api/v2/catalog/items/m2*', async (route) => {
+      const response = await route.fetch();
+      const item = await response.json();
+      delete item.logo_url;
+      item.title = title;
+      item.studios = ['Filmproduktionsgesellschaft Nord'];
+      // More ratings than one line holds.
+      item.ratings = ['imdb', 'tmdb', 'rotten_tomatoes', 'metacritic', 'trakt', 'letterboxd'].map(
+        (source) => ({ source, name: `Rated by ${source}`, display: '61' }),
+      );
+      await route.fulfill({ response, json: item });
+    });
+    await openSecondTitle(page, origin, title);
+    await expect(page.getByTestId('pill-version')).toBeVisible();
+    // The tagline of 115 characters is cut at two lines.
+    const taglineLines = await page.getByTestId('detail-tagline').evaluate((el) => {
+      const { lineHeight } = el.ownerDocument.defaultView!.getComputedStyle(el);
+      return el.clientHeight / parseFloat(lineHeight);
+    });
+    expect(taglineLines).toBeCloseTo(2, 1);
+    for (const size of [
+      { width: 1920, height: 1080 },
+      { width: 1280, height: 720 },
+    ]) {
+      await page.setViewportSize(size);
+      await expectReadableHero(page);
+      expect(await textFaults(page)).toEqual([]);
+    }
+  });
+}
+
+test('detail page: what shows below the hero of a season and of an episode is readable over any picture', async ({
+  page,
+}) => {
+  const { origin } = await startFakeSilo({ series: true, episodeCount: 7 });
+  await page.goto(`${distIndexUrl}?server=${origin}`);
+  await expect(page.getByLabel('Serveradresse')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  const show = page.getByRole('button', { name: /A Show/ });
+  await show.waitFor({ timeout: 10_000 });
+  await show.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('season-rail')).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('detail-breadcrumb')).toHaveText('A ShowStaffel 1');
+  await expect(page.getByTestId('episode-grid').getByRole('button')).toHaveCount(7);
+  await expectReadableBelowHero(page);
+
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('detail-more-episodes')).toBeVisible();
+  await expectReadableBelowHero(page);
 });
 
 test('detail page: the poster fades with the text column once the focus has left the hero', async ({
@@ -414,6 +596,14 @@ test('detail page: a tall hero holds its content, the page scrolls smoothly to m
       .getByTestId('detail-dim')
       .evaluate((el) => el.ownerDocument.defaultView!.getComputedStyle(el).backgroundColor),
   ).toBe('rgba(0, 0, 0, 0.85)');
+  // The dark that the sections bring for the hero's view is gone: the dim alone is the page's look.
+  await expect
+    .poll(() =>
+      page
+        .locator('.detail-blocks')
+        .evaluate((el) => el.ownerDocument.defaultView!.getComputedStyle(el, '::before').opacity),
+    )
+    .toBe('0');
 
   // (c) Along the row: the block stays where it is, the hero stays faded.
   await page.keyboard.press('ArrowRight');

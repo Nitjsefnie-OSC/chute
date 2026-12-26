@@ -28,15 +28,15 @@ import {
   type ItemDetail,
   type Season,
 } from './info';
-import { coverHeight, fitSynopsisLines, SAFE_TOP } from './layout';
+import { COVER_MIN_HEIGHT, coverHeight, fitSynopsisLines, SAFE_TOP } from './layout';
 import type { FileVersion } from './versions';
 
 /**
- * How many characters of 26 px text one line holds (the 1300 px text width). A synopsis longer
+ * How many characters of 26 px text one line holds (the 760 px text column). A synopsis longer
  * than `lines` of them is taken to be cut when the layout cannot say (it is measured wherever
  * there is a layout).
  */
-const CHARS_PER_LINE = 100;
+const CHARS_PER_LINE = 58;
 
 /** The synopsis, at most `lines` lines, with "More" under it when the text goes on. */
 export function Synopsis({
@@ -161,9 +161,9 @@ export function DetailBackdrop({ detail, scrolled }: { detail: ItemDetail; scrol
 /**
  * The top of a detail page, like the web's hero, but laid out for a TV: the poster beside the title
  * block (the kicker, the title art or the title, the tagline, the chips and quality badges, the
- * external ratings), as tall as that block (at least 300 px), and below both, across the full
- * width, the synopsis, the credit line and the action row (`actions`). A season page has a breadcrumb in place
- * of the kicker, the series' title (or its logo) with the season's own title under it, and no
+ * external ratings), as tall as that block (300 to 480 px), and below both the synopsis, the credit
+ * line and the action row (`actions`). A season page has a breadcrumb in place of the kicker, the
+ * series' title (or its logo) with the season's own title under it, and no
  * ratings or credits; its synopsis is the season's. An episode page has no poster (its still is
  * the backdrop), a breadcrumb (series, season, episode), the episode's title, its runtime and air
  * date, ratings, the series' synopsis when the episode has none, and its director and writers.
@@ -263,9 +263,18 @@ export function DetailHero({
   // The cover is as tall as the title block beside it (CSS cannot size a width from a stretched
   // height here). The logo box has a fixed size and the fonts are bundled, so the block's height
   // is known after the first layout; writing the style directly keeps it out of the render cycle.
+  // A taller cover is a wider one and leaves the block's text less of the shaded column, which may
+  // wrap it taller again: from the least cover up, until the block no longer outgrows it. A cover
+  // that still fits stays, so a render that changes nothing here costs no second layout.
   useLayoutEffect(() => {
-    const height = headRef.current?.getBoundingClientRect().height ?? 0;
-    gridRef.current?.style.setProperty('--cover-height', `${coverHeight(height)}px`);
+    const style = gridRef.current!.style;
+    const fitting = () => coverHeight(headRef.current!.getBoundingClientRect().height);
+    if (style.getPropertyValue('--cover-height') === `${fitting()}px`) return;
+    let cover = 0;
+    for (let next = COVER_MIN_HEIGHT; next > cover; next = fitting()) {
+      cover = next;
+      style.setProperty('--cover-height', `${cover}px`);
+    }
   });
   useTextScale();
   // After every render, before the paint: the pills, the logo and the text all arrive by props.

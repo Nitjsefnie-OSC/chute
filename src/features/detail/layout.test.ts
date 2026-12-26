@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
+  COVER_MAX_HEIGHT,
   COVER_MIN_HEIGHT,
   DETAIL_INSET,
   DETAIL_SCROLLED_DIM_ALPHA,
-  DETAIL_SHADE_MIN_ALPHA,
-  DETAIL_BODY_TEXT_WIDTH,
   EPISODE_GRID,
   EPISODE_ROW_CARD,
   MORE_BLOCK_HEIGHT,
@@ -28,8 +27,9 @@ import { gridRowPitch, stripHeight } from '../../ui/media/measures';
 const detailCss = readFileSync('src/styles/detail.css', 'utf-8');
 
 describe('coverHeight', () => {
-  it('follows the title block and never falls below the least height', () => {
+  it('follows the title block between the least and the greatest height', () => {
     expect(coverHeight(412.4)).toBe(412);
+    expect(coverHeight(2000)).toBe(COVER_MAX_HEIGHT);
     expect(coverHeight(COVER_MIN_HEIGHT)).toBe(COVER_MIN_HEIGHT);
     expect(coverHeight(120)).toBe(COVER_MIN_HEIGHT);
     expect(coverHeight(0)).toBe(COVER_MIN_HEIGHT);
@@ -235,15 +235,11 @@ describe('hero text column', () => {
   };
   const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
-  it('ends inside the full-strength shade of the stylesheet', () => {
-    const stop = /rgba\(0, 0, 0, 0\.92\) (\d+)%/.exec(detailCss);
-    expect(stop).not.toBeNull();
-    const fullStrengthEdge = (Number(stop![1]) / 100) * SCREEN_WIDTH;
-    expect(DETAIL_INSET + DETAIL_BODY_TEXT_WIDTH).toBeLessThanOrEqual(fullStrengthEdge);
-  });
-
-  it('keeps the secondary text at 4.5:1 over a white backdrop under the weakest shade', () => {
-    const backdrop = 255 * (1 - DETAIL_SHADE_MIN_ALPHA);
+  it('keeps the secondary text at 4.5:1 over a white backdrop as far as the column reaches', () => {
+    const stop = /rgba\(0, 0, 0, ([\d.]+)\) calc\(100px \+ var\(--detail-column\)\)/.exec(
+      detailCss,
+    );
+    const backdrop = 255 * (1 - Number(stop![1]));
     // --text-secondary is rgba(237, 237, 237, 0.6).
     const text = 0.6 * 237 + 0.4 * backdrop;
     expect(contrast(luminance(text), luminance(backdrop))).toBeGreaterThanOrEqual(4.5);

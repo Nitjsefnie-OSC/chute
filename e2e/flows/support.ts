@@ -48,7 +48,7 @@ export async function openSeriesDetail(
   return { seen };
 }
 
-export async function openSecondTitle(page: Page, origin: string) {
+export async function openSecondTitle(page: Page, origin: string, title = 'Second Title') {
   await page.goto(`${distIndexUrl}?server=${origin}`);
   await expect(page.getByLabel('Serveradresse')).toBeFocused();
   await page.keyboard.press('ArrowDown');
@@ -57,7 +57,7 @@ export async function openSecondTitle(page: Page, origin: string) {
   await second.waitFor({ timeout: 10_000 });
   await second.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('detail-title')).toHaveText('Second Title');
+  await expect(page.getByTestId('detail-title')).toHaveText(title);
 }
 
 /** The floating top bar: shown (fully opaque, on screen) or away (invisible and up out of the screen). */
