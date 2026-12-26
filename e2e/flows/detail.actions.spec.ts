@@ -108,10 +108,6 @@ test('detail page: the played share is a thin line near the bottom of an evenly 
 }) => {
   // 1800 of 5400 s: a third.
   await openWithPlayed(page, 1800);
-  // Take the focus off Play, so the pill is not scaled by 1.02 and the boxes are the CSS ones.
-  await page.keyboard.press('ArrowRight');
-  await expect(page.getByTestId('detail-primary')).not.toBeFocused();
-  await page.waitForTimeout(400);
   const pill = await boxOf(page, 'detail-primary');
   const track = await boxOf(page, 'detail-play-track');
   const fill = await boxOf(page, 'detail-play-fill');
@@ -144,23 +140,14 @@ test('detail page: the played share is a thin line near the bottom of an evenly 
   expect(children[2]).toBe('SPAN.detail-play-label');
 });
 
-test('detail page: the focused Play pill grows but does not reach over the next button', async ({
+test('detail page: the ring of the focused Play pill does not reach over the next button', async ({
   page,
 }) => {
   // Resume is the longest label the fake offers for the primary button: the pill is at its widest.
   await openWithPlayed(page, 1800);
-  const primary = page.getByTestId('detail-primary');
-  await expect(primary).toBeFocused();
-  await page.waitForTimeout(400);
   const play = await boxOf(page, 'detail-primary');
   const next = await page.locator('.detail-play + *').boundingBox();
   if (next === null) throw new Error('the button after Play has no box');
-  const layoutWidth = await primary.evaluate(
-    (el) => (el as unknown as { offsetWidth: number }).offsetWidth,
-  );
-  // Still grown, so the scale is not simply gone.
-  expect(play.width).toBeGreaterThan(layoutWidth + 1);
-  // The 4 px ring stays clear of the neighbour.
   expect(play.x + play.width + 4).toBeLessThanOrEqual(next.x);
 });
 
@@ -271,8 +258,7 @@ test('detail page: the action row shows a selection effect on the primary button
   await openSecondTitle(page, origin);
   const primary = page.getByTestId('detail-primary');
   await expect(primary).toBeFocused();
-  // LG's checklist wants a selection effect on every object: a ring and a slight growth.
-  await expect(primary).toHaveCSS('transform', 'matrix(1.02, 0, 0, 1.02, 0, 0)');
+  // LG's checklist wants a selection effect on every object: here a ring.
   await expect(primary).toHaveCSS('box-shadow', /0px 0px 0px 4px/);
   // The red heart and the yellow stars.
   await expect(page.locator('.detail-heart[data-filled="true"]')).toHaveCSS(
@@ -291,7 +277,6 @@ test('detail page: the action row shows a selection effect on the primary button
   for (let i = 0; i < 3; i += 1) await page.keyboard.press('ArrowRight');
   const stars = page.locator('.detail-stars');
   await expect(stars).toBeFocused();
-  await expect(stars).toHaveCSS('transform', 'matrix(1.04, 0, 0, 1.04, 0, 0)');
   await expect(stars).toHaveCSS('box-shadow', /0px 0px 0px 4px/);
 });
 

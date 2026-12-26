@@ -35,7 +35,8 @@
   --progress-track: rgba(0, 0, 0, 0.6);
   --progress-outline: rgba(255, 255, 255, 0.35);
   --radius-card: 16px;
-  --radius-control: 12px;
+  /* Fields and the rows of a list. */
+  --radius-control: 20px;
 
   --font: 'Inter', system-ui, sans-serif;
   /* Every font size is a multiple of this one factor, and so is every height that is made for lines

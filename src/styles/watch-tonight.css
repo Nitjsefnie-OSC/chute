@@ -31,7 +31,6 @@
   margin: 0;
   font-size: var(--fs-row-title);
   font-weight: var(--fw-semibold);
-  border-radius: var(--radius-card);
 }
 
 .mood-choice > svg {

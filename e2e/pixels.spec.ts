@@ -568,24 +568,15 @@ test('the magnifier looks different at rest, selected, focused, and both, and is
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeFocused({
     timeout: 10_000,
   });
-  const look = async (key: string) => {
-    const face = page.locator(`[data-focus-key="${key}"] > span`);
-    // The transition to the focused size has ended.
-    const read = () =>
-      face.evaluate((el) => {
-        const style = el.ownerDocument.defaultView!.getComputedStyle(el);
-        return { fill: style.backgroundColor, ring: style.boxShadow, size: style.transform };
-      });
-    await expect
-      .poll(async () => (await read()).size)
-      .toMatch(/^(none|matrix\(1\.1, 0, 0, 1\.1, 0, 0\))$/);
-    return read();
-  };
+  const look = (key: string) =>
+    page.locator(`[data-focus-key="${key}"] > span`).evaluate((el) => {
+      const style = el.ownerDocument.defaultView!.getComputedStyle(el);
+      return { fill: style.backgroundColor, ring: style.boxShadow };
+    });
   const FILL = 'rgba(255, 255, 255, 0.14)';
   const ACCENT = 'rgb(229, 160, 13) 0px -4px 0px 0px inset';
   const ACCENT_INSIDE = 'rgb(229, 160, 13) 0px -8px 0px 0px inset';
   const RING = 'rgba(255, 255, 255, 0.7) 0px 0px 0px 4px inset';
-  const GROWN = 'matrix(1.1, 0, 0, 1.1, 0, 0)';
   await expect
     .poll(() =>
       page.evaluate(`getComputedStyle(document.documentElement).getPropertyValue('--accent')`),
@@ -595,27 +586,23 @@ test('the magnifier looks different at rest, selected, focused, and both, and is
   expect(await look('shell-tab-search')).toEqual({
     fill: 'rgba(0, 0, 0, 0)',
     ring: 'none',
-    size: 'none',
   });
   await page.keyboard.press('ArrowLeft');
   await expect(page.locator('[data-focus-key="shell-tab-search"]')).toBeFocused();
   expect(await look('shell-tab-search')).toEqual({
     fill: 'rgba(0, 0, 0, 0)',
     ring: RING,
-    size: GROWN,
   });
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('search-hint')).toBeVisible();
   expect(await look('shell-tab-search')).toEqual({
     fill: FILL,
     ring: `${RING}, ${ACCENT_INSIDE}`,
-    size: GROWN,
   });
   for (let i = 0; i < 7; i += 1) await page.keyboard.press('ArrowRight');
   await expect(page.locator('[data-focus-key="shell-avatar"]')).toBeFocused();
-  await expect.poll(async () => (await look('shell-tab-search')).size).toBe('none');
-  expect(await look('shell-tab-search')).toEqual({ fill: FILL, ring: ACCENT, size: 'none' });
-  expect(await look('shell-avatar')).toEqual({ fill: FILL, ring: RING, size: GROWN });
+  expect(await look('shell-tab-search')).toEqual({ fill: FILL, ring: ACCENT });
+  expect(await look('shell-avatar')).toEqual({ fill: FILL, ring: RING });
 });
 
 for (const accent of [true, false]) {

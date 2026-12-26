@@ -21,8 +21,7 @@ async function expectColumnFits(page: Page) {
   expect(boxes[0]![0]).toBeGreaterThanOrEqual(54);
   for (const [i, [top, , right]] of boxes.entries()) {
     if (i > 0) expect(top).toBeGreaterThanOrEqual(boxes[i - 1]![1]);
-    // The focused button is drawn a little larger.
-    expect(right).toBeLessThanOrEqual(1024 + 640 + 8);
+    expect(right).toBeLessThanOrEqual(1024 + 640);
   }
   const captions = page.getByTestId('player-end-ondeck').locator('.card-caption > :last-child');
   const last = (await captions.first().boundingBox())!;

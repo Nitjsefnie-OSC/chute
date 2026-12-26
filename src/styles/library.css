@@ -117,7 +117,6 @@
   font-size: var(--fs-tab);
   font-weight: var(--fw-semibold);
   white-space: nowrap;
-  border-radius: 38px;
 }
 
 /* The selected pill is marked like the selected season: a lighter fill, the accent underneath. */
@@ -300,8 +299,6 @@
   font-size: var(--fs-card-title);
   font-weight: var(--fw-semibold);
   white-space: nowrap;
-  border-radius: 38px;
-  transition: transform var(--transition);
 }
 
 /* The sort is the tool with the long names; a name that does not fit ends in an ellipsis. */
@@ -341,10 +338,6 @@
     padding-right: calc(98px - 64px * var(--text-scale));
     padding-left: calc(98px - 64px * var(--text-scale));
   }
-}
-
-.library-head-row .lib-tool:focus {
-  transform: scale(1.04);
 }
 
 .lib-tool-icon {

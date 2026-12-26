@@ -297,8 +297,7 @@ test('Settings: Show marker source writes for the profile, and the intro pill th
   const lineBox = (await line.boundingBox())!;
   const pillBox = (await page.getByTestId('player-skip').boundingBox())!;
   expect(lineBox.y + lineBox.height).toBeLessThanOrEqual(pillBox.y + 1);
-  // The focused pill is scaled by 5 %, so its box reaches a few pixels past the label's edge.
-  expect(Math.abs(lineBox.x + lineBox.width - (pillBox.x + pillBox.width))).toBeLessThanOrEqual(12);
+  expect(Math.abs(lineBox.x + lineBox.width - (pillBox.x + pillBox.width))).toBeLessThanOrEqual(1);
 });
 
 test('Settings: subtitle appearance dialog from the avatar menu, change the size, Back lands on its entry and the change was written for the profile', async ({

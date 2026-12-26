@@ -420,7 +420,6 @@
 
 .detail-more {
   padding: 0 36px;
-  border-radius: 38px;
 }
 
 /* The row takes the width it needs. Its pills are a little smaller than the page's others so the
@@ -484,11 +483,10 @@
   font-size: calc(29px * var(--text-scale));
   font-weight: var(--fw-semibold);
   white-space: nowrap;
-  border-radius: 38px;
 }
 
 /* The primary button is a near-white pill like the web's, so focus cannot be a change of fill
-   alone: it also gets a ring and grows a little (transform only). The progress line sits inside. */
+   alone: it also gets a ring. The progress line sits inside. */
 .detail-play {
   position: relative;
   gap: 16px;
@@ -496,7 +494,6 @@
   color: #141417;
   background: #e8e8ec;
   border-color: #e8e8ec;
-  transition: transform var(--transition);
 }
 
 .detail-play:hover {
@@ -508,9 +505,6 @@
   background: #ffffff;
   border-color: #ffffff;
   box-shadow: 0 0 0 4px var(--focus-ring);
-  transform: scale(1.02);
-  /* It grows to the right: nothing of the column may reach under the poster. */
-  transform-origin: 0 50%;
 }
 
 .detail-play:disabled {
@@ -567,11 +561,10 @@
 }
 
 /* The five stars are one focus target. Yellow stars keep to a dark ground, so focus here is a
-   ring and a slight growth instead of the white fill of the other pills. */
+   ring instead of the white fill of the other pills. */
 .detail-stars {
   gap: 6px;
   padding: 0 24px;
-  transition: transform var(--transition);
 }
 
 .detail-star {
@@ -612,7 +605,6 @@
   background: var(--chrome-selected);
   border-color: rgba(255, 255, 255, 0.5);
   box-shadow: 0 0 0 4px var(--focus-ring);
-  transform: scale(1.04);
 }
 
 .detail-pill.detail-stars[data-picking='true']:focus {
@@ -640,10 +632,10 @@
 .dialog-choice-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 4px;
   /* Eight rows, the longest menu of a card. A longer list (the subtitles of a film with many
      languages) scrolls inside the dialog, which never gets taller than the window. */
-  max-height: min(684px, calc(100vh - 176px));
+  max-height: min(628px, calc(100vh - 176px));
   overflow-y: auto;
 }
 
@@ -819,8 +811,8 @@
   height: 186px;
 }
 
-/* The episode whose page it is: a ring in the text colour (the focus ring stays on top of it), the
-   title in the text colour and a "Now Viewing" badge on the still. Nothing animates. */
+/* The episode whose page it is: a ring in the text colour (the focus ring stays on top of it)
+   and a "Now Viewing" badge on the still. Nothing animates. */
 .episode-current-ring {
   position: absolute;
   inset: 0;
@@ -828,10 +820,6 @@
   border-radius: var(--radius-card);
   box-shadow: inset 0 0 0 3px var(--text);
   pointer-events: none;
-}
-
-.card-episode-current .episode-title {
-  color: var(--text);
 }
 
 .episode-now {

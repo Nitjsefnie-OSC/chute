@@ -901,11 +901,8 @@ test('library header: one row with the view switch at the left and the Browse to
   await page.keyboard.press('ArrowUp');
   await expect(filter).toBeFocused();
 
-  // Both tools scale on focus; Up from a tool goes to the top bar, and Down from there lands on
-  // the selected segment again, not on the tool.
-  await expect
-    .poll(async () => (await filter.boundingBox())!.width / filterBox.width)
-    .toBeCloseTo(1.04, 2);
+  // Up from a tool goes to the top bar, and Down from there lands on the selected segment again,
+  // not on the tool.
   await page.keyboard.press('ArrowUp');
   await expect(page.getByRole('button', { name: 'Filme', exact: true })).toBeFocused();
   await page.keyboard.press('ArrowDown');
@@ -1003,16 +1000,12 @@ test("library header: a focused control is plain white, the top bar's fade does 
     253,
   );
 
-  // The Filter button, once its scale transition has ended.
+  // The Filter button.
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   const filter = page.getByRole('button', { name: 'Filter', exact: true });
   await expect(filter).toBeFocused();
-  await expect
-    .poll(async () => (await filter.boundingBox())!.width, { timeout: 5000 })
-    .toBeGreaterThan(150);
-  await page.waitForTimeout(400);
   const button = (await filter.boundingBox())!;
   expect(darkest(await pixelAt(page, button.x + 24, button.y + 6))).toBeGreaterThanOrEqual(253);
   expect(

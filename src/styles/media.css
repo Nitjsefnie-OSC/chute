@@ -467,8 +467,9 @@
 
 .card-title {
   font-size: var(--fs-card-title);
-  font-weight: var(--fw-medium);
+  font-weight: var(--fw-semibold);
   line-height: calc(31px * var(--text-scale));
+  color: #ffffff;
 }
 
 .card-sub {
@@ -480,11 +481,6 @@
 .card-sub-meta {
   text-transform: uppercase;
   letter-spacing: 0.06em;
-}
-
-.card:focus .card-title {
-  font-weight: var(--fw-semibold);
-  color: #ffffff;
 }
 
 .card:focus .card-sub {
@@ -733,7 +729,7 @@
 }
 
 /* "Play" is the primary pill, "More Info" the quieter one; focus is the white fill with dark
-   content, the ring and the larger size on both, so neither depends on its colour at rest. */
+   content and the ring on both, so neither depends on its colour at rest. */
 .hero-btn {
   display: inline-flex;
   align-items: center;
@@ -750,7 +746,6 @@
   border: 2px solid var(--chrome-border);
   border-radius: 38px;
   outline: none;
-  transition: transform var(--transition);
 }
 
 .hero-btn-primary {
@@ -772,7 +767,6 @@
   background: var(--focus-fill);
   border-color: var(--focus-fill);
   box-shadow: 0 0 0 var(--focus-ring-width) var(--focus-ring);
-  transform: scale(1.06);
 }
 
 /* The slide indicator: "01 -- 10", the rail that fills over the 8 s of a slide, and the pause or
@@ -797,7 +791,6 @@
   border: 2px solid transparent;
   border-radius: 38px;
   outline: none;
-  transition: transform var(--transition);
 }
 
 .hero-pager:hover {
@@ -809,7 +802,6 @@
   background: var(--focus-fill);
   border-color: var(--focus-fill);
   box-shadow: 0 0 0 var(--focus-ring-width) var(--focus-ring);
-  transform: scale(1.06);
 }
 
 .hero-counter {

@@ -379,7 +379,7 @@
   cursor: pointer;
   background: rgba(255, 255, 255, 0.08);
   border: 2px solid transparent;
-  border-radius: var(--radius-control);
+  border-radius: 999px;
   outline: none;
 }
 

@@ -71,7 +71,6 @@ h3 {
 .rerun:focus {
   outline: 4px solid #ffd54a;
   outline-offset: 4px;
-  transform: scale(1.04);
 }
 
 .rerun[data-running='true'] {
@@ -163,12 +162,33 @@ h3 {
   color: var(--text);
   background: var(--chrome);
   border: 2px solid var(--chrome-border);
-  border-radius: var(--radius-control);
   outline: none;
 }
 
+/* The one shape rule: whatever triggers or toggles something is a pill; fields and the rows of a
+   list are rounded surfaces. */
 .btn {
   cursor: pointer;
+  border-radius: 999px;
+}
+
+.input,
+.btn.row,
+.btn.detail-choice,
+.btn.settings-section-btn,
+.btn.settings-link,
+.btn.mood-choice,
+.btn.calendar-day {
+  border-radius: var(--radius-control);
+}
+
+/* The rows of a dialog's list and of the settings' section list stand on the surface behind them
+   and have none of their own at rest. High contrast keeps their frame. */
+html:not([data-high-contrast='true']) .btn.detail-choice:not(:focus):not(:hover),
+html:not([data-high-contrast='true'])
+  .btn.settings-section-btn:not(:focus):not(:hover):not(.selected) {
+  background: transparent;
+  border-color: transparent;
 }
 
 .btn.danger {
@@ -188,21 +208,13 @@ h3 {
   background: var(--chrome-selected);
 }
 
-/* Focus: a light fill with dark content, the same cue for buttons, rows and fields. Only the
-   transform animates. Fields scale a little; buttons stay put. */
+/* Focus: a light fill with dark content, the same cue for buttons, rows and fields. Nothing but a
+   card grows with the focus. */
 .btn:focus,
 .input:focus {
   color: var(--focus-content);
   background: var(--focus-fill);
   border-color: var(--focus-fill);
-}
-
-.input:focus {
-  transform: scale(1.04);
-}
-
-.input {
-  transition: transform var(--transition);
 }
 
 .input::placeholder {
@@ -1203,7 +1215,7 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   padding: 20px 32px 20px 38px;
   pointer-events: none;
   background: rgba(21, 23, 28, 0.96);
-  border-radius: var(--radius-control);
+  border-radius: 12px;
   transform: translateX(-50%);
   opacity: 1;
   transition:
@@ -1220,7 +1232,7 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   width: 6px;
   content: '';
   background: var(--notice-info);
-  border-radius: var(--radius-control) 0 0 var(--radius-control);
+  border-radius: 12px 0 0 12px;
 }
 
 .server-notice[data-tone='warning']::before {
@@ -1314,7 +1326,6 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   border-radius: 40px;
   outline: none;
   pointer-events: auto;
-  transition: transform var(--transition);
 }
 
 .player-skip[data-focused='true'],
@@ -1322,7 +1333,6 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   color: var(--focus-content);
   background: var(--focus-fill);
   border-color: var(--focus-fill);
-  transform: scale(1.05);
 }
 
 .player-skip-fill {
@@ -1393,7 +1403,6 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   border: 2px solid var(--chrome-border);
   border-radius: 40px;
   outline: none;
-  transition: transform var(--transition);
 }
 
 .player-buffering-button[data-focused='true'],
@@ -1401,7 +1410,6 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   color: var(--focus-content);
   background: var(--focus-fill);
   border-color: var(--focus-fill);
-  transform: scale(1.05);
 }
 
 .player-buffering-line {
@@ -1561,7 +1569,6 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   border: 2px solid var(--chrome-border);
   border-radius: 50%;
   outline: none;
-  transition: transform var(--transition);
 }
 
 /* No box of its own: the picture and the lines are parts of the column, so the picture can give way. */
@@ -1675,7 +1682,7 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
 .player-end-ghost {
   height: calc(40px * var(--text-scale));
   background: var(--surface-raised);
-  border-radius: var(--radius-control);
+  border-radius: 12px;
 }
 
 .player-end-ghost:first-child {
@@ -1711,7 +1718,6 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   border: 2px solid #f5f3ef;
   border-radius: 44px;
   outline: none;
-  transition: transform var(--transition);
 }
 
 /* Pick Another beside Play: the quieter of the two. */
@@ -1816,7 +1822,6 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   border: 2px solid transparent;
   border-radius: 40px;
   outline: none;
-  transition: transform var(--transition);
 }
 
 .player-end-switch-track {
@@ -1847,13 +1852,12 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   transform: translateX(32px);
 }
 
-/* The Play button is light even without the focus; the focus adds the ring and the scale, and turns
-   it white. */
+/* The Play button is light even without the focus; the focus adds the ring and turns it
+   white. */
 .player-end-play:focus {
   background: #ffffff;
   border-color: #ffffff;
   box-shadow: 0 0 0 var(--focus-ring-width) var(--focus-ring);
-  transform: scale(1.05);
 }
 
 .player-end-close:focus,
@@ -1861,7 +1865,6 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   color: var(--focus-content);
   background: var(--focus-fill);
   border-color: var(--focus-fill);
-  transform: scale(1.05);
 }
 
 .player-end-switch:focus .player-end-switch-track {
@@ -1921,14 +1924,13 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   height: 115px;
 }
 
-/* Three lines of 20 px, the title in semi-bold. */
+/* Three lines of 20 px. */
 .player-end-row .card-landscape .card-caption {
   height: calc(78px * var(--text-scale));
 }
 
 .player-end-row .card-title {
   font-size: var(--fs-small);
-  font-weight: var(--fw-semibold);
   line-height: calc(26px * var(--text-scale));
 }
 
@@ -2220,7 +2222,6 @@ html {
 
 .bar-button > span {
   font-size: var(--fs-card-title);
-  transition: transform var(--transition);
 }
 
 /* As the avatar's circle, but empty at rest: the fill is the mark of the shown screen. */
@@ -2250,10 +2251,9 @@ html {
   background: rgba(255, 255, 255, 0.24);
 }
 
-/* A white ring inside the circle and a larger circle; not colour alone. */
+/* A white ring inside the circle; not colour alone. */
 .bar-button:focus > span {
   box-shadow: inset 0 0 0 4px var(--focus-ring);
-  transform: scale(1.1);
 }
 
 /* Focused and selected: the accent stays, inside the ring. */
@@ -2655,7 +2655,7 @@ html {
 .btn.settings-section-btn {
   display: block;
   width: 100%;
-  margin: 0 0 12px;
+  margin: 0 0 4px;
   text-align: left;
 }
 
@@ -2743,7 +2743,6 @@ html {
 .settings-choices .btn.choice {
   display: inline-block;
   margin: 0;
-  border-radius: 38px;
 }
 
 /* A settings row that opens a dialog of its own: the name on the left, the current look on the right. */
