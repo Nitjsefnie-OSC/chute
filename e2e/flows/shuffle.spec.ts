@@ -139,3 +139,92 @@ test('shuffle: a library plays in random order with Pick Another, Play Next Up a
   expect(bodies('/api/v2/shuffles/sh1/skip')).toEqual([{ next_content_id: 'm5' }]);
   expect(bodies('/api/v2/shuffles/sh1/advance')).toEqual([{ from_content_id: 'm4' }]);
 });
+
+test('shuffle: a collection, a series and a season each start one of their own and get the focus back where it was started, keyboard only', async ({
+  page,
+}) => {
+  const { origin, seen } = await startFakeSilo({
+    shuffle: true,
+    seriesLibrary: true,
+    upNext: { rich: true },
+  });
+  const bodies = (path: string) =>
+    seen.filter((e) => e.path === path && e.method === 'POST').map((e) => JSON.parse(e.body));
+  const press = async (...keys: string[]) => {
+    for (const key of keys) await page.keyboard.press(key);
+  };
+  /** The player that a start opened: from the beginning, and its end card names the scope. */
+  const expectShuffling = async (scope: string, starts: number) => {
+    await expect(page.getByTestId('player')).toBeVisible();
+    await expect
+      .poll(() => bodies('/api/v2/playback/start').map((body) => body.start_position))
+      .toEqual(Array(starts).fill(0));
+    await armVideo(page);
+    await moveTo(page, 2670);
+    await expect(page.getByTestId('player-end-chip')).toHaveText(`Zufallswiedergabe: ${scope}`);
+    await expect(page.getByRole('button', { name: 'Nächstes abspielen' })).toBeFocused();
+  };
+
+  await page.goto(`${distIndexUrl}?server=${origin}`);
+  await expect(page.getByLabel('Serveradresse')).toBeFocused();
+  await press('ArrowDown', 'Enter');
+  await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeFocused({
+    timeout: 10_000,
+  });
+  await press('ArrowRight', 'ArrowRight', 'Enter');
+  await expect(page.getByTestId('view-pills')).toBeVisible();
+  await press('ArrowDown', 'ArrowRight', 'ArrowRight', 'Enter');
+  await expect(page.getByRole('button', { name: /Space Saga/ })).toBeVisible();
+  await press('ArrowDown', 'Enter');
+
+  // The collection opens on its grid; Shuffle stands above it.
+  const card = page.getByRole('button', { name: /A Show/ });
+  const button = page.getByRole('button', { name: 'Zufallswiedergabe', exact: true });
+  await expect(button).toBeVisible();
+  await expect(card).toBeFocused();
+  await press('ArrowUp');
+  await expect(button).toBeFocused();
+  await press('ArrowDown');
+  await expect(card).toBeFocused();
+  await press('ArrowUp', 'Enter');
+  await expectShuffling('Space Saga', 1);
+  await press('Escape');
+  await expect(button).toBeFocused();
+
+  // The series: Shuffle is in the More menu, and the More button gets the focus back.
+  await press('ArrowDown', 'Enter');
+  await expect(page.getByTestId('detail-primary')).toBeFocused();
+  await expect(page.getByTestId('season-rail')).toBeVisible();
+  const more = page.getByRole('button', { name: 'Weitere Aktionen' });
+  await press('ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight');
+  await expect(more).toBeFocused();
+  await press('Enter');
+  await expect(button).toBeFocused();
+  await press('Enter');
+  await expectShuffling('A Show', 2);
+  await press('ArrowDown');
+  await expect(page.getByTestId('player-end-autoplay')).toBeFocused();
+  await press('ArrowRight');
+  await expect(page.getByRole('button', { name: 'Zufallswiedergabe beenden' })).toBeFocused();
+  await press('Enter');
+  await expect(more).toBeFocused();
+
+  // The season: Shuffle is all its menu holds.
+  await press('ArrowDown', 'Enter');
+  await expect(page.getByTestId('episode-grid')).toBeVisible();
+  await expect(page.getByTestId('detail-primary')).toBeFocused();
+  await press('ArrowRight', 'ArrowRight');
+  await expect(more).toBeFocused();
+  await press('Enter');
+  await expect(button).toBeFocused();
+  await press('Enter');
+  await expectShuffling('A Show, Season 1', 3);
+  await press('Escape');
+  await expect(more).toBeFocused();
+
+  expect(bodies('/api/v2/shuffles').map((body) => body.scope)).toEqual([
+    { kind: 'library_collection', id: 'c1' },
+    { kind: 'series', id: 's1' },
+    { kind: 'season', id: 'season-1' },
+  ]);
+});

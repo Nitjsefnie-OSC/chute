@@ -1,8 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Shuffle } from 'lucide-react';
-import { Focusable } from '../../app/nav';
 import type { StartIntent } from '../../playback/resume';
-import { useShuffleScopes, useStartShuffle, type ShufflePlay } from '../../playback/shuffle';
+import { useStartShuffle, type ShufflePlay } from '../../playback/shuffle';
 import { Button } from '../../app/ui';
 import { useT, type MessageKey } from '../../i18n';
 import { RowSkeleton, type CatalogItem } from '../../ui/media';
@@ -14,8 +12,9 @@ import { LIBRARY_VIEWS, type LibraryMemory, type LibraryView } from './libraryMe
 import { PillRow } from './PillRow';
 import { librariesOfKind, useLibraries, type LibraryKind } from './queries';
 import { RecommendedView } from './RecommendedView';
+import { ShuffleButton } from './ShuffleButton';
 import type { CollectionTarget, ExploreTarget } from './targets';
-import { SHUFFLE_KEY, ViewsFrame } from './ViewsFrame';
+import { ViewsFrame } from './ViewsFrame';
 
 const LIBRARY_KEY_PREFIX = 'lib-pill:';
 const libraryPillKey = (id: string) => `${LIBRARY_KEY_PREFIX}${id}`;
@@ -87,10 +86,7 @@ export function LibraryScreen({
     [kind, memory],
   );
   const severalLibraries = candidates.length > 1;
-  const canShuffle = useShuffleScopes().includes('library');
-  const startShuffle = useStartShuffle((current, shuffle) =>
-    onPlay(current, { kind: 'beginning' }, shuffle),
-  );
+  const shuffleOf = useStartShuffle(onPlay);
 
   // --- Body --------------------------------------------------------------------------------------
   if (libraries.isPending) {
@@ -164,6 +160,7 @@ export function LibraryScreen({
     }
   };
 
+  const startShuffle = shuffleOf('library', library.id);
   return (
     <ViewsFrame
       testId="library-screen"
@@ -192,19 +189,7 @@ export function LibraryScreen({
             }
           : undefined
       }
-      action={
-        canShuffle ? (
-          <Focusable
-            focusKey={SHUFFLE_KEY}
-            className="btn lib-tool library-shuffle"
-            aria-label={t('player.shuffle.start')}
-            onClick={() => startShuffle({ kind: 'library', id: library.id })}
-          >
-            <Shuffle className="lib-tool-icon" size={26} />
-            <span className="library-shuffle-name">{t('player.shuffle.start')}</span>
-          </Focusable>
-        ) : undefined
-      }
+      action={startShuffle ? <ShuffleButton onStart={startShuffle} /> : undefined}
     >
       {content}
     </ViewsFrame>

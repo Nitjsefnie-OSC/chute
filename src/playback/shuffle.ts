@@ -8,6 +8,7 @@ import { useNotify } from '../app/notice';
 import { useSilo } from '../app/SiloContext';
 import { useT, type MessageKey } from '../i18n';
 import { cardUnwatched, isEpisode, slotWidth, type CatalogItem } from '../ui/media';
+import type { StartIntent } from './resume';
 import { useSpoilers, type NextSource, type NextTitle } from './upnext/nextSource';
 
 type S = components['schemas'];
@@ -41,7 +42,7 @@ function useShuffleKey() {
 }
 
 /** What the server can shuffle; nothing while it has not said so. */
-export function useShuffleScopes(): readonly ScopeRequest['kind'][] {
+function useShuffleScopes(): readonly ScopeRequest['kind'][] {
   const { client, baseUrl, session } = useSilo();
   const profileId = session.get()?.profileId ?? '';
   const { data } = useQuery({
@@ -58,10 +59,15 @@ export function useShuffleScopes(): readonly ScopeRequest['kind'][] {
 }
 
 /**
- * Starts a shuffle over a scope and hands its first title over. A start that has not answered yet
- * is the only one: another press would leave a second shuffle on the server.
+ * What a press on Shuffle does for a scope, or nothing where the server does not shuffle its kind
+ * for this profile: it starts the shuffle and plays its first title from the beginning. A start
+ * that has not answered yet is the only one: another press would leave a second shuffle on the
+ * server.
  */
-export function useStartShuffle(onStarted: (current: CatalogItem, shuffle: ShufflePlay) => void) {
+export function useStartShuffle(
+  onPlay: (item: CatalogItem, intent: StartIntent, shuffle: ShufflePlay) => void,
+): (kind: ScopeRequest['kind'], id: string) => (() => void) | undefined {
+  const scopes = useShuffleScopes();
   const { client } = useSilo();
   const queryClient = useQueryClient();
   const keyOf = useShuffleKey();
@@ -79,14 +85,18 @@ export function useStartShuffle(onStarted: (current: CatalogItem, shuffle: Shuff
       return data;
     },
   });
-  return (scope: ScopeRequest) => {
+  const start = (scope: ScopeRequest) => {
     // Asked of the client: the hook's own state is a render behind a second press.
     if (queryClient.isMutating({ mutationKey }) > 0) return;
     // Callbacks of this call: they do not run once the viewer has left the screen.
     mutate(scope, {
       onSuccess: (shuffle) => {
         queryClient.setQueryData(keyOf(shuffle.id), shuffle);
-        onStarted(shuffle.current, { id: shuffle.id, scopeTitle: shuffle.scope.title });
+        onPlay(
+          shuffle.current,
+          { kind: 'beginning' },
+          { id: shuffle.id, scopeTitle: shuffle.scope.title },
+        );
       },
       onError: (error) =>
         notify(
@@ -94,6 +104,7 @@ export function useStartShuffle(onStarted: (current: CatalogItem, shuffle: Shuff
         ),
     });
   };
+  return (kind, id) => (scopes.includes(kind) ? () => start({ kind, id }) : undefined);
 }
 
 /** A press on the end screen that asks the server something and shows its answer. */

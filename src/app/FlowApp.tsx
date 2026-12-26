@@ -482,8 +482,14 @@ export function FlowApp({
           <CollectionScreen
             target={screen}
             memory={gridMemory}
-            onPlay={(item, intent) =>
-              nav.push({ name: 'player', contentId: item.content_id, title: item.title, intent })
+            onPlay={(item, intent, shuffle) =>
+              nav.push({
+                name: 'player',
+                contentId: item.content_id,
+                title: item.title,
+                intent,
+                shuffle,
+              })
             }
             onOpenDetail={openDetail}
             onBack={nav.pop}
@@ -494,14 +500,7 @@ export function FlowApp({
           <DetailScreen
             target={screen}
             memory={detailMemory.of(screen)}
-            onPlay={(request) =>
-              nav.push({
-                name: 'player',
-                contentId: request.contentId,
-                title: request.title,
-                intent: request.intent,
-              })
-            }
+            onPlay={(request) => nav.push({ name: 'player', ...request })}
             onOpenDetail={openDetail}
             onOpenPerson={(target) => nav.push({ name: 'person', ...target })}
             onOpenBoxSet={(target) => nav.push({ name: 'boxSet', ...target })}

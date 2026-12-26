@@ -488,7 +488,10 @@
   --collection-head: calc(62px + 128px * var(--text-scale));
 }
 
+/* A `library-head-row` too: Shuffle stands at its right end as in a library's header. */
 .collection-head {
+  gap: 40px;
+  align-items: flex-start;
   box-sizing: border-box;
   height: var(--collection-head);
   padding: var(--safe-y) 80px 0;

@@ -66,9 +66,21 @@ const openSeason = async (page: Page) => {
   await openSeries(page);
   await activate(page, page.getByTestId('season-rail').getByRole('button').first());
   await expect(page.getByTestId('episode-grid')).toBeVisible();
+  // Shuffle brings the More button.
+  await expect(page.getByRole('button', { name: 'Weitere Aktionen' })).toBeVisible();
 };
 screenTest('series detail', RICH, openSeries);
 screenTest('series detail in large text', LARGE_TEXT, openSeries);
+screenTest(
+  'series detail more actions menu',
+  RICH,
+  async (page) => {
+    await openSeries(page);
+    await activate(page, page.getByRole('button', { name: 'Weitere Aktionen' }));
+    await expect(page.getByRole('button', { name: 'Zufallswiedergabe' })).toBeVisible();
+  },
+  '[data-testid="more-menu"]',
+);
 screenTest('season page', RICH, openSeason);
 // Seven episodes make two rows, which the grid's own height has to hold.
 screenTest('season page in large text', { ...LARGE_TEXT, episodeCount: 7 }, openSeason);

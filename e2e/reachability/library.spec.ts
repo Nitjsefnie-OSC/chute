@@ -166,13 +166,16 @@ screenTest('box set page', RICH, async (page) => {
   await expect(page.getByTestId('boxset-title')).toBeVisible();
 });
 
-screenTest('collection page', RICH, async (page) => {
+const openCollection = async (page: Page) => {
   await activate(page, tab(page, 'Serien'));
   await activate(page, page.getByRole('tab', { name: 'Sammlungen' }));
   await activate(page, page.getByTestId('collections').getByRole('button').first());
   await expect(page.getByTestId('collection-page')).toBeVisible();
-  await expect(page.getByTestId('collection-page').getByRole('button').first()).toBeVisible();
-});
+  await expect(page.getByRole('button', { name: 'Zufallswiedergabe' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /A Show/ })).toBeVisible();
+};
+screenTest('collection page', RICH, openCollection);
+screenTest('collection page in large text', LARGE_TEXT, openCollection);
 
 screenTest(
   'movies filter genre values, 40 genres',

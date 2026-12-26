@@ -95,7 +95,14 @@ export const libraryArea: Area = (options, { profileSettings }) => ({
         }));
         return send(200, {
           library_id: 'lib-2',
-          collections: [],
+          collections: options.tall
+            ? [
+                {
+                  id: 'c1',
+                  description: 'Every story of the saga, in the order it was told. '.repeat(8),
+                },
+              ]
+            : [],
           groups: [
             {
               id: 'g1',

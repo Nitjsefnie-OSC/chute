@@ -4,9 +4,9 @@ import { asCard, MOVIES } from './titles.ts';
 /** The shuffles, which the server keeps: what plays now and what comes next. */
 export interface ShuffleOptions {
   /**
-   * The server can shuffle a library. Its picks are always the same: "Fourth Title", "Seventh
-   * Title", "Second Title" (which is half watched), an episode of "A Show" with the tallest texts,
-   * and from there the first ones again.
+   * The server can shuffle whatever scope it is asked for. Its picks are always the same: "Fourth
+   * Title", "Seventh Title", "Second Title" (which is half watched), an episode of "A Show" with
+   * the tallest texts, and from there the first ones again.
    */
   shuffle?: boolean;
 }
@@ -43,14 +43,22 @@ const PICKS = [
   },
 ];
 
+const SCOPE_TITLES: Record<string, string> = {
+  'lib-1': 'Movies',
+  c1: 'Space Saga',
+  s1: 'A Show',
+  'season-1': 'A Show, Season 1',
+};
+
 export const shuffleArea: Area = (options) => {
+  let scope = { kind: '', id: '' };
   let current = 0;
   let next = 1;
   const shuffle = () => ({
     id: 'sh1',
     created_at: '2026-01-01T00:00:00.000Z',
     updated_at: '2026-01-01T00:00:00.000Z',
-    scope: { kind: 'library', id: 'lib-1', title: 'Movies' },
+    scope: { ...scope, title: SCOPE_TITLES[scope.id] },
     current: PICKS[current % PICKS.length],
     next: PICKS[next % PICKS.length],
   });
@@ -67,6 +75,7 @@ export const shuffleArea: Area = (options) => {
             scope_kinds: ['library', 'series', 'season', 'library_collection', 'user_collection'],
           });
         case 'POST /api/v2/shuffles':
+          scope = (JSON.parse(body) as { scope: typeof scope }).scope;
           current = 0;
           next = 1;
           return send(201, shuffle());

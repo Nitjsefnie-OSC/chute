@@ -28,14 +28,12 @@ import {
 import { OverlayBackContext, type OverlayBack } from './OverlayBack';
 import { DIALOG_KEY_PREFIX } from './PanelList';
 import { PillRow } from './PillRow';
+import { SHUFFLE_KEY } from './ShuffleButton';
 import { createToolsSlot, type ToolsSlot } from './toolsSlot';
 
 const VIEW_KEY_PREFIX = 'lib-view:';
 /** The focus key of a view's segment in the switch. */
 export const viewPillKey = (view: string) => `${VIEW_KEY_PREFIX}${view}`;
-
-/** The focus key of the button at the right end of the header row, whichever view shows (`action`). */
-export const SHUFFLE_KEY = 'library-shuffle';
 
 /** A view's tools, at the right end of the views row. */
 function ToolsOutlet({ slot }: { slot: ToolsSlot }) {
