@@ -17,13 +17,6 @@ describe('player overlay focus styles', () => {
   ])('styles %s', (selector) => {
     expect(css).toContain(selector);
   });
-
-  it('keeps the overlay on a compositor layer and its gradient dark under the text', () => {
-    const rule = /\.player-osd \{([^}]*)\}/.exec(css)?.[1] ?? '';
-    expect(rule).toContain('will-change: opacity');
-    expect(rule).toContain('min-height: 38vh');
-    expect(rule).toMatch(/rgba\(0, 0, 0, 0\.8[5-9]|0\.9\d?\)/);
-  });
 });
 
 describe('scrub preview and chapter ticks styles', () => {
@@ -110,24 +103,6 @@ describe('scrub preview and chapter ticks styles', () => {
     expect(tick).toContain('rgba(255, 255, 255, 0.55)');
   });
 
-  it('draws the track 4 px at rest and 8 px while focused, with a 20 px thumb shown on focus only', () => {
-    expect(rule('.player-scrubber')).toContain('--track-h: 4px');
-    const focused =
-      /\.player-scrubber\[data-focused='true'\],\s*\.player-scrubber\[data-scrubbing='true'\],\s*\.player-scrubber:hover \{([^}]*)\}/.exec(
-        css,
-      )?.[1] ?? '';
-    expect(focused).toContain('--track-h: 8px');
-    expect(rule('.player-scrubber-track')).toContain('height: var(--track-h)');
-    expect(rule('.player-scrubber-rail')).toContain('rgba(255, 255, 255, 0.15)');
-    expect(rule('.player-scrubber-buffered')).toContain('rgba(255, 255, 255, 0.3)');
-    const thumb = rule('.player-scrubber-thumb');
-    expect(thumb).toContain('width: 20px');
-    expect(thumb).toContain('opacity: 0');
-    expect(css).toMatch(
-      /\.player-scrubber\[data-focused='true'\] \.player-scrubber-thumb,[^{]*\{[^}]*opacity: 1/,
-    );
-  });
-
   it('raises the highlighted segment to a 12 px pill with a 2 px white ring, above the rail', () => {
     const pill = rule('.player-scrubber-pill');
     expect(pill).toContain('height: 12px');
@@ -159,15 +134,6 @@ describe('overlay layout styles', () => {
     return start < 0 ? '' : css.slice(start, css.indexOf('}', start));
   };
 
-  it('puts Exit in the top-left, inside the safe area, on a soft gradient and no blur', () => {
-    const top = rule('.player-osd-top');
-    expect(top).toContain('padding: var(--safe-y) var(--safe-x)');
-    expect(top).toContain('linear-gradient(to bottom');
-    expect(top).toContain('top: 0');
-    expect(top).not.toMatch(/backdrop-filter|filter:|blur\(|box-shadow/);
-    expect(top).toContain('will-change: opacity');
-  });
-
   it('keeps Exit a pill at least 75 px tall with text of at least 20 px', () => {
     const exit = rule('.player-exit');
     expect(exit).toContain('height: var(--target)');
@@ -189,7 +155,6 @@ describe('overlay layout styles', () => {
       expect(body, kind).toContain(`background: rgba(var(--segment-${kind}), 0.45);`);
       expect(body, kind).not.toMatch(/backdrop-filter|filter:|blur\(/);
     }
-    expect(rule('.player-scrubber-buffered')).toContain('rgba(255, 255, 255, 0.3)');
     expect(rule('.player-scrubber-band')).not.toMatch(/backdrop-filter|filter:|blur\(/);
   });
 

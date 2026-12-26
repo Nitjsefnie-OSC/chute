@@ -249,7 +249,8 @@ const drawnButtons = (page: Page) =>
     all.map((el) => {
       const view = el.ownerDocument.defaultView!;
       const face = view.getComputedStyle(el, el.matches('.player-exit') ? null : '::before');
-      const ring = Number(/([\d.]+)px$/.exec(face.boxShadow)?.[1] ?? 0);
+      // A ring has neither offset nor blur; the shadow under Play is none.
+      const ring = Number(/ 0px 0px 0px ([\d.]+)px$/.exec(face.boxShadow)?.[1] ?? 0);
       const edges = (
         { left, right, top, bottom }: Record<'left' | 'right' | 'top' | 'bottom', number>,
         out = 0,
@@ -259,6 +260,7 @@ const drawnButtons = (page: Page) =>
         focused: el.ownerDocument.activeElement === el && el.matches("[data-focused='true']"),
         fill: face.backgroundColor,
         ring: face.boxShadow,
+        scale: view.getComputedStyle(el).transform,
         box: edges(el.getBoundingClientRect(), ring),
         content: [...el.children].map((child) => edges(child.getBoundingClientRect())),
       };
@@ -289,13 +291,13 @@ async function expectFocusInItsPlace(page: Page, strong: boolean, at: string) {
   for (const buttons of steps) {
     const focused = buttons.find((button) => button.focused);
     if (!focused) continue; // The scrubber, between the row and Exit.
-    const { key, box, fill, ring } = focused;
+    const { key, box, fill, ring, scale } = focused;
     reached.add(key);
     const rest = steps.flat().find((button) => button.key === key && !button.focused)!;
-    expect(`${fill} ${ring}`, `${key} ${at}`).not.toBe(`${rest.fill} ${rest.ring}`);
+    expect([fill, ring, scale], `${key} ${at}`).not.toEqual([rest.fill, rest.ring, rest.scale]);
     if (strong) {
       expect(fill, `${key} ${at}`).toBe('rgb(255, 255, 255)');
-      expect(ring, `${key} ${at}`).not.toBe('none');
+      expect(ring, `${key} ${at}`).toMatch(/ 0px 0px 0px [\d.]+px$/);
     }
     const covered = buttons.filter(
       (other) =>
@@ -316,10 +318,86 @@ async function expectFocusInItsPlace(page: Page, strong: boolean, at: string) {
   expect(reached.size, `reached ${at}`).toBe(row + 1);
 }
 
+/**
+ * The contrast of each text found by `selector`, as the bar is drawn now over a white frame: its own
+ * colour on the brightest pixel behind it. The pixels are read from a picture without the glyphs.
+ */
+async function contrastOverWhite(page: Page, selector: string) {
+  const picture = await page.screenshot({
+    style: `* { transition: none !important; -webkit-text-fill-color: transparent !important; }
+      .player { background: #fff !important; }
+      .player-video, .player svg { opacity: 0 !important; }`,
+  });
+  return page.locator(selector).evaluateAll(async (all, png) => {
+    const doc = all[0]!.ownerDocument;
+    const img = doc.createElement('img');
+    img.src = `data:image/png;base64,${png}`;
+    await img.decode();
+    const canvas = doc.createElement('canvas');
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const pen = canvas.getContext('2d')!;
+    pen.drawImage(img, 0, 0);
+    const luminance = (rgb: number[]) => {
+      const [r, g, b] = rgb.map((c) =>
+        c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4,
+      );
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    return all.map((el) => {
+      const range = doc.createRange();
+      range.selectNodeContents(el);
+      const { left, top, width, height } = range.getBoundingClientRect();
+      const { data } = pen.getImageData(left, top, width, height);
+      let ground = [0, 0, 0];
+      for (let i = 0; i < data.length; i += 4) {
+        const pixel = [...data.slice(i, i + 3)];
+        if (luminance(pixel) > luminance(ground)) ground = pixel;
+      }
+      const [r, g, b, alpha = 1] = doc
+        .defaultView!.getComputedStyle(el)
+        .color.match(/[\d.]+/g)!
+        .map(Number);
+      const text = [r!, g!, b!].map((c, i) => c * alpha + ground[i]! * (1 - alpha));
+      return {
+        text: el.textContent,
+        contrast: (luminance(text) + 0.05) / (luminance(ground) + 0.05),
+      };
+    });
+  }, picture.toString('base64'));
+}
+
 for (const size of [
   { width: 1920, height: 1080 },
   { width: 1280, height: 720 },
 ]) {
+  test(`player bar: every text keeps 4.5:1 over a white frame, in the three text sizes, at ${size.width} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    const { origin } = await startFakeSilo({ rewatch: true, playerBar: 'usual' });
+    await playRewatchFromHome(page, origin);
+    await armVideo(page);
+    await expect(page.getByTestId('player-cue')).toHaveCount(0);
+    await page.keyboard.press('ArrowUp');
+    await expect(page.getByTestId('player-osd')).toHaveCSS('opacity', '1');
+    for (const scale of [1, 1.125, 1.25]) {
+      await page.evaluate(`document.documentElement.style.setProperty('--text-scale', '${scale}')`);
+      // Up to Exit and back: each key keeps the overlay open for the next picture.
+      await page.keyboard.press('ArrowUp');
+      await page.keyboard.press('ArrowDown');
+      const texts = await contrastOverWhite(
+        page,
+        '.player-exit span, .player-osd-clock, .player-osd-title, .player-osd-detail, .player-btn-label',
+      );
+      // Exit, the clock, the title, the meta line and the four labels of the menu buttons.
+      expect(texts).toHaveLength(8);
+      for (const { text, contrast } of texts) {
+        expect(contrast, `${text} at ${scale}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
   test(`player bar: the menu buttons say their choices, whole for a usual episode, and the longest names push nothing, nor does the focus cover a neighbour, at ${size.width} px`, async ({
     page,
   }) => {
