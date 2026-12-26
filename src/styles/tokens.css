@@ -34,8 +34,9 @@
   --radius-control: 12px;
 
   --font: 'Inter', system-ui, sans-serif;
-  /* Every font size is a multiple of this one factor. Set it on the root element only: the --fs-*
-     tokens are resolved there, and the rest of the page inherits their results. */
+  /* Every font size is a multiple of this one factor, and so is every height that is made for lines
+     of text. Set it on the root element only (src/ui/textScale.ts): the --fs-* tokens are resolved
+     there, and the rest of the page inherits their results. */
   --text-scale: 1;
   /* Type scale (design.md); nothing below 20 px (LG checklist). */
   --fs-body: calc(28px * var(--text-scale));
@@ -51,6 +52,10 @@
   --fs-hero-title: calc(72px * var(--text-scale));
   --fs-detail-title: calc(84px * var(--text-scale));
   --fs-code: calc(96px * var(--text-scale));
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
 
   /* Layout */
   --safe-x: 96px;
@@ -72,4 +77,26 @@
   --transition: 150ms ease-out;
   /* The detail page scrolling from block to block (transform), with the fades that go with it. */
   --scroll-transition: 400ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+/* The profile's "Text weight: Bolder": every weight one step up. */
+html[data-text-weight='strong'] {
+  --fw-regular: 500;
+  --fw-medium: 600;
+  --fw-semibold: 700;
+  --fw-bold: 800;
+}
+
+/* The profile's "Contrast: High". Plain values: Chromium 79 has no color-mix(). */
+html[data-high-contrast='true'] {
+  --surface: #141414;
+  --surface-raised: #24272e;
+  --text: #ffffff;
+  --text-secondary: rgba(255, 255, 255, 0.86);
+  --hairline: rgba(255, 255, 255, 0.4);
+  --chrome: rgba(255, 255, 255, 0.13);
+  --chrome-border: rgba(255, 255, 255, 0.42);
+  --chrome-selected: rgba(255, 255, 255, 0.26);
+  --focus-ring: #ffffff;
+  --focus-ring-width: 6px;
 }

@@ -122,7 +122,7 @@
   padding: 12px;
   overflow: hidden;
   font-size: var(--fs-card-title);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   line-height: 1.2;
   color: var(--text);
   text-align: center;
@@ -152,7 +152,7 @@
 .explore-label {
   padding: 0 8px;
   font-size: var(--fs-card-title);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   text-align: center;
 }
 
@@ -188,8 +188,8 @@
   padding: 2px 12px;
   overflow: hidden;
   font-size: var(--fs-small);
-  font-weight: 700;
-  line-height: 26px;
+  font-weight: var(--fw-bold);
+  line-height: calc(26px * var(--text-scale));
   color: #ffffff;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -344,8 +344,8 @@
   max-width: 100%;
   padding: 2px 10px;
   font-size: var(--fs-small);
-  font-weight: 600;
-  line-height: 26px;
+  font-weight: var(--fw-semibold);
+  line-height: calc(26px * var(--text-scale));
   color: #ffffff;
   text-transform: uppercase;
   letter-spacing: 0.025em;
@@ -363,6 +363,8 @@
 
 .badge-glyph {
   flex: none;
+  /* Falls to nothing in extra large text, which needs the badge's whole width. */
+  max-width: calc((1.2 - var(--text-scale)) * 1000px);
 }
 
 /* The watch state in the top right of a poster or wide card: 40 px so the digits reach 20 px. */
@@ -390,7 +392,7 @@
 .watch-status-left {
   padding: 0 8px;
   font-size: var(--fs-small);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
   line-height: 1;
   background: rgba(0, 0, 0, 0.65);
   border: 1px solid rgba(255, 255, 255, 0.2);
@@ -399,14 +401,14 @@
 
 .card-caption {
   display: block;
-  height: 57px;
+  height: calc(57px * var(--text-scale));
   margin-top: 22px;
   overflow: hidden;
 }
 
 /* The wide card's three lines (WIDE_CAPTION_HEIGHT). */
 .card-landscape .card-caption {
-  height: 83px;
+  height: calc(83px * var(--text-scale));
   margin-top: 14px;
 }
 
@@ -424,13 +426,13 @@
 
 .card-title {
   font-size: var(--fs-card-title);
-  font-weight: 500;
-  line-height: 31px;
+  font-weight: var(--fw-medium);
+  line-height: calc(31px * var(--text-scale));
 }
 
 .card-sub {
   font-size: var(--fs-small);
-  line-height: 26px;
+  line-height: calc(26px * var(--text-scale));
 }
 
 /* The year line of a poster card, in the web's meta style. */
@@ -440,7 +442,7 @@
 }
 
 .card:focus .card-title {
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: #ffffff;
 }
 
@@ -465,14 +467,14 @@
 
 .skeleton-line-title {
   width: 70%;
-  height: 22px;
-  margin-top: 4px;
+  height: calc(22px * var(--text-scale));
+  margin-top: calc(4px * var(--text-scale));
 }
 
 .skeleton-line-sub {
   width: 40%;
-  height: 16px;
-  margin-top: 8px;
+  height: calc(16px * var(--text-scale));
+  margin-top: calc(8px * var(--text-scale));
 }
 
 /* ---- Rows ---- */
@@ -482,12 +484,12 @@
 }
 
 .row-title {
-  height: 48px;
+  height: calc(48px * var(--text-scale));
   margin: 0;
   padding: 0 0 0 80px;
   font-size: var(--fs-row-title);
-  font-weight: 600;
-  line-height: 48px;
+  font-weight: var(--fw-semibold);
+  line-height: calc(48px * var(--text-scale));
 }
 
 .row-strip {
@@ -509,7 +511,7 @@
 
 .skeleton-title {
   width: 320px;
-  height: 36px;
+  height: calc(36px * var(--text-scale));
   margin: 6px 0 0 80px;
   background: var(--surface-raised);
   border-radius: 8px;
@@ -532,21 +534,23 @@
 }
 
 .section-grid.screen {
+  /* The top safe line, the title and the space under it. */
+  --section-grid-head: calc(66px + 64px * var(--text-scale));
   padding: 0;
 }
 
 .section-grid-title {
   box-sizing: border-box;
-  height: 130px;
+  height: var(--section-grid-head);
   margin: 0;
   padding: var(--safe-y) 80px 0;
   font-size: var(--fs-section-title);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
   line-height: 1.2;
 }
 
 .section-grid .grid-viewport {
-  height: calc(100vh - 130px);
+  height: calc(100vh - var(--section-grid-head));
 }
 
 .home-message {
@@ -577,7 +581,7 @@
   --hero-shift: 0px;
   /* While the focus is in the rows the stage also moves up by this much, so a poster row's last
      caption line ends at the safe area's bottom edge (1026 px at 1080 p) instead of at 1080 px. */
-  --rows-lift: 56px;
+  --rows-lift: calc(104px * var(--text-scale) - 48px);
 }
 
 .home[data-featured='true'] {
@@ -691,7 +695,7 @@
   padding: 0 40px;
   font: inherit;
   font-size: var(--fs-tab);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
   color: var(--text);
   cursor: pointer;
   background: var(--chrome-selected);
@@ -738,7 +742,7 @@
   font: inherit;
   font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   font-size: var(--fs-small);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   color: rgba(255, 255, 255, 0.8);
   cursor: pointer;
   background: transparent;
@@ -960,7 +964,7 @@
   margin: 0;
   overflow: hidden;
   font-size: var(--fs-hero-title);
-  font-weight: 800;
+  font-weight: var(--fw-bold);
   line-height: 1.05;
   letter-spacing: -0.04em;
   -webkit-line-clamp: 2;
@@ -983,8 +987,8 @@
 .hero-meta {
   margin: 0;
   font-size: var(--fs-small);
-  font-weight: 500;
-  line-height: 27px;
+  font-weight: var(--fw-medium);
+  line-height: calc(27px * var(--text-scale));
   color: var(--text-secondary);
 }
 
@@ -994,7 +998,7 @@
   margin: 0;
   overflow: hidden;
   font-size: var(--fs-meta);
-  line-height: 31px;
+  line-height: calc(31px * var(--text-scale));
   color: var(--text-secondary);
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
@@ -1007,17 +1011,17 @@
 
 .hero-skeleton-title {
   width: 560px;
-  height: 72px;
+  height: calc(72px * var(--text-scale));
 }
 
 .hero-skeleton-meta {
   width: 300px;
-  height: 27px;
+  height: calc(27px * var(--text-scale));
 }
 
 .hero-skeleton-synopsis {
   width: 780px;
-  height: 62px;
+  height: calc(62px * var(--text-scale));
 }
 
 /* The rows sit below the hero; the focused row is scrolled up to the top of this box. */

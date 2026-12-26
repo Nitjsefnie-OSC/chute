@@ -1,9 +1,10 @@
 import { expect } from '@playwright/test';
-import { activate, RETRY, RICH, screenTest, setUpAudits } from './harness.ts';
+import { activate, LARGE_TEXT, RETRY, RICH, screenTest, setUpAudits } from './harness.ts';
 
 setUpAudits();
 
 screenTest('home', RICH, async () => undefined);
+screenTest('home in large text', LARGE_TEXT, async () => undefined);
 
 screenTest(
   'home, long row',

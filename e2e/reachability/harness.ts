@@ -7,6 +7,7 @@ import {
   type KnownGap,
   type Screen,
 } from '../audit.ts';
+import { textFaults } from '../textFit.ts';
 import { distIndexUrl } from '../paths.ts';
 import { startFakeSilo, stopFakeServers, type FakeOptions } from '../fakeSilo.ts';
 
@@ -82,6 +83,23 @@ export async function expectAudit(page: Page, screen: Screen, knownGaps: KnownGa
   );
 }
 
+/** Walks down the screen from where the focus is; at every stop the focus is on screen and all text is whole and lies free. */
+async function expectTextFits(page: Page, label: string) {
+  // The end screen has no layout of its own for a low window: its column is too wide and too high there
+  // in every text size.
+  const gap = page.viewportSize()!.height < 1080 ? / of player-end$/ : null;
+  const focused = () =>
+    page.evaluate<string | null>(`document.activeElement?.getAttribute('data-focus-key') ?? null`);
+  for (let last: string | null = null, at = await focused(); at !== last; at = await focused()) {
+    await page.waitForTimeout(400);
+    await expect(page.locator(':focus')).toBeInViewport();
+    const faults = (await textFaults(page)).filter((fault) => !gap?.test(fault));
+    expect(faults, `${label}: text with the focus on ${at}`).toEqual([]);
+    last = at;
+    await page.keyboard.press('ArrowDown');
+  }
+}
+
 /** Server entry, code sign-in, and the first profile: lands on Home. */
 export async function toHome(page: Page, origin: string) {
   await page.goto(`${distIndexUrl}?server=${origin}`);
@@ -135,7 +153,8 @@ const SIZES = [
 /**
  * Gives an area its `screenTest`, which registers the audit of one screen as a test. `knownGaps` is
  * the area's own list, kept in its file beside the screens. `open` runs after Home (signed in, tab
- * focused). Every screen starts from a page load, so the audit can come back to it.
+ * focused). Every screen starts from a page load, so the audit can come back to it. A screen in
+ * large text (`largeText`) is also checked for text that is cut off or lies over other text.
  */
 export const screenTests =
   (knownGaps: KnownGap[]) =>
@@ -151,16 +170,17 @@ export const screenTests =
       test(label, async ({ page }) => {
         await page.setViewportSize(size);
         const { origin } = await startFakeSilo(options, page);
+        const enter = async () => {
+          await toHome(page, origin);
+          await open(page, origin);
+        };
+        if (options.largeText) {
+          await enter();
+          await expectTextFits(page, label);
+        }
         await expectAudit(
           page,
-          {
-            name: label,
-            ...(scope ? { scope } : {}),
-            open: async () => {
-              await toHome(page, origin);
-              await open(page, origin);
-            },
-          },
+          { name: label, ...(scope ? { scope } : {}), open: enter },
           knownGaps,
         );
       });
@@ -200,6 +220,9 @@ export const openSeries = async (page: Page) => {
   await expect(page.getByTestId('detail-primary')).toBeVisible();
   await expect(page.getByTestId('season-rail')).toBeVisible();
 };
+
+/** The same server for a profile that reads in extra large, bolder text and high contrast. */
+export const LARGE_TEXT: FakeOptions = { ...RICH, shuffle: true, largeText: true };
 
 /** The retry button of an error screen (every request to one path fails). */
 export const RETRY = () => '[data-focus-key*="retry"], button:has-text("Erneut versuchen")';

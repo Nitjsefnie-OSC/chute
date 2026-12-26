@@ -78,10 +78,9 @@ describe('scrub preview and chapter ticks styles', () => {
     expect(rule('.player-preview')).not.toMatch(/padding|overflow/);
   });
 
-  it('sets the card text as the web does, scaled: 22 px semibold time, 20 px lines, dot of 10 px', () => {
+  it('sets the card text as the web does, scaled: 22 px time, 20 px lines, dot of 10 px', () => {
     const time = rule('.player-preview-time');
     expect(fontSizesPx(time)).toEqual([22]);
-    expect(time).toContain('font-weight: 600');
     expect(time).toContain('tabular-nums');
     expect(time).toContain('justify-content: space-between');
     const chapter = rule('.player-preview-chapter');
@@ -90,7 +89,6 @@ describe('scrub preview and chapter ticks styles', () => {
     expect(chapter).toContain('white-space: nowrap');
     const segment = rule('.player-preview-segment');
     expect(fontSizesPx(segment)).toEqual([20]);
-    expect(segment).toContain('font-weight: 600');
     expect(rule('.player-preview-range')).toContain('rgba(255, 255, 255, 0.45)');
     expect(rule('.player-preview-dot')).toContain('width: 10px');
     expect(rule('.player-preview-text')).toContain('padding: 10px 16px');
@@ -303,10 +301,9 @@ describe('overlay layout styles', () => {
     expect(rule('.player-btn-dot')).toContain('background: #e8b86e');
   });
 
-  it('sets the title 28 px semibold and the episode line 20 px, single line', () => {
+  it('sets the title 28 px and the episode line 20 px, single line', () => {
     const title = rule('.player-osd-title');
     expect(fontSizesPx(title)).toEqual([28]);
-    expect(title).toContain('font-weight: 600');
     expect(fontSizesPx(rule('.player-osd-meta'))).toEqual([20]);
     expect(rule('.player-osd-meta')).toContain('white-space: nowrap');
   });

@@ -3,6 +3,7 @@ import { useBarAway } from '../../app/shell/ShellBar';
 import { FocusGroup, focusFromPointer, moveFocusTo, type ArrowDirection } from '../../app/nav';
 import { CardSkeleton } from './Skeletons';
 import { DEFAULT_GRID, type GridMetrics } from './layout';
+import { useMeasures } from './measures';
 import { prefetchImage } from './prefetch';
 import {
   FocusIndexMemory,
@@ -101,7 +102,8 @@ export function Grid<T>({
   jumpTo,
   hideRowsAbove = false,
 }: GridProps<T>) {
-  const { columns, rowPitch } = layout;
+  const { columns } = layout;
+  const rowPitch = useMeasures().gridRowPitch(layout);
   const loadAhead = columns * 3;
   const count = items.length;
   const [focused, setFocused] = useState(() =>

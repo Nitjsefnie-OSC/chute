@@ -1,5 +1,14 @@
 import { expect, type Page } from '@playwright/test';
-import { activate, byKey, RETRY, RICH, screenTest, setUpAudits, tab } from './harness.ts';
+import {
+  activate,
+  byKey,
+  LARGE_TEXT,
+  RETRY,
+  RICH,
+  screenTest,
+  setUpAudits,
+  tab,
+} from './harness.ts';
 
 setUpAudits();
 
@@ -8,11 +17,13 @@ const openCalendar = async (page: Page) => {
   await expect(page.getByTestId('calendar')).toBeVisible();
 };
 
-screenTest('calendar', RICH, async (page) => {
+const openFullWeek = async (page: Page) => {
   await openCalendar(page);
   await activate(page, page.getByRole('tab', { name: 'Alle' }));
   await expect(page.getByTestId('row-title')).toHaveCount(6);
-});
+};
+screenTest('calendar', RICH, openFullWeek);
+screenTest('calendar in large text', LARGE_TEXT, openFullWeek);
 
 screenTest('calendar, empty week', { ...RICH, emptyCalendar: true }, async (page) => {
   await openCalendar(page);

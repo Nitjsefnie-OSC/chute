@@ -55,8 +55,8 @@
 .for-you-head h1 {
   margin: 0;
   font-size: var(--fs-profile-title);
-  font-weight: 700;
-  line-height: 72px;
+  font-weight: var(--fw-bold);
+  line-height: calc(72px * var(--text-scale));
 }
 
 .for-you-head p {
@@ -64,7 +64,7 @@
   margin: 0;
   color: var(--text-secondary);
   font-size: var(--fs-card-title);
-  line-height: 32px;
+  line-height: calc(32px * var(--text-scale));
 }
 
 .taste-card {
@@ -80,8 +80,8 @@
 .taste-card h2 {
   margin: 0 0 8px;
   font-size: var(--fs-card-title);
-  font-weight: 600;
-  line-height: 30px;
+  font-weight: var(--fw-semibold);
+  line-height: calc(30px * var(--text-scale));
 }
 
 .taste-card dl {
@@ -101,17 +101,17 @@
 .taste-card dt {
   color: var(--text-secondary);
   font-size: var(--fs-small);
-  line-height: 26px;
+  line-height: calc(26px * var(--text-scale));
 }
 
 /* Two lines at most, so that the card never outgrows the heading. */
 .taste-card dd {
   display: -webkit-box;
-  max-height: 52px;
+  max-height: calc(52px * var(--text-scale));
   margin: 0;
   overflow: hidden;
   font-size: var(--fs-small);
-  line-height: 26px;
+  line-height: calc(26px * var(--text-scale));
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
@@ -120,6 +120,17 @@
 @media (max-width: 1600px) {
   .for-you {
     --for-you-head: calc(200px * var(--text-scale));
+  }
+
+  /* At the largest text the heading and the button fit on one line without the button's icon. */
+  .for-you-title .btn {
+    gap: max(0px, min(14px, calc((1.2 - var(--text-scale)) * 1000px)));
+    padding: 0 calc(104px - 72px * var(--text-scale));
+    white-space: nowrap;
+  }
+
+  .for-you-title .btn > svg {
+    max-width: calc((1.2 - var(--text-scale)) * 1000px);
   }
 
   .taste-card {

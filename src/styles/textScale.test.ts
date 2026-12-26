@@ -6,11 +6,16 @@ import { fontSizePx } from '../test/cssFontSize';
 
 const TOKENS = join('src', 'styles', 'tokens.css');
 
+const COMMENTS = /\/\*[\s\S]*?\*\//g;
+/** The blocks that register a font: a weight in them says what the file holds, and sets none. */
+const FONT_FACES = /@font-face\s*\{[^}]*\}/g;
+
 /** Every declaration in `file` whose property matches, with its place as "file:line property: value". */
-const declarations = (file: string, property: RegExp) => {
-  // Comments go, their line breaks stay, so the line numbers still hold.
-  const css = readFileSync(file, 'utf-8').replace(/\/\*[\s\S]*?\*\//g, (comment) =>
-    comment.replace(/[^\n]/g, ''),
+const declarations = (file: string, property: RegExp, without: RegExp[] = [COMMENTS]) => {
+  // What goes leaves its line breaks, so the line numbers still hold.
+  const css = without.reduce(
+    (text, part) => text.replace(part, (gone) => gone.replace(/[^\n]/g, '')),
+    readFileSync(file, 'utf-8'),
   );
   const declaration = new RegExp(`(?<![\\w-])(${property.source})\\s*:\\s*([^;}]+)`, 'g');
   return [...css.matchAll(declaration)].map((match) => {
@@ -20,11 +25,15 @@ const declarations = (file: string, property: RegExp) => {
   });
 };
 
-/** Every text size the stylesheets set, the `font` shorthand's too; `inherit` sets none of its own. */
-const fontSizes = () =>
+const stylesheets = () =>
   readdirSync('src', { recursive: true, encoding: 'utf-8' })
     .filter((name) => name.endsWith('.css'))
-    .flatMap((name) => declarations(join('src', name), /font-size|font/))
+    .map((name) => join('src', name));
+
+/** Every text size the stylesheets set, the `font` shorthand's too; `inherit` sets none of its own. */
+const fontSizes = () =>
+  stylesheets()
+    .flatMap((file) => declarations(file, /font-size|font/))
     .filter(({ value }) => value !== 'inherit');
 
 const tokens = () => declarations(TOKENS, /--fs-[\w-]+/);
@@ -53,5 +62,24 @@ describe('the text scale', () => {
   it('starts from at least 20 px everywhere (LG checklist)', () => {
     const small = [...tokens(), ...fontSizes()].filter(({ value }) => fontSizePx(value) < 20);
     expect(places(small)).toEqual([]);
+  });
+});
+
+describe('the text weight', () => {
+  it('reaches every font weight in the stylesheets: each is a token', () => {
+    const weights = stylesheets()
+      .flatMap((file) => declarations(file, /font-weight|font/, [COMMENTS, FONT_FACES]))
+      .filter(({ value }) => value !== 'inherit');
+    expect(weights).not.toEqual([]);
+    expect(places(weights.filter(({ value }) => !/^var\(--fw-[\w-]+\)$/.test(value)))).toEqual([]);
+  });
+
+  it('is one step heavier for every --fw-* token in bolder text, with a font for each', () => {
+    const steps = declarations(TOKENS, /--fw-[\w-]+/).map(({ value }) => Number(value));
+    const normal = steps.slice(0, steps.length / 2);
+    expect(normal).not.toEqual([]);
+    expect(steps.slice(steps.length / 2)).toEqual(normal.map((weight) => weight + 100));
+    const fonts = declarations(join('src', 'styles', 'fonts.css'), /font-weight/);
+    expect(new Set(fonts.map(({ value }) => Number(value)))).toEqual(new Set(steps));
   });
 });

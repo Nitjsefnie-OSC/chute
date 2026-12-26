@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { type FakeOptions } from '../fakeSilo.ts';
-import { activate, byKey, DIALOG, RICH, screenTest, setUpAudits } from './harness.ts';
+import { activate, byKey, DIALOG, LARGE_TEXT, RICH, screenTest, setUpAudits } from './harness.ts';
 
 setUpAudits();
 
@@ -68,6 +68,12 @@ screenTest(
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('settings-title-art-reset')).toBeVisible();
   },
+  pane('appearance'),
+);
+screenTest(
+  'settings, appearance section in large text',
+  LARGE_TEXT,
+  settingsSection('appearance'),
   pane('appearance'),
 );
 // The libraries group needs the server's three libraries (numeric ids).

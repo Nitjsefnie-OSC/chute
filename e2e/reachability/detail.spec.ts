@@ -1,7 +1,8 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import {
   activate,
   DIALOG,
+  LARGE_TEXT,
   openMovie,
   openSeries,
   RETRY,
@@ -13,6 +14,7 @@ import {
 setUpAudits();
 
 screenTest('movie detail', RICH, openMovie);
+screenTest('movie detail in large text', LARGE_TEXT, openMovie);
 screenTest(
   'movie detail resume dialog',
   {},
@@ -60,12 +62,16 @@ screenTest(
   },
   '[data-testid="more-menu"]',
 );
-screenTest('series detail', RICH, openSeries);
-screenTest('season page', RICH, async (page) => {
+const openSeason = async (page: Page) => {
   await openSeries(page);
   await activate(page, page.getByTestId('season-rail').getByRole('button').first());
   await expect(page.getByTestId('episode-grid')).toBeVisible();
-});
+};
+screenTest('series detail', RICH, openSeries);
+screenTest('series detail in large text', LARGE_TEXT, openSeries);
+screenTest('season page', RICH, openSeason);
+// Seven episodes make two rows, which the grid's own height has to hold.
+screenTest('season page in large text', { ...LARGE_TEXT, episodeCount: 7 }, openSeason);
 screenTest('episode page', RICH, async (page) => {
   await openSeries(page);
   await activate(page, page.getByTestId('season-rail').getByRole('button').first());

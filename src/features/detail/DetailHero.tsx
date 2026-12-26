@@ -10,6 +10,7 @@ import {
   useMediaUrl,
   useSpoilerSettings,
 } from '../../ui/media';
+import { useTextScale } from '../../ui/textScale';
 import { useProfileSetting } from '../settings/profileSettings';
 import {
   detailChips,
@@ -52,6 +53,7 @@ export function Synopsis({
   dimmed?: boolean;
 }) {
   const t = useT();
+  const textScale = useTextScale();
   const ref = useRef<HTMLParagraphElement>(null);
   const [measured, setMeasured] = useState<boolean | null>(null);
   useLayoutEffect(() => {
@@ -59,7 +61,7 @@ export function Synopsis({
     // Without a layout (the unit tests) every box is 0 px high: the length estimate stands.
     if (el && el.clientHeight > 0) setMeasured(el.scrollHeight > el.clientHeight + 1);
     else setMeasured(null);
-  }, [text, lines]);
+  }, [text, lines, textScale]);
   const clamped = measured ?? text.length > lines * CHARS_PER_LINE;
   return (
     <>
@@ -265,10 +267,11 @@ export function DetailHero({
     const height = headRef.current?.getBoundingClientRect().height ?? 0;
     gridRef.current?.style.setProperty('--cover-height', `${coverHeight(height)}px`);
   });
+  useTextScale();
   // After every render, before the paint: the pills, the logo and the text all arrive by props.
-  // The window is fixed at launch, the logo box has a fixed size and the fonts are bundled, so no
-  // other event changes the layout. A fit that gives the same count sets the same state, which
-  // ends the chain of renders.
+  // The window is fixed at launch, the logo box has a fixed size, the fonts are bundled and a new
+  // text size draws the hero again (`useTextScale`), so no other event changes the layout. A
+  // fit that gives the same count sets the same state, which ends the chain of renders.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const text = textRef.current;

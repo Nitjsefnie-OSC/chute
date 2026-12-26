@@ -12,7 +12,7 @@
 .mood h1 {
   margin: 0 0 56px;
   font-size: var(--fs-profile-title);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
 }
 
 .mood-choices {
@@ -30,8 +30,12 @@
   height: 260px;
   margin: 0;
   font-size: var(--fs-row-title);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   border-radius: var(--radius-card);
+}
+
+.mood-choice > svg {
+  flex: none;
 }
 
 .mood-genres-label {
@@ -56,7 +60,7 @@
 .suggestion-message {
   margin: 0;
   font-size: var(--fs-section-title);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
   line-height: 1.2;
 }
 
@@ -88,12 +92,12 @@
 
 .suggestion-skeleton-source {
   width: 260px;
-  height: 30px;
+  height: calc(30px * var(--text-scale));
 }
 
 .suggestion-skeleton-cast {
   width: 480px;
-  height: 31px;
+  height: calc(31px * var(--text-scale));
 }
 
 .suggestion-skeleton-button {
@@ -108,8 +112,10 @@
     margin-bottom: 32px;
   }
 
+  /* Room for a name of two lines in larger text. */
   .btn.mood-choice {
-    height: 180px;
+    gap: calc(60px - 36px * var(--text-scale));
+    height: calc(84px + 96px * var(--text-scale));
   }
 
   .mood-genres-label {
@@ -135,7 +141,8 @@
 
   .suggestion .detail-actions .detail-pill {
     min-width: 0;
-    padding: 0 22px;
+    /* Larger text takes its room from the edges, so the four stay on one line. */
+    padding: 0 calc(70px - 48px * var(--text-scale));
     font-size: var(--fs-meta);
   }
 }

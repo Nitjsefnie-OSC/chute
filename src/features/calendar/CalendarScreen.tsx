@@ -23,8 +23,8 @@ import {
   captionOffset,
   Row,
   rowFocusKey,
-  rowHeight,
   RowSkeleton,
+  useMeasures,
   useMediaUrl,
   useRowWindow,
   WIDE_CAPTION_HEIGHT,
@@ -199,6 +199,7 @@ export function CalendarScreen({
   const activeRow = rows.findIndex(({ date }) => date === at);
   const away = activeRow >= 0;
   useBarAway(away);
+  const { rowHeight } = useMeasures();
   const mountedRows = useRowWindow(Math.max(0, activeRow), rows.length);
   const toControls = useCallback(() => standAt(null), [standAt]);
   const rowFocused = useCallback(

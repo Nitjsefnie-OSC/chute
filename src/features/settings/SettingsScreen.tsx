@@ -38,6 +38,19 @@ import {
   useLearnedLimit,
   usePlaybackFeatures,
 } from './learnedLimit';
+import { useReadabilitySettings } from './readability';
+import {
+  CONTRAST_KEY,
+  ContrastRow,
+  READABILITY_ALL_KEY,
+  READABILITY_PROFILE_KEY,
+  ReadabilityAllDevicesRow,
+  ReadabilityProfileRow,
+  TEXT_SIZE_KEY,
+  TEXT_WEIGHT_KEY,
+  TextSizeRow,
+  TextWeightRow,
+} from './ReadabilityRows';
 import { SKIP_SECONDS, useProfileSettings, useServerKnowsSetting } from './profileSettings';
 import {
   AppLanguageRow,
@@ -119,6 +132,9 @@ export function SettingsScreen({
     badges: useServerKnowsSetting('ui.card_overlays_enabled'),
     dateFormat: useServerKnowsSetting('ui.date_format'),
     timeFormat: useServerKnowsSetting('ui.time_format'),
+    textSize: useServerKnowsSetting('ui.text_scale'),
+    textWeight: useServerKnowsSetting('ui.text_weight'),
+    contrast: useServerKnowsSetting('ui.high_contrast'),
     nextUpMode: useServerKnowsSetting('ui.next_up_mode'),
     newEpisodesFirst: useServerKnowsSetting('ui.next_up_new_releases_first'),
     hideWatched: useServerKnowsSetting('home.hide_watched_items'),
@@ -147,6 +163,7 @@ export function SettingsScreen({
   );
   const features = usePlaybackFeatures();
   const titleArt = useTitleArtSetting();
+  const readability = useReadabilitySettings();
   const nextUpMode = useServerDefaultSetting('ui.next_up_mode');
   const newEpisodesFirst = useServerDefaultSetting('ui.next_up_new_releases_first');
   // The libraries are read once their section is on show.
@@ -531,6 +548,28 @@ export function SettingsScreen({
             ]}
           />
         ),
+      },
+    ]),
+    ...group('settings.group.readability', [
+      known.textSize && {
+        focusKey: TEXT_SIZE_KEY,
+        element: <TextSizeRow readability={readability} />,
+      },
+      known.textWeight && {
+        focusKey: TEXT_WEIGHT_KEY,
+        element: <TextWeightRow readability={readability} />,
+      },
+      known.contrast && {
+        focusKey: CONTRAST_KEY,
+        element: <ContrastRow readability={readability} />,
+      },
+      readability.ownsValue && {
+        focusKey: READABILITY_ALL_KEY,
+        element: <ReadabilityAllDevicesRow readability={readability} />,
+      },
+      readability.ownsValue && {
+        focusKey: READABILITY_PROFILE_KEY,
+        element: <ReadabilityProfileRow readability={readability} />,
       },
     ]),
   ];

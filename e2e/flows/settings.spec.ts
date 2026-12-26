@@ -607,6 +607,43 @@ test('Settings: the Appearance section writes the title art for this TV, then fo
   await expect(page.getByTestId('episode-meta').first()).toContainText('2008-01-20');
 });
 
+test("Settings: a text size chosen for this TV redraws the app around the focused row, and the profile's values take it back", async ({
+  page,
+}) => {
+  const { origin, seen } = await startFakeSilo({ series: true, titleArt: true });
+  await openSettingsFromHome(page, origin);
+  const title = page.getByRole('heading', { level: 1, name: 'Einstellungen' });
+  const titleSize = () =>
+    title.evaluate((el) => parseFloat(el.ownerDocument.defaultView!.getComputedStyle(el).fontSize));
+  const standard = await titleSize();
+
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowRight');
+  const row = page.getByTestId('settings-text-size');
+  for (let i = 0; i < 9; i += 1) await page.keyboard.press('ArrowDown');
+  await expect(row.getByRole('radio', { name: 'Standard' })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect.poll(titleSize).toBe(standard * 1.25);
+  // The rows above it have grown, and the row is still on screen.
+  await expect(row.getByRole('radio', { name: 'Sehr groß' })).toBeFocused();
+  await expect(row).toBeInViewport({ ratio: 1 });
+
+  for (let i = 0; i < 4; i += 1) await page.keyboard.press('ArrowDown');
+  await expect(page.getByTestId('settings-readability-profile')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect.poll(titleSize).toBe(standard);
+  await expect(row.getByRole('radio', { name: 'Standard' })).toBeFocused();
+  expect(
+    seen
+      .filter((e) => e.path === '/api/v2/settings/values/ui.text_scale')
+      .map((e) => `${e.method} ${e.search}`),
+  ).toEqual(['PUT ?scope=profile_device', 'DELETE ?scope=profile_device']);
+});
+
 test('Settings: the Connection section measures the speed for 3 s of a 10 s download, saves the result for this TV and shows what the server stored', async ({
   page,
 }) => {

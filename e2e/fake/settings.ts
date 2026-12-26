@@ -25,12 +25,22 @@ export interface SettingsOptions {
    * episodes left, and every movie of the Browse view has a resolution.
    */
   badges?: boolean;
+  /**
+   * The server speaks the settings contract and the profile's text is extra large and bolder, its
+   * contrast high.
+   */
+  largeText?: boolean;
 }
 
 export const settingsArea: Area = (options, { profileSettings }) => {
   // The values this TV holds of its own (written at `profile_device`). The device's value outranks
   // the profile's, except for `ui.title_art`, where the profile's wins.
   const deviceSettings = new Map<string, unknown>();
+  if (options.largeText) {
+    profileSettings.set('ui.text_scale', 'x-large');
+    profileSettings.set('ui.text_weight', 'strong');
+    profileSettings.set('ui.high_contrast', true);
+  }
   const settingLayer = (key: string) =>
     key === 'ui.title_art'
       ? ([profileSettings, deviceSettings] as const)
@@ -44,6 +54,7 @@ export const settingsArea: Area = (options, { profileSettings }) => {
     options.subtitles === undefined &&
     options.buffering === undefined &&
     options.badges === undefined &&
+    options.largeText === undefined &&
     options.upNext === undefined &&
     options.homeLibraries === undefined &&
     options.speedTest === undefined;
@@ -99,7 +110,9 @@ export const settingsArea: Area = (options, { profileSettings }) => {
                                   ? (options.buffering ?? 'always')
                                   : key.startsWith('ui.card_overlays') || key === 'ui.app_language'
                                     ? null
-                                    : false,
+                                    : key.startsWith('ui.text_')
+                                      ? 'default'
+                                      : false,
               source: !effectiveLayer(key)
                 ? 'default'
                 : effectiveLayer(key) === profileSettings

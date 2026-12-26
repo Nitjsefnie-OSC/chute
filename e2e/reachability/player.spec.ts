@@ -172,13 +172,33 @@ screenTest('player end screen', NEXT_EPISODE, async (page) => {
   await page.evaluate('window.__endVideo()');
   await expect(page.getByTestId('player-end')).toBeVisible();
 });
-screenTest('player end screen of a shuffle', { ...NEXT_EPISODE, shuffle: true }, async (page) => {
+const openShuffleEnd = async (page: Page, end = 'window.__endVideo()') => {
   await activate(page, tab(page, 'Filme'));
   await activate(page, page.getByRole('button', { name: 'Zufallswiedergabe', exact: true }));
   await expect(page.locator('video')).toHaveCount(1);
   await expect(page.getByTestId('player-cue')).toBeVisible();
   await armVideo(page);
   await expect(page.getByTestId('player-cue')).toHaveCount(0);
-  await page.evaluate('window.__endVideo()');
+  await page.evaluate(end);
   await expect(page.getByTestId('player-end-stop')).toBeVisible();
-});
+};
+screenTest('player end screen of a shuffle', { ...NEXT_EPISODE, shuffle: true }, (page) =>
+  openShuffleEnd(page),
+);
+screenTest(
+  'player end screen of a shuffle in large text',
+  { ...NEXT_EPISODE, upNext: {}, shuffle: true, largeText: true },
+  async (page) => {
+    // In the credits: the note that the next title follows takes a line, and nothing counts down.
+    await openShuffleEnd(page, 'window.__moveTo(2670)');
+    await expect(page.getByTestId('player-end-waits')).toBeVisible();
+    // The third pick has the tallest texts.
+    const pick = page.getByTestId('player-end-pick');
+    const title = page.getByTestId('player-end-series');
+    await activate(page, pick);
+    await expect(title).toHaveText('Second Title');
+    await activate(page, pick);
+    await expect(title).toHaveText('A Show');
+    await page.getByTestId('player-end-play').focus();
+  },
+);

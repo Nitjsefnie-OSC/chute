@@ -11,18 +11,19 @@ import {
   MORE_BLOCK_HEIGHT,
   SAFE_TOP,
   SEASON_CARD,
+  SEASON_CARDS,
   SEASON_STEP,
-  SEASON_STRIP_HEIGHT,
   SYNOPSIS_MIN_LINES,
   coverHeight,
   detailScrollOffset,
   fitSynopsisLines,
   isAbove,
-  pillsScrollOffset,
+  heroRowScrollOffset,
   seasonsVisible,
   zoneOrder,
 } from './layout';
 import { SCREEN_WIDTH, rowVisibleCards } from '../../ui/media';
+import { gridRowPitch, stripHeight } from '../../ui/media/measures';
 
 const detailCss = readFileSync('src/styles/detail.css', 'utf-8');
 
@@ -112,16 +113,16 @@ describe('detailScrollOffset', () => {
   });
 });
 
-describe('pillsScrollOffset', () => {
+describe('heroRowScrollOffset', () => {
   it('scrolls just far enough that the pills row ends on the bottom safe line', () => {
-    expect(pillsScrollOffset(1100, 1080)).toBe(74);
-    expect(pillsScrollOffset(1040, 1080)).toBe(14);
-    expect(pillsScrollOffset(1100, 720)).toBe(434);
+    expect(heroRowScrollOffset(1100, 1080)).toBe(74);
+    expect(heroRowScrollOffset(1040, 1080)).toBe(14);
+    expect(heroRowScrollOffset(1100, 720)).toBe(434);
   });
 
   it('does not scroll a row that already ends inside the safe area', () => {
-    expect(pillsScrollOffset(1026, 1080)).toBe(0);
-    expect(pillsScrollOffset(900, 1080)).toBe(0);
+    expect(heroRowScrollOffset(1026, 1080)).toBe(0);
+    expect(heroRowScrollOffset(900, 1080)).toBe(0);
   });
 });
 
@@ -136,16 +137,16 @@ describe('the seasons row and the episode grid', () => {
     expect(SEASON_STEP).toBe(260);
     expect(seasonsVisible()).toBe(6);
     // Poster, 22 px, the 57 px caption and the 14 px padding above and below.
-    expect(SEASON_STRIP_HEIGHT).toBe(437);
+    expect(stripHeight(SEASON_CARDS, 1)).toBe(437);
   });
 
   it('fills the width between the insets with five stills, 16:9, 25 px apart', () => {
-    const { columns, card, gap, inset, rowPitch } = EPISODE_GRID;
+    const { columns, card, gap, inset } = EPISODE_GRID;
     expect(inset).toBe(DETAIL_INSET);
     expect(columns * card.width + (columns - 1) * gap).toBe(SCREEN_WIDTH - 2 * DETAIL_INSET);
     expect(Math.abs(card.width / card.height - 16 / 9)).toBeLessThan(0.01);
     // Still, 14 px, three caption lines of 31 + 26 + 78 px, a 40 px gap between the rows.
-    expect(rowPitch).toBe(182 + 14 + 135 + 40);
+    expect(gridRowPitch(EPISODE_GRID, 1)).toBe(182 + 14 + 135 + 40);
   });
 });
 
@@ -153,9 +154,7 @@ describe('the More Episodes row', () => {
   it('draws 330 x 186 stills (16:9) with the grid caption under them, four and a bit across', () => {
     expect(EPISODE_ROW_CARD.width).toBe(330);
     expect(EPISODE_ROW_CARD.height).toBe(186);
-    expect(EPISODE_ROW_CARD.captionHeight).toBe(
-      EPISODE_GRID.rowPitch - EPISODE_GRID.card.height - EPISODE_ROW_CARD.captionOffset - 40,
-    );
+    expect(EPISODE_ROW_CARD.captionHeight).toBe(EPISODE_GRID.captionHeight);
     expect(rowVisibleCards(EPISODE_ROW_CARD)).toBe(4);
   });
 });

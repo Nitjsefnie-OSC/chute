@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import type { FakeOptions } from '../fakeSilo.ts';
-import { activate, RICH, screenTest, setUpAudits, tab } from './harness.ts';
+import { activate, LARGE_TEXT, RICH, screenTest, setUpAudits, tab } from './harness.ts';
 
 setUpAudits();
 
@@ -10,15 +10,18 @@ async function openMood(page: Page) {
   await expect(page.getByTestId('mood-genres')).toBeVisible();
 }
 
-screenTest('watch tonight, question', RICH, openMood);
-screenTest('watch tonight, suggestion', RICH, async (page) => {
+const openSuggestion = async (page: Page) => {
   await openMood(page);
   await activate(page, tab(page, 'Etwas Neues'));
   await expect(page.getByTestId('suggestion')).toBeVisible();
   // The second one also has the way back to the first.
   await activate(page, tab(page, 'Etwas anderes'));
   await expect(tab(page, 'Vorheriger Vorschlag')).toBeVisible();
-});
+};
+screenTest('watch tonight, question', RICH, openMood);
+screenTest('watch tonight, question in large text', LARGE_TEXT, openMood);
+screenTest('watch tonight, suggestion', RICH, openSuggestion);
+screenTest('watch tonight, suggestion in large text', LARGE_TEXT, openSuggestion);
 screenTest('watch tonight, end', RICH, async (page) => {
   await openMood(page);
   await activate(page, tab(page, 'Etwas weiterschauen'));

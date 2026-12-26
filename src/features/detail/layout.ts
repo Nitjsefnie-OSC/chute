@@ -2,9 +2,9 @@
 // must match src/styles/detail.css. The page scrolls in steps from one section to the next; the
 // offsets come from the measured block tops, not from heights kept here.
 import {
+  CAPTION_HEIGHT,
   CARD_GAP,
   SCREEN_WIDTH,
-  STRIP_PADDING,
   type CardMetrics,
   type GridMetrics,
 } from '../../ui/media';
@@ -55,12 +55,12 @@ export function detailScrollOffset(zone: DetailZone, tops: DetailBlockTops): num
 }
 
 /**
- * How far the page scrolls while the focus is on the pills row of the hero: just far enough that
- * the row's measured bottom (layout position) sits on the bottom safe line, `SAFE_TOP` above the
+ * How far the page scrolls while the focus is on a row of buttons in the hero: just far enough
+ * that the row's measured bottom (layout position) sits on the bottom safe line, `SAFE_TOP` above the
  * viewport's bottom edge; 0 when it already does.
  */
-export function pillsScrollOffset(pillsBottom: number, viewportHeight: number): number {
-  return Math.max(0, pillsBottom - (viewportHeight - SAFE_TOP));
+export function heroRowScrollOffset(rowBottom: number, viewportHeight: number): number {
+  return Math.max(0, rowBottom - (viewportHeight - SAFE_TOP));
 }
 
 /** The least height of the hero's cover; a short title block never shrinks it to a stamp. */
@@ -139,13 +139,13 @@ export const DETAIL_LOGO_WIDTH = 650;
 export const SEASON_CARD = { width: 220, height: 330 } as const;
 export const SEASON_STEP = SEASON_CARD.width + CARD_GAP;
 /** Space between the poster and its caption. */
-export const SEASON_CAPTION_OFFSET = 22;
-/** Label (31) and episode count (26). */
-export const SEASON_CAPTION_HEIGHT = 57;
-export const SEASON_STRIP_HEIGHT =
-  SEASON_CARD.height + SEASON_CAPTION_OFFSET + SEASON_CAPTION_HEIGHT + 2 * STRIP_PADDING;
-/** The heading line of the seasons row and of the episode grid ("Seasons", "N total"). */
-export const SECTION_HEAD_HEIGHT = 48;
+const SEASON_CAPTION_OFFSET = 22;
+/** The seasons row's cards: the poster, and under it the label (31) and the episode count (26). */
+export const SEASON_CARDS: CardMetrics = {
+  ...SEASON_CARD,
+  captionOffset: SEASON_CAPTION_OFFSET,
+  captionHeight: CAPTION_HEIGHT,
+};
 
 /** Season cards that fit across the screen between the insets, the next one only partly. */
 export function seasonsVisible(): number {
@@ -167,7 +167,8 @@ export const EPISODE_GRID: GridMetrics = {
   card: EPISODE_CARD,
   gap: 25,
   inset: DETAIL_INSET,
-  rowPitch: EPISODE_CARD.height + EPISODE_CAPTION_OFFSET + EPISODE_CAPTION_HEIGHT + EPISODE_ROW_GAP,
+  captionHeight: EPISODE_CAPTION_HEIGHT,
+  rowSpace: EPISODE_CAPTION_OFFSET + EPISODE_ROW_GAP,
 };
 
 /**

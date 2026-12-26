@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import type { KnownGap } from '../audit.ts';
 import {
   activate,
+  LARGE_TEXT,
   openBrowse,
   openMovie,
   RETRY,
@@ -19,6 +20,26 @@ const NARROW_GRID =
   'the grid is laid out 1920 px wide in a 1280 px window; Right from its last column never reaches the rail';
 
 const KNOWN_GAPS: KnownGap[] = [
+  {
+    screen: 'movies browse in large text at 1280x720',
+    element: 'button "Springe zu A"',
+    note: NARROW_GRID,
+  },
+  {
+    screen: 'movies browse in large text at 1280x720',
+    element: 'button "Springe zu F"',
+    note: NARROW_GRID,
+  },
+  {
+    screen: 'movies browse in large text at 1280x720',
+    element: 'button "Springe zu S"',
+    note: NARROW_GRID,
+  },
+  {
+    screen: 'movies browse in large text at 1280x720',
+    element: 'button "Springe zu T"',
+    note: NARROW_GRID,
+  },
   {
     screen: 'movies browse at 1280x720',
     element: 'button "Springe zu A"',
@@ -69,7 +90,9 @@ async function openMovies(page: Page) {
 }
 
 screenTest('movies recommended', RICH, openMovies);
+screenTest('movies recommended in large text', { ...LARGE_TEXT, movieRows: 3 }, openMovies);
 screenTest('movies browse', RICH, (page) => openBrowse(page, 'Filme'));
+screenTest('movies browse in large text', LARGE_TEXT, (page) => openBrowse(page, 'Filme'));
 screenTest(
   'movies sort list',
   RICH,

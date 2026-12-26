@@ -65,6 +65,9 @@ const APPEARANCE_KEYS = [
   'ui.card_overlays_enabled',
   'ui.date_format',
   'ui.time_format',
+  'ui.text_scale',
+  'ui.text_weight',
+  'ui.high_contrast',
 ] as const;
 
 /** Every key a row of the Home & Libraries section edits. */

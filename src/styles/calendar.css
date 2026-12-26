@@ -1,8 +1,9 @@
 /* ---- Calendar: the week's controls over one row of posters per day ---- */
 .calendar {
-  /* A fixed height: the rows move past the controls by this much. The weeks 75, 12, the presets
-     with their padding 99, 12, the days 96, and 28 of room above the first row. */
-  --calendar-head: 322px;
+  /* The rows move past the controls by this much. The weeks 75, 12, the presets with their padding
+     99, 12, the days, and 28 of room above the first row. */
+  --calendar-day: calc(36px + 60px * var(--text-scale));
+  --calendar-head: calc(226px + var(--calendar-day));
 }
 
 /* Above the top bar (z-index 5), whose fade would dim it, and gone with the bar the same way, like
@@ -50,9 +51,9 @@
 
 /* One width for every range, so the buttons beside it stay where they are. */
 .calendar-range {
-  width: 440px;
+  width: calc(440px * var(--text-scale));
   margin: 0;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   text-align: center;
 }
 
@@ -76,17 +77,17 @@
 
 .calendar-days .calendar-day {
   position: relative;
-  height: 96px;
+  height: var(--calendar-day);
   padding: 0 0 10px;
-  font-weight: 700;
-  line-height: 34px;
+  font-weight: var(--fw-bold);
+  line-height: calc(34px * var(--text-scale));
 }
 
 .calendar-weekday {
   display: block;
   font-size: var(--fs-small);
-  font-weight: 500;
-  line-height: 26px;
+  font-weight: var(--fw-medium);
+  line-height: calc(26px * var(--text-scale));
 }
 
 .calendar-day[aria-current='date']:not(:focus) {
@@ -107,7 +108,7 @@
 
 /* Three lines: the title, what the entry is, the time. */
 .calendar-card .card-caption {
-  height: 83px;
+  height: calc(83px * var(--text-scale));
 }
 
 /* As written, not in capitals: "Neue Staffel" would not fit across the poster. */

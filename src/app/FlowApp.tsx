@@ -7,6 +7,7 @@ import { getPlatform, type KeyValueStore } from '../platform';
 import { PasswordScreen } from '../features/auth/PasswordScreen';
 import { SignInScreen } from '../features/auth/SignInScreen';
 import { ProfileLanguage } from '../features/settings/ProfileLanguage';
+import { ProfileReadability } from '../features/settings/ProfileReadability';
 import { ProfileSettingsSync } from '../features/settings/profileSettings';
 import { AccentTheme, BrandBackdrop, BrandHeader } from '../features/branding/components';
 import { BoxSetMemory, type BoxSetTarget } from '../features/boxset/boxSetMemory';
@@ -297,11 +298,13 @@ export function FlowApp({
         content
       );
 
-    // Every screen of an open profile also sets the app's language from the profile's settings.
+    // Every screen of an open profile also sets the app's language, text size, text weight and
+    // contrast from the profile's settings.
     const provideProfile = (content: ReactNode) =>
       provide(
         <>
           <ProfileLanguage />
+          <ProfileReadability />
           {content}
         </>,
       );

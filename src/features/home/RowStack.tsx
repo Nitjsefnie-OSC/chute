@@ -3,11 +3,11 @@ import { FocusGroup, focusFromPointer, stackArrows, type FocusGroupProps } from 
 import {
   CatalogRow,
   rowFocusKey,
-  rowHeight,
   type CardShape,
   type CatalogItem,
   type FocusIndexMemory,
   useActiveRow,
+  useMeasures,
   useRowWindow,
 } from '../../ui/media';
 
@@ -26,10 +26,11 @@ export interface StackRow {
  * its `RowStack`. `memory` holds the last row and each row's card; it outlives the screen.
  */
 export function useRowStack(rows: readonly StackRow[], memory: FocusIndexMemory) {
+  const { rowsHeight } = useMeasures();
   const [activeRow, onActiveRow] = useActiveRow(rows, () => memory.get(LAST_ROW_KEY) ?? 0);
   return {
     activeRow,
-    offset: rows.slice(0, activeRow).reduce((sum, row) => sum + rowHeight(row.shape), 0),
+    offset: rowsHeight(rows.slice(0, activeRow).map((row) => row.shape)),
     stack: { rows, memory, activeRow, onActiveRow },
   };
 }
