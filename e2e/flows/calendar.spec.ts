@@ -25,9 +25,14 @@ test('Calendar: another preset, into a day’s row, an entry and back', async ({
   await press('Enter');
   await expect(page.getByTestId('row-title')).toHaveText([/Dienstag, /]);
 
-  // Down passes the weeks, then the presets; "All" has more days than "Following".
+  // Down enters at the week; the presets stand above it, under the bar. "All" has more days than
+  // "Following".
   await press('ArrowDown');
   await expect(page.getByRole('button', { name: 'Vorherige Woche' })).toBeFocused();
+  await press('ArrowUp');
+  await expect(page.getByRole('tab', { name: 'Gefolgt' })).toBeFocused();
+  await press('ArrowUp');
+  await expect(calendarTab(page)).toBeFocused();
   await press('ArrowDown');
   await expect(page.getByRole('tab', { name: 'Gefolgt' })).toBeFocused();
   await press('ArrowRight', 'ArrowRight', 'Enter');
@@ -42,7 +47,7 @@ test('Calendar: another preset, into a day’s row, an entry and back', async ({
   ]);
 
   // In the rows the page moves up to the focused one and the bar leaves; Up brings both back.
-  await press('ArrowDown', 'ArrowDown');
+  await press('ArrowDown', 'ArrowDown', 'ArrowDown');
   await expect(focused).toContainText('Release 0');
   await expectBarShown(page, false);
   // Back from a page lands on the card it was opened from, however far along its row.

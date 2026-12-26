@@ -243,102 +243,107 @@ export function CalendarScreen({
       className="calendar"
       data-testid="calendar"
       onArrow={stackArrows([
-        WEEK_KEY,
         FILTERS_KEY,
+        WEEK_KEY,
         DAYS_KEY,
         ...rows.map(({ date }) => rowFocusKey(date)),
       ])}
     >
       <div className="calendar-head" data-away={away}>
-        <FocusGroup focusKey={WEEK_KEY} enterable className="calendar-week">
-          <Button
-            focusKey="calendar-previous"
-            aria-label={t('calendar.previousWeek')}
-            onFocused={toControls}
-            onClick={() => goToWeek(addDays(week, -7))}
+        <div className="calendar-top">
+          <h1>{t('calendar.title')}</h1>
+          <FocusGroup
+            focusKey={FILTERS_KEY}
+            enterable
+            saveLastFocusedChild={false}
+            preferredChildFocusKey={PRESETS_KEY}
+            className="browse-tools calendar-filters"
           >
-            <ChevronLeft size={36} aria-hidden="true" />
-          </Button>
-          <p className="calendar-range" data-testid="calendar-range">
-            {formatDayRange(parseDate(week)!, parseDate(days[6])!, lang, dateFormat)}
-          </p>
-          <Button
-            focusKey="calendar-next"
-            aria-label={t('calendar.nextWeek')}
-            onFocused={toControls}
-            onClick={() => goToWeek(addDays(week, 7))}
-          >
-            <ChevronRight size={36} aria-hidden="true" />
-          </Button>
-          <Button
-            focusKey="calendar-today"
-            onFocused={toControls}
-            onClick={() => goToWeek(weekOf(today))}
-          >
-            {t('calendar.today')}
-          </Button>
-        </FocusGroup>
-        <FocusGroup
-          focusKey={FILTERS_KEY}
-          enterable
-          saveLastFocusedChild={false}
-          preferredChildFocusKey={PRESETS_KEY}
-          className="browse-tools calendar-filters"
-        >
-          <PillRow
-            focusKey={PRESETS_KEY}
-            keyPrefix="calendar-preset:"
-            label={t('calendar.presetLabel')}
-            items={CALENDAR_FILTERS.map((id) => ({ id, label: t(PRESETS[id].label) }))}
-            selected={choice.filter}
-            onPick={(id) => choose({ filter: id as CalendarFilter })}
-            onFocused={toControls}
-            className="lib-switch"
-            testId="calendar-presets"
-          />
-          {choices.length > 0 ? (
-            <Focusable
-              focusKey={LIBRARY_KEY}
-              className="btn lib-tool"
-              aria-haspopup="menu"
+            <PillRow
+              focusKey={PRESETS_KEY}
+              keyPrefix="calendar-preset:"
+              label={t('calendar.presetLabel')}
+              items={CALENDAR_FILTERS.map((id) => ({ id, label: t(PRESETS[id].label) }))}
+              selected={choice.filter}
+              onPick={(id) => choose({ filter: id as CalendarFilter })}
               onFocused={toControls}
-              onClick={() => setListOpen(true)}
-            >
-              <Library className="lib-tool-icon" size={26} />
-              <span className="lib-tool-name">{library?.name ?? t('calendar.allLibraries')}</span>
-            </Focusable>
-          ) : null}
-        </FocusGroup>
-        <FocusGroup
-          focusKey={DAYS_KEY}
-          enterable
-          preferredChildFocusKey={dayKey(Math.max(0, days.indexOf(today)))}
-          className="calendar-days"
-        >
-          {days.map((date, index) => {
-            const { day } = parseDate(date)!;
-            const weekday = formatShortWeekday(parseDate(date)!, lang);
-            const filled = rows.some((row) => row.date === date);
-            return (
-              <Button
-                key={index}
-                focusKey={dayKey(index)}
-                className="calendar-day"
-                aria-label={t(filled ? 'calendar.dayWithEntries' : 'calendar.day', {
-                  weekday,
-                  day,
-                })}
-                aria-current={date === today ? 'date' : undefined}
+              className="lib-switch"
+              testId="calendar-presets"
+            />
+            {choices.length > 0 ? (
+              <Focusable
+                focusKey={LIBRARY_KEY}
+                className="btn lib-tool"
+                aria-haspopup="menu"
                 onFocused={toControls}
-                onClick={() => goToDay(date)}
+                onClick={() => setListOpen(true)}
               >
-                <span className="calendar-weekday">{weekday}</span>
-                <span>{day}</span>
-                {filled ? <span className="calendar-dot" /> : null}
-              </Button>
-            );
-          })}
-        </FocusGroup>
+                <Library className="lib-tool-icon" size={26} />
+                <span className="lib-tool-name">{library?.name ?? t('calendar.allLibraries')}</span>
+              </Focusable>
+            ) : null}
+          </FocusGroup>
+        </div>
+        <div className="calendar-panel">
+          <FocusGroup focusKey={WEEK_KEY} enterable className="calendar-week">
+            <Button
+              focusKey="calendar-previous"
+              aria-label={t('calendar.previousWeek')}
+              onFocused={toControls}
+              onClick={() => goToWeek(addDays(week, -7))}
+            >
+              <ChevronLeft size={36} aria-hidden="true" />
+            </Button>
+            <p className="calendar-range" data-testid="calendar-range">
+              {formatDayRange(parseDate(week)!, parseDate(days[6])!, lang, dateFormat)}
+            </p>
+            <Button
+              focusKey="calendar-next"
+              aria-label={t('calendar.nextWeek')}
+              onFocused={toControls}
+              onClick={() => goToWeek(addDays(week, 7))}
+            >
+              <ChevronRight size={36} aria-hidden="true" />
+            </Button>
+            <Button
+              focusKey="calendar-today"
+              onFocused={toControls}
+              onClick={() => goToWeek(weekOf(today))}
+            >
+              {t('calendar.today')}
+            </Button>
+          </FocusGroup>
+          <FocusGroup
+            focusKey={DAYS_KEY}
+            enterable
+            preferredChildFocusKey={dayKey(Math.max(0, days.indexOf(today)))}
+            className="calendar-days"
+          >
+            {days.map((date, index) => {
+              const { day } = parseDate(date)!;
+              const weekday = formatShortWeekday(parseDate(date)!, lang);
+              const filled = rows.some((row) => row.date === date);
+              return (
+                <Button
+                  key={index}
+                  focusKey={dayKey(index)}
+                  className="calendar-day"
+                  aria-label={t(filled ? 'calendar.dayWithEntries' : 'calendar.day', {
+                    weekday,
+                    day,
+                  })}
+                  aria-current={date === today ? 'date' : undefined}
+                  onFocused={toControls}
+                  onClick={() => goToDay(date)}
+                >
+                  <span className="calendar-weekday">{weekday}</span>
+                  <span>{day}</span>
+                  {filled ? <span className="calendar-dot" /> : null}
+                </Button>
+              );
+            })}
+          </FocusGroup>
+        </div>
       </div>
       {isPending ? (
         <div role="status" aria-label={t('home.grid.loading')} data-testid="calendar-loading">

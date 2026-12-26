@@ -64,6 +64,7 @@ function serve({
   return reads;
 }
 
+/** Without the shell's bar the focus starts on the first control, the preset. */
 function open(queryClient?: QueryClient) {
   const onOpenDetail = vi.fn();
   const view = renderWithSilo(
@@ -91,8 +92,8 @@ it('reads the shown week in the TV’s time zone with the preset’s filter, and
   const thisWeek = read('2027-01-04', '2027-01-10', 'following');
   await waitFor(() => expect(reads).toEqual([thisWeek]));
 
-  // Previous week, then Today at the end of the row, then the next week.
-  await press(KEY.enter);
+  // Previous week, then Today at the end of the line, then the next week.
+  await press(KEY.down, KEY.enter);
   await waitFor(() => expect(reads[1]).toEqual(read('2026-12-28', '2027-01-03', 'following')));
   expect(screen.getByTestId('calendar-range')).toHaveTextContent(/^Dec 28, 2026 – Jan 3, 2027$/);
   await press(KEY.right, KEY.right, KEY.enter);
@@ -102,7 +103,7 @@ it('reads the shown week in the TV’s time zone with the preset’s filter, and
     expect(reads[reads.length - 1]).toEqual(read('2027-01-11', '2027-01-17', 'following')),
   );
 
-  await press(KEY.down, KEY.right, KEY.enter);
+  await press(KEY.up, KEY.right, KEY.enter);
   await waitFor(() =>
     expect(reads[reads.length - 1]).toEqual(read('2027-01-11', '2027-01-17', 'trending')),
   );
@@ -113,7 +114,7 @@ it('reads the shown week in the TV’s time zone with the preset’s filter, and
 
   // The controls stand, and keep the focus, while a week is on its way.
   server.use(http.get(`${BASE_URL}/api/v2/calendar`, () => delay('infinite')));
-  await press(KEY.up, KEY.enter);
+  await press(KEY.down, KEY.enter);
   expect(screen.getByTestId('calendar-loading')).toBeInTheDocument();
   expect(screen.getByTestId('calendar-range')).toHaveTextContent(/^Jan 18 – 24, 2027$/);
   expect(screen.getByRole('button', { name: 'Next week' })).toHaveFocus();
@@ -123,7 +124,7 @@ it('keeps the preset and the library for the next start, and lists all when the 
   const reads = serve({ libraries: ['1', '2', '3'] });
   const last = () => reads[reads.length - 1];
   const first = open();
-  await press(KEY.down, KEY.right, KEY.enter, KEY.right, KEY.right);
+  await press(KEY.right, KEY.enter, KEY.right, KEY.right);
   const choice = await screen.findByRole('button', { name: 'All Libraries' });
   expect(choice).toHaveFocus();
   await press(KEY.enter);
@@ -157,12 +158,12 @@ it('says for each preset that its week is empty, and of a day without entries th
   ).toBeInTheDocument();
   // One library: nothing to choose.
   expect(screen.queryByRole('button', { name: /Librar/ })).toBeNull();
-  await press(KEY.down, KEY.right, KEY.enter);
+  await press(KEY.right, KEY.enter);
   expect(await screen.findByText('Nothing trending this week.')).toBeInTheDocument();
   await press(KEY.right, KEY.enter);
   expect(await screen.findByText('Nothing scheduled this week.')).toBeInTheDocument();
 
-  await press(KEY.down, KEY.right, KEY.enter);
+  await press(KEY.down, KEY.down, KEY.right, KEY.enter);
   expect(screen.getByTestId('notice')).toHaveTextContent(
     'Nothing scheduled for Tuesday, January 5.',
   );
@@ -261,7 +262,7 @@ it('walks from the controls into the rows; a day leads to its row, a film to its
   });
   const { onOpenDetail } = open(new QueryClient());
   await screen.findAllByTestId('row-title');
-  // Head row, presets, days, first row.
+  // Presets, the week's line, days, first row.
   await press(KEY.down, KEY.down);
   expect(screen.getByRole('button', { name: /^Mon 4/ })).toHaveFocus();
   await press(KEY.down, KEY.enter);
@@ -271,9 +272,9 @@ it('walks from the controls into the rows; a day leads to its row, a film to its
 
   // Another preset starts its rows at their first entry, also one that was read before.
   for (const preset of [KEY.right, KEY.left]) {
-    await press(KEY.up, KEY.up, preset, KEY.enter);
+    await press(KEY.up, KEY.up, KEY.up, preset, KEY.enter);
     await screen.findAllByTestId('row-title');
-    await press(KEY.down, KEY.down);
+    await press(KEY.down, KEY.down, KEY.down);
     expect(screen.getByRole('button', { name: /Title film2027-01-04/ })).toHaveFocus();
     await press(KEY.right);
     expect(screen.getByRole('button', { name: /Title e2027-01-04/ })).toHaveFocus();

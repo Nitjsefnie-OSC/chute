@@ -170,9 +170,10 @@ test('server entry, code sign-in, single profile and the first list, keyboard on
   await expect(page.getByRole('button', { name: 'Kalender', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('calendar')).toBeVisible();
-  // Down reaches the content, Up returns to the tab.
+  // Down reaches the content, Up returns to the tab past the presets.
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('button', { name: 'Vorherige Woche' })).toBeFocused();
+  await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
   await expect(page.getByRole('button', { name: 'Kalender', exact: true })).toBeFocused();
   // Your Stuff, then the avatar; OK opens its menu, Back closes it.
