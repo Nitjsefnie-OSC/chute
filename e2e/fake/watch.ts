@@ -10,6 +10,11 @@ export interface WatchOptions {
   markers?: boolean;
   /** The file of every title without its own versions has two audio and three subtitle tracks and three chapters. */
   playerTracks?: boolean;
+  /**
+   * The rewatch (e9; use it with `rewatch`) has a choice of audio and chapters, and it plays German
+   * 5.1 without a subtitle, or, with `long`, titles and languages with names as long as they get.
+   */
+  playerBar?: 'usual' | 'long';
 }
 
 /** The intro every file of a `markers` server has. The list carries no provenance: the singular marker holds the intro's. */
@@ -41,15 +46,21 @@ export const watchArea: Area = (options) => ({
       if (watch[1] === 'e9') {
         // The server counts a rewatch as played but keeps its position (the TV finding). It is
         // the first episode of the series, so the player has a next one.
+        const long = options.playerBar === 'long';
         return send(200, {
           content_id: 'e9',
-          title: 'Episode 1.1',
+          title: long ? 'The One with the Title That Is Longer than Its Line' : 'Episode 1.1',
           type: 'episode',
           series_id: 's1',
-          series_title: 'A Show',
+          series_title: long
+            ? 'A Show with a Name That Is Longer than Any Bar Has Room for'
+            : 'A Show',
           season_number: 1,
           episode_number: 1,
           subtitles: [],
+          ...(long
+            ? { effective_subtitle_mode: 'always', effective_subtitle_language: 'pt-BR' }
+            : {}),
           versions: [
             {
               file_id: 'file-e9',
@@ -64,6 +75,20 @@ export const watchArea: Area = (options) => ({
               marker_segments: [],
               resolution: '1080p',
               trickplay_available: false,
+              ...(options.playerBar
+                ? {
+                    audio_tracks: [
+                      {
+                        default: true,
+                        language: long ? 'es-419' : 'de',
+                        codec: 'eac3',
+                        channels: 6,
+                      },
+                      { default: false, language: 'en', codec: 'aac', channels: 2 },
+                    ],
+                    chapters: [{ title: 'Opening', start_seconds: 0, end_seconds: 2700 }],
+                  }
+                : {}),
             },
           ],
           user_data: {

@@ -172,7 +172,7 @@ async function openMenu(name: OsdMenu) {
   await waitFor(() => expect(focusKey()).toMatch(/^player-menu-/));
 }
 
-const gearLabel = () => screen.getByTestId('player-quality-label').textContent;
+const gearLabel = () => screen.getByTestId('player-choice-settings').textContent;
 
 describe('opening and closing', () => {
   it('opens with Enter on its button, on the checked row, and the overlay stays', async () => {

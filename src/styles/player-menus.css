@@ -419,6 +419,13 @@
   border-radius: 20px;
 }
 
+/* The menu buttons stand under the transport buttons there (styles.css). */
+@media (max-width: 1600px) {
+  .player-info {
+    max-height: calc(100vh - 2 * var(--safe-y) - 2 * var(--target) - 24px - 220px);
+  }
+}
+
 .player-info-column {
   min-width: 0;
 }

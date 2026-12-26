@@ -106,6 +106,20 @@ export function audioRows(
   });
 }
 
+/**
+ * What a track's menu button says: the language (and channels) of the track that plays, or the
+ * menu's name when the language is not known.
+ */
+export function trackChoice(
+  language: string | undefined,
+  lang: Language,
+  menuName: string,
+  channels: string | null = null,
+): string | null {
+  const name = languageName(language, lang, menuName);
+  return channels && name !== menuName ? `${name} ${channels}` : name;
+}
+
 export type SubtitleSource = 'embedded' | 'external' | 'downloaded';
 
 export interface SubtitleRow {

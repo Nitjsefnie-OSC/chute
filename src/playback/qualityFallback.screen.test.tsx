@@ -140,7 +140,7 @@ async function pickAndFail(ctx: Awaited<ReturnType<typeof openedMenu>>) {
   const before = ctx.video();
   await pressKey(KEY.enter);
   await waitFor(() => expect(ctx.video()).not.toBe(before));
-  expect(screen.getByTestId('player-quality-label')).toHaveTextContent('720p');
+  expect(screen.getByTestId('player-choice-settings')).toHaveTextContent('720p');
   const failing = ctx.video();
   fakeVideo(failing).error = { code: 4, message: 'unsupported' };
   fireEvent.error(failing);
@@ -179,7 +179,7 @@ describe('the hint after a quality fell back', () => {
       'aria-checked',
       'false',
     );
-    expect(screen.getByTestId('player-quality-label')).toHaveTextContent('Auto');
+    expect(screen.getByTestId('player-choice-settings')).toHaveTextContent('Auto');
 
     await act(async () => {
       // A second of slack on each side: this fake clock also follows real time, so a busy machine

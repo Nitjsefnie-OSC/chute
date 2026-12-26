@@ -291,6 +291,20 @@ describe('the buttons', () => {
   });
 });
 
+it('says on the buttons which tracks play: a pick shows once its plan is there, not at the press', async () => {
+  await mount(withSubtitle());
+  const said = () =>
+    ['audio', 'subtitles'].map((id) => screen.getByTestId(`player-choice-${id}`).textContent);
+  const { release, bodies } = replanSequence(['gated']);
+  await openMenu('audio');
+  fireEvent.click(screen.getByRole('menuitemradio', { name: /German/ }));
+  await until(() => bodies.length === 1);
+  expect(said()).toEqual(['English 5.1', 'German']);
+  release();
+  // The new plan plays no subtitle.
+  await waitFor(() => expect(said()).toEqual(['German Stereo', 'Off']));
+});
+
 describe('the audio menu', () => {
   it("lists the version's tracks as title, codec and channels, with the playing one checked", async () => {
     await mount();

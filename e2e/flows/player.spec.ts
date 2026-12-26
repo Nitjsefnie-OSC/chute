@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { distIndexUrl } from '../paths.ts';
 import { pressPlayKey, routeControlSocket, startFakeSilo, stopFakeServers } from '../fakeSilo.ts';
+import { textFaults } from '../textFit.ts';
 import { armVideo, moveTo, playRewatchFromHome } from './support.ts';
 
 test.afterAll(stopFakeServers);
@@ -241,6 +242,61 @@ test('player controls: a key opens the overlay on the scrubber, Up reaches Exit,
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('player')).toHaveCount(0);
 });
+
+for (const size of [
+  { width: 1920, height: 1080 },
+  { width: 1280, height: 720 },
+]) {
+  test(`player bar: the menu buttons say their choices, whole for a usual episode, and the longest names push nothing, at ${size.width} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    for (const playerBar of ['usual', 'long'] as const) {
+      const { origin } = await startFakeSilo({ rewatch: true, playerBar });
+      await playRewatchFromHome(page, origin);
+      await armVideo(page);
+      await expect(page.getByTestId('player-cue')).toHaveCount(0);
+      await page.keyboard.press('ArrowUp');
+      const labels = page.locator('.player-osd-menus .player-btn-label');
+      await expect(labels).toHaveText(
+        playerBar === 'long'
+          ? ['Spanisch (Lateinamerika) 5.1', 'Kapitel', 'Portugiesisch (Brasilien)', 'Automatisch']
+          : ['Deutsch 5.1', 'Kapitel', 'Aus', 'Automatisch'],
+      );
+      await expect(page.getByRole('button', { name: 'Nächste Folge' })).toBeVisible();
+      if (playerBar === 'usual') {
+        const cut = await labels.evaluateAll((all) =>
+          all.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent),
+        );
+        expect(cut).toEqual([]);
+      }
+      // The three text sizes of the profile (ProfileReadability).
+      for (const scale of [1, 1.125, 1.25]) {
+        await page.evaluate(
+          `document.documentElement.style.setProperty('--text-scale', '${scale}')`,
+        );
+        expect(await textFaults(page), `${playerBar} text at ${scale}`).toEqual([]);
+        const boxes = await page.locator('.player-osd-row button').evaluateAll((all) =>
+          all.map((el) => {
+            const { left, right, top, bottom } = el.getBoundingClientRect();
+            return { key: el.getAttribute('data-focus-key'), left, right, top, bottom };
+          }),
+        );
+        const play = boxes.find(({ key }) => key === 'playPause')!;
+        expect((play.left + play.right) / 2).toBeCloseTo(size.width / 2, 0);
+        boxes.forEach((box, i) => {
+          const at = `${playerBar} ${box.key} at ${scale}`;
+          expect(box.right - box.left, at).toBeGreaterThanOrEqual(75);
+          expect(box.bottom - box.top, at).toBeGreaterThanOrEqual(75);
+          expect(box.left, at).toBeGreaterThanOrEqual(96);
+          expect(box.right, at).toBeLessThanOrEqual(size.width - 96);
+          const next = boxes[i + 1];
+          if (next) expect(next.left >= box.right || next.top >= box.bottom, at).toBe(true);
+        });
+      }
+    }
+  });
+}
 
 test('player: OK with the overlay hidden and a click on the picture pause and resume', async ({
   page,

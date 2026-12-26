@@ -27,6 +27,27 @@ export interface PlaybackOptions {
   upNext?: { autoPlay?: boolean; rich?: boolean };
 }
 
+/** The tracks that play with `playerBar`; there is a subtitle to turn on when none does. */
+const barPlan = (long: boolean) => ({
+  effective_media_file_id: 'file-e9',
+  selected_tracks: {
+    audio: { id: 'file:file-e9:audio:0', index: 0 },
+    ...(long ? { subtitle: { id: 'sub-pt', index: 0 } } : {}),
+  },
+  subtitle: {
+    mode: 'off',
+    inventory: [
+      {
+        track_id: 'sub-pt',
+        combined_index: 0,
+        language: 'pt-BR',
+        source: 'embedded',
+        codec: 'ass',
+      },
+    ],
+  },
+});
+
 export const playbackArea: Area = (options, { storedSubtitles }) => {
   // The plan's tracks for `playerTracks`; the replan after a subtitle pick keeps them.
   const playerTracksPlan = options.playerTracks
@@ -86,6 +107,7 @@ export const playbackArea: Area = (options, { storedSubtitles }) => {
               available_qualities: [{ label: '1080p', preserves_source: false }],
               ...(options.upNext ? { effective_media_file_id: 'file-e9' } : {}),
               ...playerTracksPlan,
+              ...(options.playerBar ? barPlan(options.playerBar === 'long') : {}),
               source: { duration_seconds: options.upNext ? 2700 : 5400 },
               stream: { container: 'mp4', url: '/api/v2/stream/e2e-session?st=x' },
               timeline: { player_start_seconds: 0, timeline_offset_seconds: 0 },

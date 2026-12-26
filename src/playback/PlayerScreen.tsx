@@ -29,8 +29,11 @@ import { SettingsMenu } from './menus/SettingsMenu';
 import { useSubtitleDelay } from './menus/subtitleDelay';
 import { SubtitlesMenu } from './menus/SubtitlesMenu';
 import {
+  audioChannelsBadge,
   audioRows,
+  currentAudioIndex,
   subtitleRows,
+  trackChoice,
   tracksForAudioPick,
   tracksForSubtitlePick,
   type InventoryItem,
@@ -833,11 +836,6 @@ function PlayingView({
   const cue = useDelayedFlag(buffering || !framed, SPINNER_DELAY_MS, SPINNER_MIN_MS);
   const block = titleBlock(heading, title, media.year);
   const qualityInUse = qualities ? qualityLabel(qualities, quality) : null;
-  const qualityText = qualityInUse
-    ? qualityInUse.kind === 'auto'
-      ? t('player.menu.quality.auto')
-      : qualityInUse.name
-    : null;
 
   /** The popover of the open menu, drawn above its button by the overlay. */
   const trackText: TrackText = {
@@ -845,6 +843,26 @@ function PlayingView({
     audio: t('player.menu.audio.generic'),
     stereo: t('player.menu.audio.stereo'),
     bitDepth: (depth) => t('player.menu.audio.bitDepth', { depth }),
+  };
+  // The menu buttons say what is in effect: the plan's tracks, which the menus check too.
+  const playingAudio = media.audioTracks[currentAudioIndex(plan) ?? -1];
+  const playingSubtitle = plan.selected_tracks.subtitle;
+  const choices = {
+    audio: trackChoice(
+      playingAudio?.language,
+      lang,
+      t('player.menu.audio.heading'),
+      audioChannelsBadge(playingAudio?.channels, trackText.stereo),
+    ),
+    subtitles: playingSubtitle
+      ? trackChoice(
+          plan.subtitle.inventory.find((item) => item.track_id === playingSubtitle.id)?.language,
+          lang,
+          t('player.menu.subtitles'),
+        )
+      : t('player.menu.subtitles.off'),
+    chapters: t('player.menu.chapters'),
+    settings: qualityInUse?.kind === 'auto' ? t('player.menu.quality.auto') : qualityInUse?.name,
   };
   // Where a pick is remembered: the episode's series, else the movie.
   const prefKey = trackPrefKey(media, contentId);
@@ -870,7 +888,7 @@ function PlayingView({
     popover = (
       <SubtitlesMenu
         rows={subtitleRows(plan, lang, trackText)}
-        offChecked={plan.selected_tracks.subtitle === undefined}
+        offChecked={playingSubtitle === undefined}
         delayMs={subtitleDelay.delayMs}
         pick={(item) => playback.trackChange(tracksForSubtitlePick(plan, item), 'subtitle')}
         save={saveSubtitle}
@@ -958,9 +976,9 @@ function PlayingView({
         previews={trickplay}
         menus={menus}
         episodes={episodes}
-        subtitlesOn={plan.selected_tracks.subtitle !== undefined}
+        subtitlesOn={playingSubtitle !== undefined}
         openMenu={panel.open}
-        qualityText={qualityText}
+        choices={choices}
         timeMode={timeMode}
         timeFormat={timeFormat}
         popover={popover}

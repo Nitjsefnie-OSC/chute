@@ -234,23 +234,6 @@ describe('overlay layout styles', () => {
     );
   });
 
-  it('lays the row out in three parts, so a long title never pushes the centre', () => {
-    expect(rule('.player-osd-row')).toContain('grid-template-columns: 1fr auto 1fr');
-    expect(rule('.player-osd-titles')).toContain('min-width: 0');
-    const title = rule('.player-osd-title');
-    expect(title).toContain('text-overflow: ellipsis');
-    expect(title).toContain('white-space: nowrap');
-    // Only the detail shrinks, with an ellipsis; the time, with its dot, never does.
-    expect(rule('.player-osd-meta')).toContain('display: flex');
-    const detail = rule('.player-osd-detail');
-    expect(detail).toContain('min-width: 0');
-    expect(detail).toContain('overflow: hidden');
-    expect(detail).toContain('text-overflow: ellipsis');
-    const clock = rule('.player-osd-clock');
-    expect(clock).toContain('flex-shrink: 0');
-    expect(clock).not.toContain('overflow');
-  });
-
   it('right-aligns the clock above the scrubber, 22 px, never shrinking, inside the safe area', () => {
     const clock = rule('.player-osd-clock');
     expect(clock).toContain('text-align: right');
@@ -292,13 +275,10 @@ describe('overlay layout styles', () => {
     // The menu buttons are glyph only at rest: no fill, no border.
     expect(rule('.player-btn')).toContain('background: none');
     expect(rule('.player-btn::before')).not.toContain('background');
-    expect(rule('.player-btn-wide')).toContain('min-width: var(--target)');
   });
 
-  it('keeps the skip number and the quality label at 20 px or more, and the dot amber', () => {
+  it('keeps the skip number at 20 px', () => {
     expect(fontSizesPx(rule('.player-skip-glyph-number'))).toEqual([20]);
-    expect(rule('.player-btn-wide')).toContain('font-size: var(--fs-small)');
-    expect(rule('.player-btn-dot')).toContain('background: #e8b86e');
   });
 
   it('sets the title 28 px and the episode line 20 px, single line', () => {

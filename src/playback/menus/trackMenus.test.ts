@@ -7,6 +7,7 @@ import {
   audioRows,
   subtitleFormat,
   subtitleRows,
+  trackChoice,
   tracksForAudioPick,
   tracksForSubtitlePick,
   type InventoryItem,
@@ -187,6 +188,18 @@ describe('audioRows', () => {
       expect(rowsOf([audio({ title: 'X', bitrate: 0, sample_rate: 0 })])[0]?.meta).toBe('');
       expect(rowsOf([audio({ title: 'X', layout: '7.1' })])[0]?.meta).toBe('7.1');
     });
+  });
+});
+
+describe('trackChoice', () => {
+  it.each([
+    ['pt-BR', '5.1', 'Portugiesisch (Brasilien) 5.1'],
+    ['de', null, 'Deutsch'],
+    // Without a known language the channels alone would say too little.
+    [undefined, '5.1', 'Audio'],
+    ['und', '5.1', 'Audio'],
+  ])('says %s with %s channels as "%s"', (language, channels, said) => {
+    expect(trackChoice(language, 'de', 'Audio', channels)).toBe(said);
   });
 });
 

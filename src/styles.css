@@ -564,12 +564,12 @@ h3 {
   position: relative;
 }
 
-/* One row under the scrubber: the title block on the left (it gives way with an ellipsis, so it
-   never pushes the centre), the transport buttons in the middle, the menu buttons on the right. */
+/* One row under the scrubber: the title block on the left and the menu buttons on the right (both
+   give way with an ellipsis, so neither pushes the centre), the transport buttons in the middle. */
 .player-osd-row {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
-  column-gap: 32px;
+  column-gap: 12px;
   align-items: center;
   margin-top: 8px;
 }
@@ -861,12 +861,24 @@ h3 {
 /* The transport row is centred on the play button: a missing episode neighbour is a spacer of the
    same width, never a dimmed button. */
 .player-osd-transport {
-  gap: 18px;
+  gap: 8px;
 }
 
+/* Where the labels do not all fit, the tracks grow evenly from a full target: the short ones are
+   whole first and only the longest end with an ellipsis. */
 .player-osd-menus {
-  justify-content: flex-end;
-  gap: 4px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(var(--target), max-content);
+  justify-content: end;
+  gap: 2px;
+}
+
+/* A 1280 px window has no room for five targets beside the centred transport buttons. */
+@media (max-width: 1600px) {
+  .player-osd-menus {
+    grid-column: 1 / -1;
+  }
 }
 
 /* Exit, top left, with its own soft gradient behind it (no blur). It shows and hides with the
@@ -987,17 +999,26 @@ h3 {
   background: var(--focus-fill);
 }
 
-/* The menu buttons: just the glyph at rest. Quality is a pill with its label beside the gear. */
+/* The menu buttons: just the glyph at rest, with the choice in effect beside it. */
 .player-btn-wide {
-  width: auto;
-  min-width: var(--target);
-  gap: 10px;
-  padding: 0 24px 0 20px;
+  width: 100%;
+  gap: 6px;
+  padding: 0 10px;
   font-size: var(--fs-small);
   font-weight: var(--fw-semibold);
 }
 
-/* The amber dot under the Subtitles glyph while a subtitle plays. */
+.player-btn-wide svg {
+  flex: none;
+}
+
+.player-btn-label {
+  max-width: calc(240px * var(--text-scale));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .player-skip-glyph {
   position: relative;
   display: inline-flex;
@@ -1012,17 +1033,6 @@ h3 {
   font-weight: var(--fw-semibold);
   line-height: 1;
   font-variant-numeric: tabular-nums;
-}
-
-.player-btn-dot {
-  position: absolute;
-  bottom: 9px;
-  left: 50%;
-  width: 8px;
-  height: 8px;
-  margin-left: -4px;
-  background: #e8b86e;
-  border-radius: 50%;
 }
 
 /* A button whose menu is open: a ring and a lighter wash, never the white fill, which only the
