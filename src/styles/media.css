@@ -734,6 +734,7 @@
   display: inline-flex;
   align-items: center;
   gap: 14px;
+  --flex-gap: after svg;
   box-sizing: border-box;
   min-height: var(--target);
   padding: 0 40px;

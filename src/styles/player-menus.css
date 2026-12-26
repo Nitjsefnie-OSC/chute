@@ -173,6 +173,7 @@
 /* Badges that leave the language no room (forced, SDH, format and source) go under it. */
 .player-menu-line-split {
   flex-wrap: wrap;
+  gap: 10px;
   justify-content: space-between;
 }
 
