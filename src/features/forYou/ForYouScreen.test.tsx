@@ -32,6 +32,7 @@ function setup(lang: 'de' | 'en' = 'en') {
       onPlay={vi.fn()}
       onOpenDetail={vi.fn()}
       onExploreSection={onExploreSection}
+      onWatchTonight={vi.fn()}
     />,
     { session, lang, queryClient },
   );
@@ -98,7 +99,9 @@ it('says that the read failed; Retry reads again, and says so when there is noth
   serveForYou(server, { rows: 500 });
   setup();
   expect(await screen.findByText('Failed to load recommendations.')).toBeInTheDocument();
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Watch Tonight' })).toHaveFocus());
+  await pressKey(KEY.down);
+  expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus();
   expect(screen.queryByTestId('notice')).toBeNull();
   serveForYou(server, { rows: [] });
   await pressKey(KEY.enter);

@@ -87,6 +87,7 @@ function renderMovies(
                 target: section,
               })
             }
+            onWatchTonight={() => undefined}
             onOpenCollection={(target) => nav.push({ name: 'collection', ...target })}
             onOpenPerson={() => undefined}
             onOpenBoxSet={() => undefined}

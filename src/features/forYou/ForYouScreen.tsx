@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
-import { getCurrentFocusKey, setFocus } from '../../app/nav';
+import { MoonStar } from 'lucide-react';
+import { FocusGroup, getCurrentFocusKey, setFocus } from '../../app/nav';
 import { useRefreshNotice } from '../../app/notice';
 import { useBarAway } from '../../app/shell/ShellBar';
 import { tabKey } from '../../app/shell/tabs';
@@ -10,6 +11,7 @@ import { RowSkeleton, type FocusIndexMemory } from '../../ui/media';
 import { RowStack, useRowStack, type StackRow } from '../home/RowStack';
 import { useItemOpener, type ItemHandlers } from '../home/useItemOpener';
 import type { ExploreTarget, RecommendationTarget } from '../library/targets';
+import { useWatchTonightOffered } from '../watchTonight/queries';
 import { isRecommendationKind, useDiscover, type RecommendationRow } from './queries';
 import { TasteCard } from './TasteCard';
 
@@ -38,6 +40,7 @@ function rowFrom(row: RecommendationRow, title: string): ForYouRow {
 }
 
 const RETRY_KEY = 'for-you-retry';
+const WATCH_TONIGHT_KEY = 'for-you-watch-tonight';
 
 /** The first read failed. A viewer who waits on the tab lands on Retry; elsewhere the focus stays. */
 function LoadError({ onRetry }: { onRetry: () => void }) {
@@ -59,23 +62,27 @@ export interface ForYouScreenProps extends ItemHandlers {
   /** Where each row's focus was when the page was last shown; it outlives this screen. */
   memory: FocusIndexMemory;
   onExploreSection: (target: ExploreTarget) => void;
+  onWatchTonight: () => void;
 }
 
 /**
- * The For You tab: the server's recommendation rows under a heading and the taste card. The rows
- * scroll with a transform; the heading shows with the first row and leaves with the top bar.
+ * The For You tab: the server's recommendation rows under a heading, the way into Watch Tonight and
+ * the taste card. The rows scroll with a transform; the heading shows with the first row and leaves
+ * with the top bar.
  */
 export function ForYouScreen({
   memory,
   onPlay,
   onOpenDetail,
   onExploreSection,
+  onWatchTonight,
 }: ForYouScreenProps) {
   const t = useT();
   const titleOf = useSectionTitle();
   const discover = useDiscover();
   const { data, isPending, refetch } = discover;
   useRefreshNotice(discover, t('forYou.refreshFailed'));
+  const offersWatchTonight = useWatchTonightOffered();
   const { open, play, menu } = useItemOpener({ onPlay, onOpenDetail });
   const rows = useMemo(
     () =>
@@ -128,10 +135,27 @@ export function ForYouScreen({
 
   const personal = rows.some((row) => PERSONAL_TYPES.includes(row.type));
   return (
-    <section className="for-you" data-testid="for-you">
+    <FocusGroup
+      focusKey="for-you"
+      enterable
+      saveLastFocusedChild
+      preferredChildFocusKey={WATCH_TONIGHT_KEY}
+      // Without the button the page can have nothing to focus (it is loading): the tab keeps it.
+      onFocusSelf={() => void setFocus(tabKey('forYou'))}
+      className="for-you"
+      data-testid="for-you"
+    >
       <header className="for-you-head" data-away={away}>
-        <div>
-          <h1>{t('shell.tab.forYou')}</h1>
+        <div className="for-you-intro">
+          <div className="for-you-title">
+            <h1>{t('shell.tab.forYou')}</h1>
+            {offersWatchTonight ? (
+              <Button focusKey={WATCH_TONIGHT_KEY} onClick={onWatchTonight}>
+                <MoonStar size={28} aria-hidden="true" />
+                {t('watchTonight.open')}
+              </Button>
+            ) : null}
+          </div>
           {rows.length > 0 ? (
             <p data-testid="for-you-subtitle">
               {t(personal ? 'forYou.subtitle.personal' : 'forYou.subtitle.default')}
@@ -141,6 +165,6 @@ export function ForYouScreen({
         <TasteCard />
       </header>
       {body}
-    </section>
+    </FocusGroup>
   );
 }

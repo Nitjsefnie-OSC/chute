@@ -3,6 +3,7 @@ import { CalendarMemory } from '../../features/calendar/calendarMemory';
 import { LibraryMemory } from '../../features/library/libraryMemory';
 import { ListsMemory } from '../../features/lists/listsMemory';
 import { SearchMemory } from '../../features/search/searchMemory';
+import { WatchTonightMemory } from '../../features/watchTonight/watchTonightMemory';
 import { FocusIndexMemory } from '../../ui/media/scroll';
 
 /** The places of the library: the tabs of the top bar, in their order. */
@@ -57,6 +58,8 @@ export class ShellMemory {
   readonly lists = new ListsMemory();
   /** The text, segment and focused cards of the search. */
   readonly search = new SearchMemory();
+  /** The genres and the suggestion of Watch Tonight, which opens over For You. */
+  readonly watchTonight = new WatchTonightMemory();
 
   /** Whether the shell opens with the avatar focused (it does after the settings screen). */
   get returnToAvatar(): boolean {
@@ -92,5 +95,6 @@ export class ShellMemory {
     this.library.reset();
     this.lists.reset();
     this.search.reset();
+    this.watchTonight.chooseGenres([]);
   }
 }

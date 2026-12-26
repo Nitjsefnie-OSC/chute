@@ -45,7 +45,17 @@ export const recommendationsArea: Area = () => ({
         });
       case 'GET /api/v2/recommendations/taste-profile':
         return send(200, {
-          top_genres: ['Krimi', 'Drama', 'Science-Fiction', 'Dokumentation', 'Abenteuer'],
+          top_genres: [
+            'Krimi',
+            'Drama',
+            'Science-Fiction',
+            'Dokumentation',
+            'Abenteuer',
+            'Liebesfilm',
+            'Familie',
+            'Historie',
+            'Western',
+          ],
           favorite_directors: ['Ann Example', 'Bo Sample', 'Cleo Specimen'],
           signal_counts: { watched: 12 },
         });

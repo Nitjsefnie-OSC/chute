@@ -28,6 +28,7 @@ import deServers from './de/servers.json';
 import deSettings from './de/settings.json';
 import deShell from './de/shell.json';
 import deSignIn from './de/signIn.json';
+import deWatchTonight from './de/watchTonight.json';
 import enBoxset from './en/boxset.json';
 import enCalendar from './en/calendar.json';
 import enCard from './en/card.json';
@@ -58,6 +59,7 @@ import enServers from './en/servers.json';
 import enSettings from './en/settings.json';
 import enShell from './en/shell.json';
 import enSignIn from './en/signIn.json';
+import enWatchTonight from './en/watchTonight.json';
 
 /*
  * The texts, one file per group (the first segment of the key) and language. Every file is listed by
@@ -96,6 +98,7 @@ export const de = {
   ...deSettings,
   ...deShell,
   ...deSignIn,
+  ...deWatchTonight,
 };
 
 export const en = {
@@ -129,4 +132,5 @@ export const en = {
   ...enSettings,
   ...enShell,
   ...enSignIn,
+  ...enWatchTonight,
 };

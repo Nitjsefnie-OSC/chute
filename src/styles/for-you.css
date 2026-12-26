@@ -2,7 +2,7 @@
 /* The shell's content box clips the rows, so those that have moved up show to the window's edge. */
 .for-you {
   /* A fixed height: the rows move past it by this much from the second one on. */
-  --for-you-head: 172px;
+  --for-you-head: calc(172px * var(--text-scale));
 }
 
 /* Above the top bar (z-index 5), whose fade would dim it, and gone with the bar the same way, like
@@ -33,8 +33,27 @@
   transition: transform var(--transition);
 }
 
+.for-you-intro {
+  flex: 1;
+  min-width: 0;
+}
+
+.for-you-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.for-you-title .btn {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+}
+
 .for-you-head h1 {
-  margin: 0 0 8px;
+  margin: 0;
   font-size: var(--fs-profile-title);
   font-weight: 700;
   line-height: 72px;
@@ -100,7 +119,7 @@
 /* In a 1280 px window the longest line under the heading takes three rows beside the card. */
 @media (max-width: 1600px) {
   .for-you {
-    --for-you-head: 200px;
+    --for-you-head: calc(200px * var(--text-scale));
   }
 
   .taste-card {

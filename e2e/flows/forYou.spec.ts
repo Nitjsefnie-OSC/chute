@@ -29,6 +29,13 @@ test('For You: into the second row, its full list and back to that card, and a t
   ]);
 
   // The first row leaves the heading and the bar where they are; the second one takes their place.
+  const watchTonight = page.getByRole('button', { name: 'Heute Abend' });
+  await page.keyboard.press('ArrowDown');
+  await expect(watchTonight).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator(':focus')).toContainText('First Title');
+  await page.keyboard.press('ArrowUp');
+  await expect(watchTonight).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(page.locator(':focus')).toContainText('First Title');
   await expect(page.getByTestId('topbar')).toHaveAttribute('data-hidden', 'false');

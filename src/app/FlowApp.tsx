@@ -30,6 +30,9 @@ import type { CollectionTarget, ExploreTarget } from '../features/library/target
 import { PlayerScreen } from '../playback/PlayerScreen';
 import type { StartIntent } from '../playback/resume';
 import type { ShufflePlay } from '../playback/shuffle';
+import { MoodScreen } from '../features/watchTonight/MoodScreen';
+import type { WatchTonightMode } from '../features/watchTonight/queries';
+import { SuggestionScreen } from '../features/watchTonight/SuggestionScreen';
 import { SettingsScreen } from '../features/settings/SettingsScreen';
 import { CardPrefsProvider, FocusIndexMemory } from '../ui/media';
 import type { Launch } from './launch';
@@ -52,6 +55,8 @@ type FlowScreen =
   | { name: 'shell' }
   /** The full list of a row of Home, of a library's Recommended view or of For You ("Explore all"). */
   | ({ name: 'sectionGrid' } & ExploreTarget)
+  /** Watch Tonight: the question, and with a mode one suggestion at a time. */
+  | { name: 'watchTonight'; mode?: WatchTonightMode }
   /** One collection of a library, read-only. */
   | ({ name: 'collection' } & CollectionTarget)
   /** A movie, series, season or episode page. */
@@ -417,6 +422,7 @@ export function FlowApp({
             }
             onOpenDetail={openDetail}
             onExploreSection={(target) => nav.push({ name: 'sectionGrid', ...target })}
+            onWatchTonight={() => nav.push({ name: 'watchTonight' })}
             onOpenCollection={(target) => nav.push({ name: 'collection', ...target })}
             onOpenPerson={(target) => nav.push({ name: 'person', ...target })}
             onOpenBoxSet={(target) => nav.push({ name: 'boxSet', ...target })}
@@ -443,6 +449,30 @@ export function FlowApp({
             onOpenDetail={openDetail}
             onBack={nav.pop}
           />,
+        );
+      case 'watchTonight':
+        return provideCards(
+          screen.mode ? (
+            <SuggestionScreen
+              mode={screen.mode}
+              memory={shellMemory.watchTonight}
+              onPlay={(item, intent) =>
+                nav.push({ name: 'player', contentId: item.content_id, title: item.title, intent })
+              }
+              onOpenDetail={openDetail}
+              onBack={nav.pop}
+              // The question goes too: back to the page it was opened from.
+              onMissing={() => {
+                nav.pop();
+                nav.pop();
+              }}
+            />
+          ) : (
+            <MoodScreen
+              memory={shellMemory.watchTonight}
+              onChoose={(mode) => nav.push({ name: 'watchTonight', mode })}
+            />
+          ),
         );
       case 'collection':
         return provideCards(

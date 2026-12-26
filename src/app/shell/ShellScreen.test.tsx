@@ -128,6 +128,7 @@ function setup(
       onPlay={onPlay}
       onOpenDetail={onOpenDetail}
       onExploreSection={() => undefined}
+      onWatchTonight={() => undefined}
       onOpenCollection={() => undefined}
       onOpenPerson={() => undefined}
       onOpenBoxSet={() => undefined}

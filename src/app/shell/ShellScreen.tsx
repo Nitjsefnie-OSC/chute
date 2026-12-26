@@ -53,6 +53,8 @@ export interface ShellScreenProps {
   onOpenDetail: (target: DetailTarget) => void;
   /** Opens the full list of a row ("Explore all") as a screen of its own. */
   onExploreSection: (section: ExploreTarget) => void;
+  /** Opens Watch Tonight, one suggestion at a time (For You). */
+  onWatchTonight: () => void;
   /** Opens a collection of a library as a screen of its own. */
   onOpenCollection: (target: CollectionTarget) => void;
   /** Opens the page of a person (a search result). */
@@ -82,6 +84,7 @@ function TabContent({
   onPlay,
   onOpenDetail,
   onExploreSection,
+  onWatchTonight,
   onOpenCollection,
   onOpenPerson,
   onOpenBoxSet,
@@ -91,6 +94,7 @@ function TabContent({
   onPlay: (item: CatalogItem, intent?: StartIntent, shuffle?: ShufflePlay) => void;
   onOpenDetail: (target: DetailTarget) => void;
   onExploreSection: (section: ExploreTarget) => void;
+  onWatchTonight: () => void;
   onOpenCollection: (target: CollectionTarget) => void;
   onOpenPerson: (target: PersonTarget) => void;
   onOpenBoxSet: (target: BoxSetTarget) => void;
@@ -124,6 +128,7 @@ function TabContent({
           onPlay={onPlay}
           onOpenDetail={onOpenDetail}
           onExploreSection={onExploreSection}
+          onWatchTonight={onWatchTonight}
         />
       );
     case 'yourStuff':
@@ -159,6 +164,7 @@ export function ShellScreen({
   onPlay,
   onOpenDetail,
   onExploreSection,
+  onWatchTonight,
   onOpenCollection,
   onOpenPerson,
   onOpenBoxSet,
@@ -313,6 +319,7 @@ export function ShellScreen({
                 onPlay={onPlay}
                 onOpenDetail={onOpenDetail}
                 onExploreSection={onExploreSection}
+                onWatchTonight={onWatchTonight}
                 onOpenCollection={onOpenCollection}
                 onOpenPerson={onOpenPerson}
                 onOpenBoxSet={onOpenBoxSet}

@@ -54,6 +54,7 @@ function renderHome({ strict = false }: { strict?: boolean } = {}) {
         onPlay={onPlay}
         onOpenDetail={onOpenDetail}
         onExploreSection={(target) => nav.push({ name: 'grid', target })}
+        onWatchTonight={() => undefined}
         onOpenCollection={() => undefined}
         onOpenPerson={() => undefined}
         onOpenBoxSet={() => undefined}

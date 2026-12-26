@@ -22,6 +22,7 @@ import { shuffleArea, type ShuffleOptions } from './fake/shuffle.ts';
 import { themesArea, type ThemeOptions } from './fake/themes.ts';
 import { translationArea, type TranslationOptions } from './fake/translation.ts';
 import { watchArea, type WatchOptions } from './fake/watch.ts';
+import { watchTonightArea, type WatchTonightOptions } from './fake/watchTonight.ts';
 
 export type { FakeProfile } from './fake/auth.ts';
 export type { StillRequest } from './fake/extras.ts';
@@ -69,7 +70,8 @@ export interface FakeOptions
     ShuffleOptions,
     ThemeOptions,
     TranslationOptions,
-    WatchOptions {
+    WatchOptions,
+    WatchTonightOptions {
   /** Requests to these exact paths are answered with 500 (the error screens and their Retry buttons). */
   failing?: string[];
 }
@@ -99,6 +101,7 @@ const AREAS: Area[] = [
   shuffleArea,
   themesArea,
   translationArea,
+  watchTonightArea,
 ];
 
 const servers: Server[] = [];
