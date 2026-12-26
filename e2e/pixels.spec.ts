@@ -503,13 +503,13 @@ for (const size of [
     expect(items.map((item) => item.name)).toEqual([
       'server-badge',
       ...(named ? ['server-name'] : []),
+      'shell-tab-search',
       'shell-tab-home',
       'shell-tab-movies',
       'shell-tab-series',
       'shell-tab-forYou',
       'shell-tab-calendar',
       'shell-tab-yourStuff',
-      'shell-tab-search',
       'topbar-clock',
       'shell-avatar',
     ]);
@@ -530,7 +530,8 @@ for (const size of [
       expect(name.text.width).toBeGreaterThan(name.width);
       expect(name.width).toBeGreaterThan(40);
     }
-    const [magnifier, clock, avatar] = items.slice(-3);
+    const magnifier = items.find((item) => item.name === 'shell-tab-search');
+    const [clock, avatar] = items.slice(-2);
     for (const item of items.filter(({ name }) => !name!.startsWith('server-'))) {
       expect(item.text.width, item.name!).toBeLessThanOrEqual(item.width);
       expect(item.text.height, item.name!).toBeLessThan(60);
@@ -596,7 +597,7 @@ test('the magnifier looks different at rest, selected, focused, and both, and is
     ring: 'none',
     size: 'none',
   });
-  for (let i = 0; i < 6; i += 1) await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
   await expect(page.locator('[data-focus-key="shell-tab-search"]')).toBeFocused();
   expect(await look('shell-tab-search')).toEqual({
     fill: 'rgba(0, 0, 0, 0)',
@@ -610,7 +611,7 @@ test('the magnifier looks different at rest, selected, focused, and both, and is
     ring: `${RING}, ${ACCENT_INSIDE}`,
     size: GROWN,
   });
-  await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 7; i += 1) await page.keyboard.press('ArrowRight');
   await expect(page.locator('[data-focus-key="shell-avatar"]')).toBeFocused();
   await expect.poll(async () => (await look('shell-tab-search')).size).toBe('none');
   expect(await look('shell-tab-search')).toEqual({ fill: FILL, ring: ACCENT, size: 'none' });

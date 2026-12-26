@@ -18,10 +18,8 @@ test('search: type with the on-screen keyboard, results with a box set, open a t
     timeout: 10_000,
   });
 
-  // The magnifier follows the last tab; Down from it lands on the keyboard, on "a".
-  for (let i = 0; i < 5; i += 1) await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('button', { name: 'Deine Inhalte', exact: true })).toBeFocused();
-  await page.keyboard.press('ArrowRight');
+  // The magnifier stands before the first tab; Down from it lands on the keyboard, on "a".
+  await page.keyboard.press('ArrowLeft');
   await expect(page.getByRole('button', { name: 'Suche', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('search-hint')).toContainText('Finde Filme, Serien und Personen');
@@ -109,14 +107,13 @@ test('search: type with the on-screen keyboard, results with a box set, open a t
   await expect(page.getByTestId('search-field')).toContainText('Suchen');
 });
 
-test('search: the magnifier opens it, Right leads on to the avatar, Back from the keyboard lands on the magnifier and the next Back on Home, keyboard only', async ({
+test('search: the magnifier left of Home opens it, Right leads back to Home, Back from the keyboard lands on the magnifier and the next Back on Home, keyboard only', async ({
   page,
 }) => {
   await openHome(page, {});
   const home = page.getByRole('button', { name: 'Start', exact: true });
   const magnifier = page.getByRole('button', { name: 'Suche', exact: true });
-  const avatar = page.getByRole('button', { name: /Profilmenü für/ });
-  for (let i = 0; i < 6; i += 1) await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
   await expect(magnifier).toBeFocused();
   await expect(magnifier).not.toHaveAttribute('aria-current');
   await page.keyboard.press('Enter');
@@ -124,13 +121,12 @@ test('search: the magnifier opens it, Right leads on to the avatar, Back from th
   await expect(magnifier).toHaveAttribute('aria-current', 'page');
   await expect(home).not.toHaveAttribute('aria-current');
 
-  // The clock between the two is no stop.
   await page.keyboard.press('ArrowRight');
-  await expect(avatar).toBeFocused();
+  await expect(home).toBeFocused();
   await page.keyboard.press('ArrowLeft');
   await expect(magnifier).toBeFocused();
 
-  // Up from the keyboard's left edge, far from the magnifier, and Back both land on it.
+  // Up from the keyboard and Back both land on the magnifier, not on a tab.
   await page.keyboard.press('ArrowDown');
   await expect(page.getByTestId('osk-a')).toBeFocused();
   await page.keyboard.press('ArrowUp');
@@ -156,7 +152,7 @@ test('search: OK on a box set card opens the box set, and Back lands on that car
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeFocused({
     timeout: 10_000,
   });
-  for (let i = 0; i < 6; i += 1) await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('Enter');
   await page.keyboard.press('ArrowDown');
   await expect(page.getByTestId('osk-a')).toBeFocused();
@@ -204,7 +200,7 @@ test('search: a query wider than the field keeps its end and the caret in view',
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeFocused({
     timeout: 10_000,
   });
-  for (let i = 0; i < 6; i += 1) await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('Enter');
   await page.keyboard.press('ArrowDown');
   // "m" is in the second row, sixth column.
@@ -238,7 +234,7 @@ test('search: without CSS inset the screen fills the space below the top bar, ke
   });
   await openHome(page, {});
   expect(servedStylesheet).toBe(true);
-  for (let i = 0; i < 6; i += 1) await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('search-field')).toBeVisible();
   await page.keyboard.press('ArrowDown');

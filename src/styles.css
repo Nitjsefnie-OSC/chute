@@ -2035,7 +2035,7 @@ html {
   border-color: var(--focus-fill);
 }
 
-/* The round buttons at the bar's right end: the magnifier and the avatar. */
+/* The bar's round buttons: the magnifier before the tabs and the avatar at the right end. */
 .bar-button {
   box-sizing: border-box;
   display: inline-flex;

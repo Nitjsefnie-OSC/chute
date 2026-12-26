@@ -503,7 +503,7 @@ describe('FlowApp', () => {
     signedIn(BASE_URL, 'p1');
     flow();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Home' })).toHaveFocus());
-    for (let i = 0; i < 6; i++) await pressKey(KEY.right);
+    await pressKey(KEY.left);
     await pressKey(KEY.enter);
     await screen.findByTestId('search-keyboard');
     for (const char of 'sag') fireEvent.click(screen.getByTestId(`osk-${char}`));

@@ -182,7 +182,7 @@ async function goToTab(key: number, times: number, id: TabId) {
 }
 
 describe('ShellScreen keys', () => {
-  it('opens with the Home tab focused and selected; the tabs are the six places, and the magnifier, the clock and the avatar stand after them', async () => {
+  it('opens with the Home tab focused and selected; the magnifier stands before the six places, the clock and the avatar after them', async () => {
     serve();
     setup();
     await ready();
@@ -190,10 +190,9 @@ describe('ShellScreen keys', () => {
     expect(
       within(tabs)
         .getAllByRole('button')
-        .map((b) => b.textContent),
-    ).toEqual(['Home', 'Movies', 'Series', 'For You', 'Calendar', 'Your Stuff']);
+        .map((b) => b.getAttribute('aria-label') ?? b.textContent),
+    ).toEqual(['Search', 'Home', 'Movies', 'Series', 'For You', 'Calendar', 'Your Stuff']);
     expect(Array.from(tabs.nextElementSibling!.children)).toEqual([
-      tab('Search'),
       screen.getByTestId('topbar-clock'),
       avatar(),
     ]);
@@ -203,12 +202,11 @@ describe('ShellScreen keys', () => {
     expect(screen.getByRole('button', { name: /Home One/ })).not.toHaveFocus();
   });
 
-  it('Left and Right move across the tabs, the magnifier and the avatar, pass the clock, and stop at both ends', async () => {
+  it('Left and Right move across the magnifier, the tabs and the avatar, pass the clock, and stop at both ends', async () => {
     serve();
     setup();
     await ready();
-    const order = ['Movies', 'Series', 'For You', 'Calendar', 'Your Stuff', 'Search'];
-    for (const name of order) {
+    for (const name of ['Movies', 'Series', 'For You', 'Calendar', 'Your Stuff']) {
       await pressKey(KEY.right);
       expect(tab(name)).toHaveFocus();
     }
@@ -216,13 +214,21 @@ describe('ShellScreen keys', () => {
     expect(avatar()).toHaveFocus();
     await pressKey(KEY.right);
     expect(avatar()).toHaveFocus();
-    await pressKey(KEY.left);
-    expect(tab('Search')).toHaveFocus();
-    for (const name of ['Your Stuff', 'Calendar', 'For You', 'Series', 'Movies', 'Home']) {
+    for (const name of [
+      'Your Stuff',
+      'Calendar',
+      'For You',
+      'Series',
+      'Movies',
+      'Home',
+      'Search',
+    ]) {
       await pressKey(KEY.left);
       expect(tab(name)).toHaveFocus();
     }
     await pressKey(KEY.left);
+    expect(tab('Search')).toHaveFocus();
+    await pressKey(KEY.right);
     expect(tab('Home')).toHaveFocus();
   });
 
@@ -927,7 +933,7 @@ describe('ShellScreen branding', () => {
 describe('ShellScreen search', () => {
   async function openSearch() {
     await ready();
-    await goToTab(KEY.right, 6, 'search');
+    await goToTab(KEY.left, 1, 'search');
   }
 
   it('OK on the magnifier opens the search and marks the magnifier, not a tab, as selected', async () => {
@@ -937,7 +943,7 @@ describe('ShellScreen search', () => {
     await ready();
     expect(tab('Search')).not.toHaveAttribute('aria-current');
     expect(tab('Search')).toHaveAttribute('data-selected', 'false');
-    for (let i = 0; i < 6; i += 1) await move(KEY.right);
+    await move(KEY.left);
     expect(tab('Search')).toHaveFocus();
     // The focus alone opens nothing.
     expect(shown()).toBe('home');
@@ -962,7 +968,7 @@ describe('ShellScreen search', () => {
     serve();
     setup();
     await ready();
-    for (let i = 0; i < 6; i += 1) await move(KEY.right);
+    await move(KEY.left);
     expect(tab('Search')).toHaveFocus();
     await move(KEY.down);
     expect(screen.getByRole('button', { name: /Home One/ })).toHaveFocus();
@@ -973,10 +979,6 @@ describe('ShellScreen search', () => {
   it('is still shown, with the magnifier selected and focused, when the shell comes back from another screen', async () => {
     serve();
     serveSearch(server, { capabilities: {} });
-    // The focus was last on the Home tab, so that nothing but the memory names the magnifier.
-    const first = setup();
-    await ready();
-    first.unmount();
     const memory = new ShellMemory();
     memory.selectTab('search');
     setup({ memory });
@@ -1243,6 +1245,8 @@ describe('ShellScreen without a For You page on the server', () => {
     await act(() => queryClient.invalidateQueries({ queryKey: ['recommendations'] }));
     expect(screen.queryByRole('button', { name: 'For You' })).toBeNull();
     expect(reads).toHaveLength(1);
+    await pressKey(KEY.left);
+    expect(tab('Search')).toHaveFocus();
   });
 
   it('keeps the tab on any other error and hands its focus to Retry, which goes to Home when it finds no page', async () => {

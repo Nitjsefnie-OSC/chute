@@ -175,8 +175,7 @@ test('server entry, code sign-in, single profile and the first list, keyboard on
   await expect(page.getByRole('button', { name: 'Zur Startseite' })).toBeFocused();
   await page.keyboard.press('ArrowUp');
   await expect(page.getByRole('button', { name: 'Kalender', exact: true })).toBeFocused();
-  // Your Stuff, the magnifier, then the avatar; OK opens its menu, Back closes it.
-  await page.keyboard.press('ArrowRight');
+  // Your Stuff, then the avatar; OK opens its menu, Back closes it.
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   const avatar = page.getByRole('button', { name: /Profilmenü für/ });
@@ -396,11 +395,11 @@ test('a plain session record of an earlier version is adopted and its plain copy
 // The list row of a server (its Remove button's name starts with the same words).
 const serverRow = (page: Page, name: string) => page.locator('button.server', { hasText: name });
 
-// From the Home tab to the avatar (Home, Movies, Series, For you, Calendar, magnifier, avatar), then
+// From the Home tab to the avatar (Movies, Series, For you, Calendar, Your Stuff, avatar), then
 // its menu: "Switch server" is the fourth item.
 async function openServerListFromShell(page: Page) {
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeFocused();
-  for (let i = 0; i < 7; i += 1) await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 6; i += 1) await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('button', { name: /Profilmenü für/ })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('menuitem', { name: 'Profil wechseln' })).toBeFocused();

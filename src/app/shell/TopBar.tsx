@@ -28,10 +28,10 @@ function drawsGlass(): boolean {
 }
 
 /**
- * Server mark and name on the left, the tabs, and on the right the magnifier that opens the search,
- * the time of day and the avatar of the selected profile. Left and Right walk the tabs, the
- * magnifier and the avatar; entering the bar from below lands on the selected tab, or on the
- * magnifier while the search is shown.
+ * Server mark and name on the left, then the magnifier that opens the search and the tabs, and on
+ * the right the time of day and the avatar of the selected profile. Left and Right walk the
+ * magnifier, the tabs and the avatar; entering the bar from below lands on the selected tab, or on
+ * the magnifier while the search is shown.
  *
  * The bar floats over the content and leaves while the content is `away` from its top. It stays,
  * or comes back, while a key has put the focus on it, and while the pointer is on it and for a
@@ -117,6 +117,11 @@ export function TopBar({
           </span>
         </div>
         <nav className="tabs" aria-label={t('shell.tabs')}>
+          <Focusable className="bar-button" aria-label={t(TAB_LABELS.search)} {...opens('search')}>
+            <span className="search-symbol" aria-hidden="true">
+              <Search size={38} strokeWidth={2.25} />
+            </span>
+          </Focusable>
           {TAB_IDS.filter((tab) => tab !== 'forYou' || forYouOffered).map((tab) => (
             <Focusable key={tab} className="tab" {...opens(tab)}>
               {t(TAB_LABELS[tab])}
@@ -124,11 +129,6 @@ export function TopBar({
           ))}
         </nav>
         <div className="topbar-end">
-          <Focusable className="bar-button" aria-label={t(TAB_LABELS.search)} {...opens('search')}>
-            <span className="search-symbol" aria-hidden="true">
-              <Search size={30} strokeWidth={2.25} />
-            </span>
-          </Focusable>
           <BarClock />
           <Focusable
             focusKey={AVATAR_KEY}

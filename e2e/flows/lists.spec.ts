@@ -50,7 +50,7 @@ test('Your Stuff: the three lists, a title and back onto its card, one off the w
     await press('Enter');
   };
 
-  // The sixth tab, last before the magnifier; it opens on the favourites.
+  // The sixth and last tab; it opens on the favourites.
   for (let i = 0; i < 5; i += 1) await press('ArrowRight');
   await expect(page.getByRole('button', { name: 'Deine Inhalte', exact: true })).toBeFocused();
   await press('Enter');

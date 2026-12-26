@@ -628,7 +628,7 @@ test('floating top bar on Search: nothing of the page lies under the tabs at res
 }) => {
   await openHome(page, { crowded: true });
   await restPointerOnBar(page);
-  for (let i = 0; i < 6; i += 1) await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('search-hint')).toBeVisible();
   await expectBarShown(page, true);
