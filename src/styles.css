@@ -1440,6 +1440,34 @@ h3 {
   letter-spacing: 0.18em;
 }
 
+/* What the shuffle draws from: a pill over the kicker. */
+.player-end-chip {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  align-self: flex-start;
+  box-sizing: border-box;
+  max-width: 100%;
+  height: 40px;
+  padding: 0 18px;
+  margin: 0 0 12px;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  background: var(--chrome);
+  border-radius: 20px;
+}
+
+.player-end-chip svg {
+  flex: none;
+}
+
+.player-end-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .player-end-close {
   position: absolute;
   top: var(--safe-y);
@@ -1460,22 +1488,21 @@ h3 {
   transition: transform var(--transition);
 }
 
+/* No box of its own: the picture and the lines are parts of the column, so the picture can give way. */
 .player-end-next {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 8px;
+  display: contents;
 }
 
 /* The still, as wide as the column and cropped to 270 px, as the web caps it: the largest height
    at which the tallest column (a title of two lines, an overview of two, the note under the
    button, cards of three lines) ends at the safe area's bottom edge, 1026 px. The picture covers
-   the box. */
+   the box. A shuffle has more lines and buttons, and its picture shrinks by what they need. */
 .player-end-still {
   position: relative;
-  flex: none;
+  flex: 0 1 270px;
   width: 100%;
-  height: 270px;
+  min-height: 135px;
+  margin-bottom: 8px;
   overflow: hidden;
   background: var(--surface-raised);
   border-radius: var(--radius-card);
@@ -1494,6 +1521,7 @@ h3 {
 
 .player-end-info {
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: 4px;
   justify-content: center;
@@ -1607,6 +1635,43 @@ h3 {
   border-radius: 44px;
   outline: none;
   transition: transform var(--transition);
+}
+
+/* Pick Another beside Play: the quieter of the two. */
+.player-end-pick {
+  color: var(--text);
+  background: var(--chrome);
+  border-color: var(--chrome-border);
+}
+
+.player-end-pick:focus {
+  color: #0e0e11;
+}
+
+/* A shuffle has two buttons in a row, which share the column's width: all are set smaller. */
+.player-end-options[data-pair='true'] .player-end-switch {
+  font-size: var(--fs-card-title);
+}
+
+.player-end-actions[data-pair='true'] .player-end-play {
+  gap: 10px;
+  padding: 0 24px;
+  font-size: var(--fs-card-title);
+}
+
+.player-end-problem {
+  flex: none;
+  margin: 8px 0 0;
+  font-size: var(--fs-small);
+  line-height: 28px;
+  color: var(--danger);
+}
+
+/* The switch, and Stop shuffling beside it. */
+.player-end-options {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
 }
 
 .player-end-countdown {

@@ -71,9 +71,11 @@
   height: 75px;
 }
 
-/* Where the row is too narrow for both, the switch keeps its width and the tools give way. */
+/* Where the row is too narrow for both, the switch keeps its width and the tools give way. They
+   stand at the right end, before the button of every view (Shuffle) when there is one. */
 .library-tools {
   min-width: 0;
+  margin-left: auto;
 }
 
 /* Skeletons and grids fill the body; the grid scrolls inside it with a transform. The viewport
@@ -283,8 +285,9 @@
   color: var(--text-secondary);
 }
 
-.browse-tools .btn {
+.library-head-row .lib-tool {
   display: inline-flex;
+  flex: none;
   align-items: center;
   height: 75px;
   margin: 0;
@@ -294,10 +297,6 @@
   white-space: nowrap;
   border-radius: 38px;
   transition: transform var(--transition);
-}
-
-.browse-tools .lib-tool {
-  flex: none;
 }
 
 /* The sort is the tool with the long names; a name that does not fit ends in an ellipsis. */
@@ -312,14 +311,19 @@
   text-overflow: ellipsis;
 }
 
-/* A 1280 px window has no room for the count beside the views and the buttons. */
+/* A 1280 px window has no room for the count and Shuffle's name beside the views and the buttons. */
 @media (max-width: 1600px) {
-  .browse-count {
+  .browse-count,
+  .library-shuffle-name {
     display: none;
+  }
+
+  .library-shuffle .lib-tool-icon {
+    margin: 0;
   }
 }
 
-.browse-tools .btn:focus {
+.library-head-row .lib-tool:focus {
   transform: scale(1.04);
 }
 

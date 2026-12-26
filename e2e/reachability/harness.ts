@@ -114,6 +114,7 @@ export const RICH: FakeOptions = {
   genres: 3,
   markers: true,
   playerTracks: true,
+  shuffle: true,
   translation: 'button',
 };
 

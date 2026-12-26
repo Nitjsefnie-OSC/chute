@@ -17,6 +17,7 @@ import { peopleArea, type PeopleOptions } from './fake/people.ts';
 import { playbackArea, type PlaybackOptions } from './fake/playback.ts';
 import { recommendationsArea } from './fake/recommendations.ts';
 import { settingsArea, type SettingsOptions } from './fake/settings.ts';
+import { shuffleArea, type ShuffleOptions } from './fake/shuffle.ts';
 import { themesArea, type ThemeOptions } from './fake/themes.ts';
 import { translationArea, type TranslationOptions } from './fake/translation.ts';
 import { watchArea, type WatchOptions } from './fake/watch.ts';
@@ -63,6 +64,7 @@ export interface FakeOptions
     PeopleOptions,
     PlaybackOptions,
     SettingsOptions,
+    ShuffleOptions,
     ThemeOptions,
     TranslationOptions,
     WatchOptions {
@@ -91,6 +93,7 @@ const AREAS: Area[] = [
   playbackArea,
   recommendationsArea,
   settingsArea,
+  shuffleArea,
   themesArea,
   translationArea,
 ];

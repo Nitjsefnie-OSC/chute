@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { pressPlayKey, routeControlSocket, type FakeOptions } from '../fakeSilo.ts';
-import { activate, byKey, RICH, screenTest, setUpAudits } from './harness.ts';
+import { activate, byKey, RICH, screenTest, setUpAudits, tab } from './harness.ts';
 
 setUpAudits();
 
@@ -171,4 +171,14 @@ screenTest('player end screen', NEXT_EPISODE, async (page) => {
   await playRewatch(page);
   await page.evaluate('window.__endVideo()');
   await expect(page.getByTestId('player-end')).toBeVisible();
+});
+screenTest('player end screen of a shuffle', { ...NEXT_EPISODE, shuffle: true }, async (page) => {
+  await activate(page, tab(page, 'Filme'));
+  await activate(page, page.getByRole('button', { name: 'Zufallswiedergabe', exact: true }));
+  await expect(page.locator('video')).toHaveCount(1);
+  await expect(page.getByTestId('player-cue')).toBeVisible();
+  await armVideo(page);
+  await expect(page.getByTestId('player-cue')).toHaveCount(0);
+  await page.evaluate('window.__endVideo()');
+  await expect(page.getByTestId('player-end-stop')).toBeVisible();
 });

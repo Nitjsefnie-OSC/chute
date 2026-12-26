@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { StartIntent } from '../../playback/resume';
+import type { ShufflePlay } from '../../playback/shuffle';
 import { useBranding } from '../../features/branding/queries';
 import type { DetailTarget } from '../../features/detail/detailMemory';
 import { ForYouScreen } from '../../features/forYou/ForYouScreen';
@@ -47,7 +48,7 @@ import {
 export interface ShellScreenProps {
   memory: ShellMemory;
   /** Opens the player for a title; the screen stack keeps the shell underneath. */
-  onPlay: (item: CatalogItem, intent?: StartIntent) => void;
+  onPlay: (item: CatalogItem, intent?: StartIntent, shuffle?: ShufflePlay) => void;
   /** Opens the detail page of a movie or series; the screen stack keeps the shell underneath. */
   onOpenDetail: (target: DetailTarget) => void;
   /** Opens the full list of a row ("Explore all") as a screen of its own. */
@@ -94,7 +95,7 @@ function TabContent({
 }: {
   tab: TabId;
   memory: ShellMemory;
-  onPlay: (item: CatalogItem, intent?: StartIntent) => void;
+  onPlay: (item: CatalogItem, intent?: StartIntent, shuffle?: ShufflePlay) => void;
   onOpenDetail: (target: DetailTarget) => void;
   onExploreSection: (section: ExploreTarget) => void;
   onOpenCollection: (target: CollectionTarget) => void;

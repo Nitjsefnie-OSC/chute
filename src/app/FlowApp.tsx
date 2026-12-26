@@ -29,6 +29,7 @@ import { CollectionScreen } from '../features/library/CollectionScreen';
 import type { CollectionTarget, ExploreTarget } from '../features/library/targets';
 import { PlayerScreen } from '../playback/PlayerScreen';
 import type { StartIntent } from '../playback/resume';
+import type { ShufflePlay } from '../playback/shuffle';
 import { SettingsScreen } from '../features/settings/SettingsScreen';
 import { CardPrefsProvider, FocusIndexMemory } from '../ui/media';
 import type { Launch } from './launch';
@@ -62,8 +63,16 @@ type FlowScreen =
   /**
    * The intent says how it starts; without one the player asks when there is something to resume.
    * `automatic`: a countdown opened it, not the viewer (see the player's still-watching gate).
+   * `shuffle`: the shuffle the title was picked by, which says what plays after it.
    */
-  | { name: 'player'; contentId: string; title: string; intent?: StartIntent; automatic?: boolean }
+  | {
+      name: 'player';
+      contentId: string;
+      title: string;
+      intent?: StartIntent;
+      automatic?: boolean;
+      shuffle?: ShufflePlay;
+    }
   /** The device settings. */
   | { name: 'settings' };
 
@@ -397,8 +406,14 @@ export function FlowApp({
                   }
                 : null
             }
-            onPlay={(item, intent) =>
-              nav.push({ name: 'player', contentId: item.content_id, title: item.title, intent })
+            onPlay={(item, intent, shuffle) =>
+              nav.push({
+                name: 'player',
+                contentId: item.content_id,
+                title: item.title,
+                intent,
+                shuffle,
+              })
             }
             onOpenDetail={openDetail}
             onExploreSection={(target) => nav.push({ name: 'sectionGrid', ...target })}
@@ -499,6 +514,7 @@ export function FlowApp({
               title={screen.title}
               intent={screen.intent}
               automatic={screen.automatic}
+              shuffle={screen.shuffle}
               onExit={nav.pop}
               // Back from the new episode goes where Back from this one would have gone.
               onEpisode={(episode) =>
@@ -506,8 +522,9 @@ export function FlowApp({
                   name: 'player',
                   contentId: episode.contentId,
                   title: episode.title,
-                  intent: { kind: 'resume' },
+                  intent: { kind: episode.shuffle ? 'beginning' : 'resume' },
                   automatic: episode.automatic,
+                  shuffle: episode.shuffle,
                 })
               }
             />

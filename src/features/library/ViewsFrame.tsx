@@ -10,6 +10,7 @@ import {
 import {
   FocusGroup,
   FocusTrackerContext,
+  doesFocusableExist,
   getCurrentFocusKey,
   moveFocusTo,
   setFocus,
@@ -33,6 +34,9 @@ const VIEW_KEY_PREFIX = 'lib-view:';
 /** The focus key of a view's segment in the switch. */
 export const viewPillKey = (view: string) => `${VIEW_KEY_PREFIX}${view}`;
 
+/** The focus key of the button at the right end of the header row, whichever view shows (`action`). */
+export const SHUFFLE_KEY = 'library-shuffle';
+
 /** A view's tools, at the right end of the views row. */
 function ToolsOutlet({ slot }: { slot: ToolsSlot }) {
   const tools = useSyncExternalStore(slot.subscribe, slot.get);
@@ -54,6 +58,7 @@ export function ViewsFrame<V extends string>({
   view,
   onView,
   above,
+  action,
   children,
 }: {
   testId: string;
@@ -66,6 +71,8 @@ export function ViewsFrame<V extends string>({
   onView: (view: V) => void;
   /** A row of pills above the switch, the prefix of its focus keys and the key of its selected pill. */
   above?: { row: ReactNode; keyPrefix: string; selectedKey: string };
+  /** A button that belongs to every view (its focus key is `SHUFFLE_KEY`), after the view's tools. */
+  action?: ReactNode;
   children: (tools: BrowseTools) => ReactNode;
 }) {
   const outerTracker = useContext(FocusTrackerContext);
@@ -94,7 +101,8 @@ export function ViewsFrame<V extends string>({
       } else if (
         focusKey.startsWith(VIEW_KEY_PREFIX) ||
         focusKey === SORT_PILL_KEY ||
-        focusKey === FILTER_PILL_KEY
+        focusKey === FILTER_PILL_KEY ||
+        focusKey === SHUFFLE_KEY
       ) {
         reported = now.viewKey;
       }
@@ -102,10 +110,18 @@ export function ViewsFrame<V extends string>({
     },
     [outerTracker],
   );
-  // Right from the last segment goes to the sort button, not to the tool that was last used.
+  // Along the row the button beside gets the focus, not the tool or segment that was last used.
   const lastViewKey = viewPillKey(views[views.length - 1]!.id);
-  const headArrow: ArrowHandler = (direction, fromKey) =>
-    direction === 'right' && fromKey === lastViewKey ? moveFocusTo(SORT_PILL_KEY) : false;
+  const headArrow: ArrowHandler = (direction, fromKey) => {
+    const beside =
+      direction === 'right' && fromKey === lastViewKey
+        ? [SORT_PILL_KEY]
+        : direction === 'left' && fromKey === SHUFFLE_KEY
+          ? [FILTER_PILL_KEY, lastViewKey]
+          : [];
+    const target = beside.find(doesFocusableExist);
+    return target !== undefined && moveFocusTo(target);
+  };
 
   // --- Back --------------------------------------------------------------------------------------
   const overlayBack = useRef<OverlayBack | null>(null);
@@ -162,6 +178,7 @@ export function ViewsFrame<V extends string>({
                 testId="view-pills"
               />
               <ToolsOutlet slot={toolsSlot} />
+              {action}
             </FocusGroup>
           </div>
           <div className="library-body">
