@@ -35,10 +35,12 @@ let drop: (id: string | null) => void = () => undefined;
 let arrive: () => void = () => undefined;
 function Harness({
   late,
+  ready,
   onLeave = () => undefined,
   onShown = () => undefined,
 }: {
   late?: string;
+  ready?: boolean;
   onLeave?: () => void;
   onShown?: (id: string) => void;
 }) {
@@ -54,6 +56,7 @@ function Harness({
         sections={SECTIONS.filter(
           (section) => section.id !== gone && (arrived || section.id !== late),
         )}
+        ready={ready ?? arrived}
         onLeave={onLeave}
         onShown={onShown}
       />
@@ -128,13 +131,46 @@ describe('SettingsShell, a shown section that vanishes', () => {
 
 describe('SettingsShell opening', () => {
   it('opens with the focus on the first section, and a section that arrives later does not take it', async () => {
-    renderWithSilo(<Harness late="playback" />, { cardPrefs: false });
+    renderWithSilo(<Harness late="playback" ready />, { cardPrefs: false });
     await waitFor(() => expect(entry('Language & Subtitles')).toHaveFocus());
     await act(async () => arrive());
     await screen.findByRole('button', { name: 'Playback' });
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
     expect(entry('Language & Subtitles')).toHaveFocus();
     expect(marked()).toEqual(['Language & Subtitles']);
+  });
+
+  it('starts on the new first section once it arrives before ready, moving focus with it', async () => {
+    renderWithSilo(<Harness late="playback" />, { cardPrefs: false });
+    await waitFor(() => expect(entry('Language & Subtitles')).toHaveFocus());
+    expect(marked()).toEqual(['Language & Subtitles']);
+    await act(async () => arrive());
+    await waitFor(() => expect(entry('Playback')).toHaveFocus());
+    expect(marked()).toEqual(['Playback']);
+    expect(screen.getByRole('button', { name: 'a1' })).toBeInTheDocument();
+  });
+
+  it('stays on the provisional section when the viewer activated it before ready', async () => {
+    renderWithSilo(<Harness late="playback" />, { cardPrefs: false });
+    await waitFor(() => expect(entry('Language & Subtitles')).toHaveFocus());
+    await pressKey(KEY.enter);
+    await act(async () => arrive());
+    await screen.findByRole('button', { name: 'Playback' });
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+    expect(entry('Language & Subtitles')).toHaveFocus();
+    expect(marked()).toEqual(['Language & Subtitles']);
+  });
+
+  it('leaves the focus outside the shell when a new first section arrives before ready', async () => {
+    renderWithSilo(<Harness late="playback" />, { cardPrefs: false });
+    await waitFor(() => expect(entry('Language & Subtitles')).toHaveFocus());
+    await act(async () => void setFocus('outside'));
+    await waitFor(() => expect(entry('Outside')).toHaveFocus());
+    await act(async () => arrive());
+    await screen.findByRole('button', { name: 'Playback' });
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+    expect(entry('Outside')).toHaveFocus();
+    expect(marked()).toEqual(['Playback']);
   });
 });
 

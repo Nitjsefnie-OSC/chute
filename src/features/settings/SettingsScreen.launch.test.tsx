@@ -42,6 +42,11 @@ async function openTv(
     lang: options.lang,
     ...(options.signedOut ? {} : { session: signedIn() }),
   });
+  if (!options.signedOut) {
+    await screen.findByRole('button', {
+      name: options.lang === 'de' ? 'Wiedergabe' : 'Playback',
+    });
+  }
   const tv = await screen.findByRole('button', {
     name: options.lang === 'de' ? 'Dieser TV' : 'This TV',
   });

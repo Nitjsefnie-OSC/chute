@@ -722,7 +722,12 @@ export function SettingsScreen({
 
   return (
     <Screen title={t('settings.title')} testId="settings-screen">
-      <SettingsShell sections={sections} onLeave={onBack} onShown={setShownSection} />
+      <SettingsShell
+        sections={sections}
+        ready={settled}
+        onLeave={onBack}
+        onShown={setShownSection}
+      />
       {appearanceOpen ? (
         <SubtitleAppearanceDialog onClose={() => setAppearanceOpen(false)} />
       ) : null}
