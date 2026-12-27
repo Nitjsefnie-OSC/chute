@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Session } from '../../api/session';
 import { BASE_URL, account } from '../../test/apiFixtures';
 import { KEY, pressKey } from '../../test/keys';
@@ -20,14 +20,18 @@ import { launchProps } from '../../test/launchFixtures';
 
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
-afterEach(() => server.resetHandlers());
+afterEach(() => {
+  vi.restoreAllMocks();
+  server.resetHandlers();
+});
 afterAll(() => server.close());
 beforeEach(() => {
   window.localStorage.clear();
 });
 
-// Noon UTC: the same calendar day in every time zone the tests may run in.
-const LIMIT = { kbps: 4567, observed_at: '2026-10-17T12:00:00.000Z' };
+/** Noon on a day of October on this machine's calendar: noon UTC is the next day in Auckland. */
+const octoberNoon = (day: number) => new Date(2026, 9, day, 12).toISOString();
+const LIMIT = { kbps: 4567, observed_at: octoberNoon(17) };
 
 const signedIn = () => {
   const session = new Session(memoryStorage());
@@ -81,6 +85,15 @@ async function focusReset() {
   await waitFor(() => expect(limitButton()).toHaveFocus());
 }
 
+/** Puts the local time 13 hours ahead of UTC. `process.env.TZ` would not reach a worker thread. */
+function liveInAuckland() {
+  for (const part of ['FullYear', 'Month', 'Date'] as const) {
+    vi.spyOn(Date.prototype, `get${part}`).mockImplementation(function (this: Date) {
+      return new Date(this.getTime() + 13 * 3600_000)[`getUTC${part}`]();
+    });
+  }
+}
+
 describe('the learned limit row', () => {
   it.each([
     ['YYYY-MM-DD', 'Limited to 4.5 Mbps after buffering on 2026-10-17'],
@@ -95,19 +108,13 @@ describe('the learned limit row', () => {
     ['auto', '2026-12-31T20:00:00.000Z', 'Limited to 4.5 Mbps after buffering on Jan 1'],
     ['YYYY-MM-DD', '2026-12-31T20:00:00.000Z', 'Limited to 4.5 Mbps after buffering on 2027-01-01'],
   ])('writes the day and year of this TV’s calendar: %s at %s', async (format, observed, text) => {
-    const before = process.env.TZ;
-    process.env.TZ = 'Pacific/Auckland';
-    try {
-      await openPlayback({
-        values: { 'ui.date_format': format },
-        limit: { kbps: 4567, observed_at: observed },
-      });
-      await screen.findByTestId('settings-learned-limit');
-      await waitFor(() => expect(title()).toHaveTextContent(text));
-    } finally {
-      if (before === undefined) delete process.env.TZ;
-      else process.env.TZ = before;
-    }
+    liveInAuckland();
+    await openPlayback({
+      values: { 'ui.date_format': format },
+      limit: { kbps: 4567, observed_at: observed },
+    });
+    await screen.findByTestId('settings-learned-limit');
+    await waitFor(() => expect(title()).toHaveTextContent(text));
   });
 
   it('shows under the buffering row, with its text, scope line and a Reset button', async () => {
@@ -462,7 +469,7 @@ describe('the learned limit row while it resets', () => {
     ['en', 'Limited to 4.5 Mbps after buffering on Oct 7'],
     ['de', 'Begrenzt auf 4,5 Mbps nach Pufferung am 7. Okt.'],
   ] as const)('writes a day below 10 without a leading zero (%s)', async (lang, text) => {
-    await openPlayback({ lang, limit: { ...LIMIT, observed_at: '2026-10-07T12:00:00.000Z' } });
+    await openPlayback({ lang, limit: { ...LIMIT, observed_at: octoberNoon(7) } });
     await screen.findByTestId('settings-learned-limit');
     expect(title()!.textContent).toBe(text);
   });
