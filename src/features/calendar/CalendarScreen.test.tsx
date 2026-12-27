@@ -9,6 +9,7 @@ import { library } from '../../test/flowFixtures';
 import { KEY, pressKey } from '../../test/keys';
 import { renderWithSilo } from '../../test/renderFlow';
 import { serveSettings } from '../../test/settingsFixtures';
+import { liveIn } from '../../test/timeZone';
 import { CalendarMemory } from './calendarMemory';
 import { CalendarScreen } from './CalendarScreen';
 
@@ -16,19 +17,17 @@ type Day = components['schemas']['CalendarDay'];
 type Event = components['schemas']['CalendarEvent'];
 
 const server = setupServer();
-const zone = process.env.TZ;
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 beforeEach(() => {
   window.localStorage.clear();
   // Sunday noon in UTC is Monday, 4 January, in Auckland.
-  process.env.TZ = 'Pacific/Auckland';
+  liveIn('Pacific/Auckland', 13);
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-03T12:30:00Z') });
 });
 afterEach(() => {
   server.resetHandlers();
   vi.useRealTimers();
-  if (zone === undefined) delete process.env.TZ;
-  else process.env.TZ = zone;
+  vi.restoreAllMocks();
 });
 afterAll(() => server.close());
 
