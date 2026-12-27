@@ -603,7 +603,7 @@ export function SettingsScreen({
     : libraries.query.isPending
       ? [1, 2, 3].map((n) => ({
           focusKey: `settings-libraries-skeleton-${n}`,
-          element: <LibraryRowSkeleton />,
+          element: <LibraryRowSkeleton all={n === 1} />,
         }))
       : libraries.ordered.length === 0
         ? [{ focusKey: 'settings-libraries-none', element: <LibrariesNone /> }]

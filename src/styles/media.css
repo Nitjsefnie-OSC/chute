@@ -502,6 +502,14 @@
   border-radius: 6px;
 }
 
+/* Inside a real line of text, which keeps the height its own font gives it. */
+.skeleton-line-text {
+  display: inline-block;
+  width: 5em;
+  height: 0.7em;
+  vertical-align: middle;
+}
+
 .skeleton-line-title {
   width: 70%;
   height: calc(22px * var(--text-scale));

@@ -245,11 +245,14 @@ html:not([data-high-contrast='true'])
   text-align: left;
 }
 
-.row.skeleton {
-  height: var(--target);
-  margin: 12px 0;
-  background: var(--surface-raised);
-  border-radius: var(--radius-control);
+/* A skeleton drawn with the classes of the real controls: it answers no pointer, and its pills keep
+   their label's width without showing the label. */
+.skeleton {
+  pointer-events: none;
+}
+
+.skeleton .btn {
+  color: transparent;
 }
 
 .grow {
