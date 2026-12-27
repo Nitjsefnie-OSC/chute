@@ -889,7 +889,7 @@ html:not([data-high-contrast='true'])
   grid-auto-flow: column;
   grid-auto-columns: minmax(var(--target), max-content);
   justify-content: end;
-  gap: 2px;
+  gap: 1px;
 }
 
 /* A 1280 px window has no room for five targets beside the centred transport buttons. The line of
@@ -949,7 +949,7 @@ html:not([data-high-contrast='true'])
 }
 
 /* Exit and the buttons of the bar name their look in --btn-fill, --btn-edge and --btn-shadow, so
-   that the focus changes values and not the size (the menu buttons stand 2 px apart); only Play
+   that the focus changes values and not the size (the menu buttons stand 1 px apart); only Play
    grows. There is no :hover look: a moving pointer moves the focus (PlayerOsd), and a resting one
    marks nothing. */
 

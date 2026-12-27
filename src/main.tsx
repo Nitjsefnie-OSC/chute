@@ -23,6 +23,7 @@ import './styles/for-you.css';
 import './styles/calendar.css';
 import './styles/watch-tonight.css';
 import './styles/player-menus.css';
+import './styles/player-episodes.css';
 import './styles/subtitle-dialog.css';
 import './styles/subtitle-search.css';
 

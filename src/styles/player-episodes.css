@@ -1,0 +1,53 @@
+/* The player's episode list: a menu like the others (player-menus.css), with the seasons in its
+   first row. An episode row is a chapter row with the episode's still. */
+
+/* The seasons in one line, which scrolls sideways when they do not fit. */
+.player-seasons {
+  display: flex;
+  gap: 8px;
+  padding: 0 8px;
+  margin-bottom: 12px;
+  overflow-x: auto;
+}
+
+.player-seasons::-webkit-scrollbar {
+  display: none;
+}
+
+.player-season {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* The season whose episodes show. */
+.player-season[aria-pressed='true']:not(:focus):not(:hover) {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.player-menu-episode .player-menu-row-name {
+  flex: 1;
+}
+
+.player-episode-thumb {
+  position: relative;
+  flex: none;
+  width: 136px;
+  height: 77px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.player-episode-thumb .art {
+  border-radius: 6px;
+}
+
+.player-episode-check {
+  display: flex;
+  flex: none;
+}
+
+/* A placeholder row answers no pointer. */
+.player-episode-skeleton {
+  pointer-events: none;
+}

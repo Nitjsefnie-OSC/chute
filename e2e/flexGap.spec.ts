@@ -167,7 +167,7 @@ for (const native of [true, false]) {
       picker: [48, 48, 48, 44],
       keypad: 12,
       ratings: [28, 8],
-      menus: 2,
+      menus: 1,
       tools: 10,
       mood: 24,
       tonight: 14,
