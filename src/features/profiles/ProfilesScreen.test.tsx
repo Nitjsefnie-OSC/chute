@@ -36,7 +36,12 @@ function setup(options: { autoSelect?: boolean } = {}) {
   const onSelected = vi.fn();
   const session = signedIn();
   const view = renderWithSilo(
-    <ProfilesScreen autoSelect={options.autoSelect ?? true} onSelected={onSelected} />,
+    <ProfilesScreen
+      autoSelect={options.autoSelect ?? true}
+      skeletonTiles={3}
+      onTilesShown={vi.fn()}
+      onSelected={onSelected}
+    />,
     { session },
   );
   return { onSelected, ...view };
