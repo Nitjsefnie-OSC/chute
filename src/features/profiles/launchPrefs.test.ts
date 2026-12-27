@@ -18,6 +18,7 @@ function record(patch: Partial<LaunchRecord> = {}): LaunchRecord {
     lastProfileHasPin: false,
     lastUsedAt: NOW,
     offered: true,
+    pickerTiles: 3,
     ...patch,
   };
 }
@@ -67,6 +68,7 @@ describe('ProfileLaunchPrefs', () => {
       lastProfileHasPin: false,
       lastUsedAt: null,
       offered: false,
+      pickerTiles: 3,
     });
   });
 
@@ -126,6 +128,14 @@ describe('ProfileLaunchPrefs', () => {
     expect(new ProfileLaunchPrefs(storage).get(ORIGIN).mode).toBe('every');
     storage.set(`chute.profileLaunch.v1.${ORIGIN}`, JSON.stringify({ v: 2, record: {} }));
     expect(new ProfileLaunchPrefs(storage).get(ORIGIN).lastProfileId).toBeNull();
+  });
+
+  it('reads a record stored before the picker counted its tiles, with everything else intact', () => {
+    const storage = memoryStorage();
+    const old = record({ mode: 'hour', lastProfileHasPin: true });
+    const stored = { ...old, pickerTiles: undefined };
+    storage.set(`chute.profileLaunch.v1.${ORIGIN}`, JSON.stringify({ v: 1, record: stored }));
+    expect(new ProfileLaunchPrefs(storage).get(ORIGIN)).toEqual(old);
   });
 
   it('shouldShowPicker uses its own clock', () => {

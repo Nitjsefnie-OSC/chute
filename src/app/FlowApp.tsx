@@ -374,6 +374,8 @@ export function FlowApp({
             autoSelect={screen.autoSelect}
             resumeId={screen.resumeId}
             initialFocusId={launchRecord.lastProfileId}
+            skeletonTiles={launchRecord.pickerTiles}
+            onTilesShown={(tiles) => prefs.setPickerTiles(origin, tiles)}
             onSelected={(picked, viaPicker) => {
               const before = prefs.get(origin);
               prefs.recordPick(origin, picked);

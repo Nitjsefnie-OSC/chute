@@ -7,7 +7,7 @@ import { useT } from '../../i18n';
 import { useBranding } from '../branding/queries';
 import { CreateProfile } from './CreateProfile';
 import { PinEntry } from './PinEntry';
-import { AddProfileTile, ProfileGridSkeleton, ProfileTile } from './ProfileTile';
+import { AddProfileTile, ProfileGrid, ProfileGridSkeleton, ProfileTile } from './ProfileTile';
 import { SignOutDialog } from './SignOutDialog';
 import { useSignOut } from '../library/queries';
 import { primaryProfile, useProfiles, type Profile } from './queries';
@@ -25,6 +25,8 @@ export function ProfilesScreen({
   autoSelect,
   initialFocusId = null,
   resumeId = null,
+  skeletonTiles,
+  onTilesShown,
   onSelected,
 }: {
   /** Skip the list when there is exactly one profile without a PIN. Off after Back from the library. */
@@ -36,6 +38,10 @@ export function ProfilesScreen({
    * still exists and has no PIN; otherwise (or while the list cannot be read) the picker shows.
    */
   resumeId?: string | null;
+  /** How many tiles to draw while the profiles load. */
+  skeletonTiles: number;
+  /** The loaded picker shows this many tiles, Add profile included. */
+  onTilesShown: (tiles: number) => void;
   /** `viaPicker` is false when the only profile was opened without a question. */
   onSelected: (profile: Profile, viaPicker: boolean) => void;
 }) {
@@ -130,7 +136,7 @@ export function ProfilesScreen({
       (resuming || (autoSelect && only !== undefined && !only.has_pin)));
   let body;
   if (waiting) {
-    body = <ProfileGridSkeleton />;
+    body = <ProfileGridSkeleton tiles={skeletonTiles} />;
   } else if (profiles.isError) {
     body = <ErrorState message={t('profiles.error')} onRetry={() => void profiles.refetch()} />;
   } else if (view.kind === 'pin') {
@@ -159,11 +165,7 @@ export function ProfilesScreen({
     body = <p className="note">{t('profiles.none')}</p>;
   } else {
     body = (
-      <ul
-        className="profile-grid"
-        data-testid="profile-list"
-        data-columns={(items?.length ?? 0) + (primary ? 1 : 0)}
-      >
+      <ProfileGrid tiles={(items?.length ?? 0) + (primary ? 1 : 0)} onShown={onTilesShown}>
         {items?.map((profile) => (
           <li key={profile.id}>
             <ProfileTile
@@ -189,7 +191,7 @@ export function ProfilesScreen({
             />
           </li>
         ) : null}
-      </ul>
+      </ProfileGrid>
     );
   }
 

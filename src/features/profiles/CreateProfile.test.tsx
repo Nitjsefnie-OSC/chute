@@ -77,9 +77,15 @@ function setup(open?: { profileId: string; profileToken: string }) {
     user: account,
     ...open,
   });
-  const view = renderWithSilo(<ProfilesScreen autoSelect={false} onSelected={onSelected} />, {
-    session,
-  });
+  const view = renderWithSilo(
+    <ProfilesScreen
+      autoSelect={false}
+      skeletonTiles={3}
+      onTilesShown={vi.fn()}
+      onSelected={onSelected}
+    />,
+    { session },
+  );
   return { onSelected, ...view };
 }
 

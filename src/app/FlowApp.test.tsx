@@ -246,6 +246,31 @@ describe('FlowApp', () => {
     expect(session.get()).toBeNull();
   });
 
+  it('loads the profile list with as many tiles as that server showed last, three at first', async () => {
+    const household = ['p1', 'p2', 'p3', 'p4'].map((id) =>
+      profile({ id, is_primary: id === 'p1' }),
+    );
+    /** Starts the app on a server; the tiles drawn while its profiles load, then once they are there. */
+    const start = async (origin: string, items: typeof household) => {
+      serveData(origin, items);
+      signedIn(origin);
+      const view = flow();
+      // With a second server saved, the app asks which one first.
+      if (registry.list().length > 1) fireEvent.click(serverRow(origin));
+      const cue = await screen.findByRole('status', { name: 'Loading profiles …' });
+      const loading = cue.children.length;
+      const loaded = (await screen.findByTestId('profile-list')).children.length;
+      view.unmount();
+      return { loading, loaded };
+    };
+    const three = household.slice(0, 3);
+    expect(await start(BASE_URL, three)).toEqual({ loading: 3, loaded: 4 });
+    // A profile was added since: this start still draws the old number, the next one the new.
+    expect(await start(BASE_URL, household)).toEqual({ loading: 4, loaded: 5 });
+    expect(await start(BASE_URL, household)).toEqual({ loading: 5, loaded: 5 });
+    expect(await start(OTHER, three)).toEqual({ loading: 3, loaded: 4 });
+  });
+
   it('returns to sign-in when the session ends elsewhere (refused refresh, sign out)', async () => {
     serveData();
     const session = signedIn(BASE_URL, 'p1');
