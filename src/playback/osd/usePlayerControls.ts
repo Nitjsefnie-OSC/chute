@@ -153,21 +153,11 @@ export function usePlayerControls(args: Args): PlayerControls {
   useEffect(() => {
     latest.current = { args, skip, scrub, osd, focus };
   });
-  // The press that unlocks the controls (OK on the end screen's mini player) is still being
-  // delivered to the window when React has already re-rendered them: it must not act a second
-  // time. Keys count again from the next task on.
-  const justUnlocked = useRef(false);
-  const wasLocked = useRef(args.locked);
-  useEffect(() => {
-    const unlocked = wasLocked.current && !args.locked;
-    wasLocked.current = args.locked;
-    if (!unlocked) return undefined;
-    justUnlocked.current = true;
-    const timer = setTimeout(() => {
-      justUnlocked.current = false;
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [args.locked]);
+  // Whether the press being delivered began while the keys were not the controls' (the end screen, a
+  // dialog or a popover had them). Such a press may give them back (OK on the mini player, or on a
+  // row that closes its menu), and React has re-rendered by the time it reaches the controls: it
+  // must not act a second time.
+  const beganElsewhere = useRef(false);
   const held = useRef<Held | null>(null);
   // Tap or hold on the scrubber. Once any keyup has been seen since the player opened, the remote
   // delivers keyups and a direction key is decided by them (KEYUP RULE): a keyup within HOLD_MS
@@ -319,12 +309,16 @@ export function usePlayerControls(args: Args): PlayerControls {
   }, [hideOsd, closeMenu]);
 
   useEffect(() => {
+    const onKeyStart = () => {
+      const { args: a } = latest.current;
+      beganElsewhere.current = a.locked || isPopover(a.panel.open);
+    };
     const onKeyDown = (e: KeyboardEvent) => {
       const key = getPlatform().mapKey(e);
       if (!key || key === 'back') return;
       const { args: a, skip: s, scrub: sc, osd: o, focus: current } = latest.current;
       // Left alone entirely: the arrows and OK are the navigation's, the Play key the screen's.
-      if (a.locked || justUnlocked.current) return;
+      if (a.locked) return;
       if (isPopover(a.panel.open)) {
         // The menu's own keys (arrows, OK) are left alone; the media keys act as ever, without
         // touching the overlay.
@@ -352,7 +346,10 @@ export function usePlayerControls(args: Args): PlayerControls {
         }
         return;
       }
+      // Also for a press that began elsewhere: the browser would click the button that has just
+      // taken the focus.
       e.preventDefault();
+      if (beganElsewhere.current) return;
       // The player owns these keys. A press that opens a menu must not also reach the menu's first
       // row, which takes the focus a moment later: the navigation would count it as OK there.
       e.stopImmediatePropagation();
@@ -536,9 +533,12 @@ export function usePlayerControls(args: Args): PlayerControls {
         s.add(pendingHold.direction < 0 ? -a.skipBackSeconds : a.skipForwardSeconds);
       }
     };
+    // In the capture phase, so it runs before anything that acts on the press.
+    window.addEventListener('keydown', onKeyStart, true);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     return () => {
+      window.removeEventListener('keydown', onKeyStart, true);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
