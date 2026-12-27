@@ -30,21 +30,6 @@ export function Button({ className, ...props }: FocusableProps) {
   return <Focusable {...props} className={className ? `btn ${className}` : 'btn'} />;
 }
 
-/** A visual cue for loading; the rows mirror the list that replaces them. */
-export function ListSkeleton({ label, rows = 6 }: { label: string; rows?: number }) {
-  return (
-    <div role="status" aria-label={label} data-testid="loading">
-      <p className="loading">
-        <span className="spinner" aria-hidden="true" />
-        {label}
-      </p>
-      {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="row skeleton" aria-hidden="true" />
-      ))}
-    </div>
-  );
-}
-
 export function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
   const t = useT();
   return (

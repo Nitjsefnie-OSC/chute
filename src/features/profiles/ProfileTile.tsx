@@ -91,6 +91,26 @@ export function ProfileTile({ profile, ...tile }: TileProps & { profile: Profile
   );
 }
 
+/**
+ * The picker while the profiles load, from the classes of the real tiles. How many will come is not
+ * known yet, so it draws a small household: two profiles and the Add profile tile.
+ */
+export function ProfileGridSkeleton() {
+  const t = useT();
+  return (
+    <div className="profile-grid skeleton" role="status" aria-label={t('profiles.loading')}>
+      {[1, 2, 3].map((n) => (
+        <div key={n} className="profile-tile" aria-hidden="true">
+          <span className="tile-avatar skeleton-block" />
+          <span className="tile-name">
+            <span className="skeleton-line skeleton-line-text" />
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** The last tile of the picker: opens the new-profile form. */
 export function AddProfileTile(tile: TileProps) {
   const t = useT();

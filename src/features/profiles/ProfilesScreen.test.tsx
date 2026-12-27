@@ -81,9 +81,9 @@ describe('ProfilesScreen', () => {
       }),
     );
     setup();
-    expect(screen.getByTestId('loading')).toHaveTextContent('Loading profiles');
+    const cue = screen.getByRole('status', { name: 'Loading profiles …' });
     expect(await screen.findByTestId('profile-list')).toBeInTheDocument();
-    expect(screen.queryByTestId('loading')).not.toBeInTheDocument();
+    expect(cue).not.toBeInTheDocument();
   });
 
   it('selects a single profile without a PIN automatically', async () => {

@@ -2258,7 +2258,7 @@ describe('FlowApp boot view', () => {
     signedIn(BASE_URL, 'p1');
     const open = holdProfiles([alex, mia]);
     bootFlow();
-    expect(await screen.findByText('Loading profiles …')).toBeInTheDocument();
+    expect(await screen.findByRole('status', { name: 'Loading profiles …' })).toBeInTheDocument();
     expect(bootNow()).toBe(boot);
     open();
     expect(await screen.findByRole('button', { name: /Title of/ })).toBeInTheDocument();
@@ -2283,7 +2283,7 @@ describe('FlowApp boot view', () => {
     const profileAtRemoval = watchRemoval();
     const open = holdProfiles([alex]);
     bootFlow();
-    expect(await screen.findByText('Loading profiles …')).toBeInTheDocument();
+    expect(await screen.findByRole('status', { name: 'Loading profiles …' })).toBeInTheDocument();
     expect(bootNow()).toBe(boot);
     open();
     expect(await screen.findByRole('button', { name: /Title of/ })).toBeInTheDocument();
@@ -2361,7 +2361,7 @@ describe('FlowApp boot view', () => {
     signedIn(BASE_URL, 'p1');
     const open = holdProfiles([alex, mia]);
     bootFlow();
-    expect(await screen.findByText('Loading profiles …')).toBeInTheDocument();
+    expect(await screen.findByRole('status', { name: 'Loading profiles …' })).toBeInTheDocument();
     expect(bootNow()).toBe(boot);
     // Back on the root asks to exit; the question must not open out of sight.
     const seen: (HTMLElement | null)[] = [];
@@ -2377,7 +2377,7 @@ describe('FlowApp boot view', () => {
     signedIn(BASE_URL, 'p1');
     const open = holdProfiles([alex, mia]);
     bootFlow();
-    expect(await screen.findByText('Loading profiles …')).toBeInTheDocument();
+    expect(await screen.findByRole('status', { name: 'Loading profiles …' })).toBeInTheDocument();
     // A bubbling listener below the window stands for the screen's own key handling.
     const seen: (HTMLElement | null)[] = [];
     const onKey = () => seen.push(bootNow());
@@ -2395,7 +2395,7 @@ describe('FlowApp boot view', () => {
     const added = vi.spyOn(window, 'addEventListener');
     const removed = vi.spyOn(window, 'removeEventListener');
     bootFlow();
-    expect(await screen.findByText('Loading profiles …')).toBeInTheDocument();
+    expect(await screen.findByRole('status', { name: 'Loading profiles …' })).toBeInTheDocument();
     const keyCalls = (spy: typeof added) => spy.mock.calls.filter(([type]) => type === 'keydown');
     const listener = keyCalls(added).find(([, , capture]) => capture === true)![1];
     fireEvent.keyDown(window, { keyCode: 39 });
