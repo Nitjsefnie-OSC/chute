@@ -956,8 +956,8 @@ html:not([data-high-contrast='true'])
    grows. There is no :hover look: a moving pointer moves the focus (PlayerOsd), and a resting one
    marks nothing. */
 
-/* Exit, and previous, back, forward and next: a tint that is only just there at rest and a touch
-   stronger with the focus. The values were tuned on the TV over a black picture (2026-12-26). */
+/* Exit, and previous, back, forward and next: a tint that is only just there at rest, and a light
+   glass (35 % white) with the focus, tuned on the TV over a playing video (2026-12-27). */
 .player-exit,
 .player-btn-small {
   --btn-fill: rgba(34, 34, 40, 0.1);
@@ -966,8 +966,8 @@ html:not([data-high-contrast='true'])
 
 .player-exit[data-focused='true'],
 .player-btn-small[data-focused='true'] {
-  --btn-fill: rgba(34, 34, 40, 0.18);
-  --btn-edge: rgba(255, 255, 255, 0.2);
+  --btn-fill: rgba(255, 255, 255, 0.35);
+  --btn-edge: rgba(255, 255, 255, 0.6);
 }
 
 .player-exit {
@@ -1060,10 +1060,10 @@ html:not([data-high-contrast='true'])
 }
 
 /* The menu buttons: just the glyph at rest, with the choice in effect beside it. The focused one and
-   the one whose menu is open carry the tint of a focused disc, without its edge. */
+   the one whose menu is open carry the light glass of a focused disc, without its edge. */
 .player-btn-tool[data-focused='true'],
 .player-btn-tool[data-open='true'] {
-  --btn-fill: rgba(34, 34, 40, 0.18);
+  --btn-fill: rgba(255, 255, 255, 0.35);
 }
 
 .player-btn-wide {
