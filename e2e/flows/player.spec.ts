@@ -243,10 +243,15 @@ test('player controls: a key opens the overlay on the scrubber, Up reaches Exit,
   await expect(page.getByTestId('player')).toHaveCount(0);
 });
 
-/** The bar's buttons and Exit as they are drawn now: the box with its ring, the fill, the content. */
+/**
+ * The bar's buttons and Exit as they are drawn once their transitions have ended (Play grows with the
+ * focus): the box with its ring, the fill, the content.
+ */
 const drawnButtons = (page: Page) =>
-  page.locator('.player-exit, .player-osd-row button').evaluateAll((all) =>
-    all.map((el) => {
+  page.locator('.player-exit, .player-osd-row button').evaluateAll(async (all) => {
+    const moves = all.flatMap((el) => el.getAnimations({ subtree: true }));
+    await Promise.allSettled(moves.map((one) => one.finished));
+    return all.map((el) => {
       const view = el.ownerDocument.defaultView!;
       const face = view.getComputedStyle(el, el.matches('.player-exit') ? null : '::before');
       // A ring has neither offset nor blur; the shadow under Play is none.
@@ -264,8 +269,8 @@ const drawnButtons = (page: Page) =>
         box: edges(el.getBoundingClientRect(), ring),
         content: [...el.children].map((child) => edges(child.getBoundingClientRect())),
       };
-    }),
-  );
+    });
+  });
 
 /**
  * Walks the focus from Play over the whole row and up to Exit, and back to Play: each button is
