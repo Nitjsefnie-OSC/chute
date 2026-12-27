@@ -86,7 +86,6 @@ export interface WatchData {
   subtitles: SubtitleWatchFields;
 }
 
-/** Direct MKV fell back to HDR10 on the LG C1 (webOS 6.5.3). Newer TVs are unverified. */
 function dolbyVisionMkv(file: S['WatchFileVersion'], fixedFile: boolean): DolbyVisionMkv {
   const track = file.video_tracks?.[0];
   if (

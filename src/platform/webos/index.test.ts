@@ -40,6 +40,14 @@ describe('webosPlatform', () => {
     expect(webosPlatform.readPanelSize()).toEqual({ width: 3840, height: 2160 });
   });
 
+  it.each([
+    ['{"modelName":"OLED65C1PUB"}', 'OLED65C1PUB'],
+    ['{}', null],
+  ] as const)('reads the model synchronously from launch device info %s', (deviceInfo, model) => {
+    window.webOSSystem = { deviceInfo };
+    expect(webosPlatform.readModelName?.()).toBe(model);
+  });
+
   it('sends proxyFetch and proxyPing to the JS service through Luna', async () => {
     installFakeBridge();
     fake.responders.set(`luna://${SERVICE_ID}/fetch`, () =>
