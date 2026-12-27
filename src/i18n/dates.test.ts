@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { liveIn } from '../test/timeZone';
 import {
   DATE_FORMATS,
   formatCalendarDate,
@@ -8,6 +9,8 @@ import {
   type DateStyle,
 } from './dates';
 import type { Language } from './translate';
+
+afterEach(() => vi.restoreAllMocks());
 
 const JAN_20 = { year: 2008, month: 1, day: 20 };
 
@@ -43,19 +46,13 @@ describe('formatCalendarDate', () => {
   });
 
   it('keeps the calendar day in a time zone west of UTC, near midnight', () => {
-    const before = process.env.TZ;
-    process.env.TZ = 'America/Los_Angeles';
-    try {
-      expect(formatCalendarDate({ year: 2008, month: 1, day: 1 }, 'medium', 'en', 'auto')).toBe(
-        'Jan 1, 2008',
-      );
-      expect(
-        formatCalendarDate({ year: 2008, month: 12, day: 31 }, 'medium', 'en', 'DD/MM/YYYY'),
-      ).toBe('31 Dec 2008');
-    } finally {
-      if (before === undefined) delete process.env.TZ;
-      else process.env.TZ = before;
-    }
+    liveIn('America/Los_Angeles', -8);
+    expect(formatCalendarDate({ year: 2008, month: 1, day: 1 }, 'medium', 'en', 'auto')).toBe(
+      'Jan 1, 2008',
+    );
+    expect(
+      formatCalendarDate({ year: 2008, month: 12, day: 31 }, 'medium', 'en', 'DD/MM/YYYY'),
+    ).toBe('31 Dec 2008');
   });
 });
 

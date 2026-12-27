@@ -67,7 +67,7 @@ function overshoot(innerStart: number, innerEnd: number, outerStart: number, out
  * stands outside it, and a focused card grows and casts a shadow, so flush with the edge they would
  * be cut.
  */
-const EDGE_MARGIN = 24;
+export const EDGE_MARGIN = 24;
 
 /**
  * The room to keep on one side of a focused element: `EDGE_MARGIN`, or more when the stylesheet

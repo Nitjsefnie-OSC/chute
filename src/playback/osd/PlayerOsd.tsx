@@ -255,7 +255,7 @@ export function PlayerOsd(props: PlayerOsdProps) {
     const open = openMenu === menu;
     const choice = props.choices[menu];
     return (
-      <div key={menu} className="player-menu-anchor">
+      <div key={menu} className="player-menu-anchor" data-menu={menu}>
         {open && props.popover ? <div className="player-popover">{props.popover}</div> : null}
         {button(
           menu,
