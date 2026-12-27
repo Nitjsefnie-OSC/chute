@@ -1,9 +1,10 @@
 /* The player's episode list: a menu like the others (player-menus.css), with the seasons in its
    first row. An episode row is a chapter row with the episode's still. */
 
-/* The seasons in one line, which scrolls sideways when they do not fit. */
+/* The seasons in one line above the scrolling rows, which scrolls sideways when they do not fit. */
 .player-seasons {
   display: flex;
+  flex: none;
   gap: 8px;
   padding: 0 8px;
   margin-bottom: 12px;
@@ -25,8 +26,26 @@
   background: rgba(255, 255, 255, 0.24);
 }
 
-.player-menu-episode .player-menu-row-name {
+.player-episode-text {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* An episode that cannot play: dimmed, and its second line says why. */
+.player-menu-episode[aria-disabled='true'] .player-episode-thumb,
+.player-menu-episode[aria-disabled='true'] .player-menu-row-name {
+  opacity: 0.5;
+}
+
+.player-episodes-failed {
+  margin-bottom: 8px;
+}
+
+/* No warning: the season has nothing to list yet. */
+.player-episodes-empty {
+  color: var(--text-secondary);
 }
 
 .player-episode-thumb {
@@ -50,4 +69,17 @@
 /* A placeholder row answers no pointer. */
 .player-episode-skeleton {
   pointer-events: none;
+}
+
+/* The bar's first menu button, with the menus in a line of their own (styles.css): the longer the
+   choices beside it, the further left it stands, until a list that ends at the button's right edge
+   starts outside the window. There it ends at the line's right edge. */
+@media (max-width: 1600px) {
+  .player-osd-menus {
+    position: relative;
+  }
+
+  .player-menu-anchor[data-menu='episodes'] {
+    position: static;
+  }
 }

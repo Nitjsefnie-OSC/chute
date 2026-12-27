@@ -5,10 +5,12 @@ function ArtworkImage({
   src,
   placeholder,
   title,
+  loading,
 }: {
   src: string;
   placeholder: string | null;
   title: string;
+  loading?: 'lazy';
 }) {
   // Only a failure is state: a picture that loads needs no re-render (it paints over the colour).
   const [failed, setFailed] = useState(false);
@@ -19,7 +21,14 @@ function ArtworkImage({
       data-testid="art"
       style={placeholder ? { backgroundColor: placeholder } : undefined}
     >
-      <img className="art-img" src={src} alt="" decoding="async" onError={() => setFailed(true)} />
+      <img
+        className="art-img"
+        src={src}
+        alt=""
+        decoding="async"
+        loading={loading}
+        onError={() => setFailed(true)}
+      />
     </span>
   );
 }
@@ -76,22 +85,34 @@ function ProtectedArt({ thumbhash }: { thumbhash?: string }) {
  * opacity transition promotes and demotes a compositor layer for every card on the TV. Without an
  * image, or when it fails, the card shows its title on a tile so it never stays blank. The failure
  * is remembered per URL: a new URL tries again. A `protect`ed picture (spoiler protection) is
- * never loaded: its blurred ThumbHash stands in.
+ * never loaded: its blurred ThumbHash stands in. A list that mounts all its rows at once asks for
+ * `lazy` loading, so that only the pictures near the view are requested; a card row mounts only
+ * what is near and must not (its cards would slide in empty).
  */
 export function Artwork({
   src,
   thumbhash,
   title,
   protect = false,
+  loading,
 }: {
   src: string | null;
   thumbhash?: string;
   title: string;
   protect?: boolean;
+  loading?: 'lazy';
 }) {
   if (!src) return <TitleTile title={title} />;
   if (protect) return <ProtectedArt thumbhash={thumbhash} />;
-  return <ArtworkImage key={src} src={src} placeholder={thumbhashColor(thumbhash)} title={title} />;
+  return (
+    <ArtworkImage
+      key={src}
+      src={src}
+      placeholder={thumbhashColor(thumbhash)}
+      title={title}
+      loading={loading}
+    />
+  );
 }
 
 /** A picture this small is a host's stand-in for a missing one (YouTube's 404 still is 120 px wide). */
