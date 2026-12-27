@@ -731,24 +731,20 @@ describe('a test', () => {
     );
   });
 
-  it('clears the retry timer when a later test replaces the line', async () => {
-    const set = vi.spyOn(globalThis, 'setTimeout');
-    const clear = vi.spyOn(globalThis, 'clearTimeout');
+  it('leaves the line of a later test alone when the seconds of an earlier retry are up', async () => {
     vi.mocked(measureDownload).mockResolvedValueOnce({ kind: 'limited', retryAfterSeconds: 30 });
     vi.mocked(measureDownload).mockResolvedValueOnce({ kind: 'failed' });
     await openConnection();
-    const before = set.mock.calls.length;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
     fireEvent.click(button());
-    await waitFor(() => expect(status()).toHaveTextContent('Try again in 30 seconds.'));
-    const retryTimers = set.mock.calls.flatMap(([, ms], index) =>
-      index >= before && ms === 30_000 ? [set.mock.results[index]!.value as unknown] : [],
-    );
-    expect(retryTimers).toHaveLength(1);
-    expect(clear).not.toHaveBeenCalledWith(retryTimers[0]);
+    await pass(0);
+    expect(status()).toHaveTextContent('Try again in 30 seconds.');
     fireEvent.click(button());
-    await waitFor(() => expect(status()).toHaveTextContent("Couldn't measure"));
-    // The old timer would clear the new line when it fires.
-    expect(clear).toHaveBeenCalledWith(retryTimers[0]);
+    await pass(0);
+    expect(status()).toHaveTextContent("Couldn't measure");
+    await pass(30_000);
+    expect(status()).toHaveTextContent("Couldn't measure");
   });
 
   it('takes the retry line away after the seconds it named', async () => {
