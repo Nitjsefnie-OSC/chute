@@ -195,6 +195,45 @@ describe('the Connection section', () => {
     expect(sections()).not.toContain('Connection');
   });
 
+  it('does not join the list the viewer is in when the capabilities answer late, and is there on the next visit', async () => {
+    serveSettings(server);
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 60_000 } },
+    });
+    let answer: () => void = () => undefined;
+    const calls = serveLearnedLimit(server, {
+      features: FEATURES,
+      capabilitiesGate: new Promise<void>((resolve) => (answer = resolve)),
+    });
+    const open = () =>
+      renderWithSilo(<SettingsScreen onBack={() => undefined} {...launchProps()} />, {
+        queryClient,
+        session: signedIn(),
+      });
+    open();
+    await screen.findByRole('button', { name: 'Home & Libraries' });
+    await settle();
+    const before = sections();
+    answer();
+    // The connection is read once the capabilities are in.
+    await connectionReads(calls);
+    expect(sections()).toEqual(before);
+    cleanup();
+    open();
+    expect(sections()).toContain('Connection');
+  });
+
+  it('stays in the list when a later read of the capabilities fails', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { calls } = await openConnection({ queryClient });
+    calls.failCapabilities = true;
+    await act(() =>
+      queryClient.invalidateQueries({ queryKey: ['playback', 'capabilities', BASE_URL] }),
+    );
+    await settle();
+    expect(sections()).toContain('Connection');
+  });
+
   it('is reached by keyboard: Down in the list, Right onto the button, Back to the list', async () => {
     serveSettings(server);
     const calls = serveLearnedLimit(server, { features: FEATURES });

@@ -413,6 +413,8 @@ export interface LearnedLimitServe {
   extras?: Pick<S['PlaybackConnection'], 'probe' | 'playback_sample' | 'auto_budget_kbps'>;
   /** `fail` answers the read with a 500. */
   capabilities?: 'fail';
+  /** The capabilities read waits for this before it answers. */
+  capabilitiesGate?: Promise<void>;
   connection?: 'fail';
   /** The connection read waits for this before it answers, to look at the state while it is pending. */
   connectionGate?: Promise<void>;
@@ -458,8 +460,9 @@ export function serveLearnedLimit(
     connectionGate: options.connectionGate,
   };
   server.use(
-    http.get(`${BASE_URL}/api/v2/playback/capabilities`, ({ request }) => {
+    http.get(`${BASE_URL}/api/v2/playback/capabilities`, async ({ request }) => {
       calls.capabilities.push(request.clone());
+      await options.capabilitiesGate;
       if (calls.failCapabilities) return new HttpResponse(null, { status: 500 });
       const document: S['PlaybackCapabilities'] = {
         allowed: true,

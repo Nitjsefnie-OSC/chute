@@ -162,7 +162,13 @@ export function SettingsScreen({
   const learnedLimit = useLearnedLimit(
     known.buffering && settled && values['playback.buffering_quality_mode'] !== 'never',
   );
-  const features = usePlaybackFeatures();
+  // The JS service hands over whole answers, so a download cannot be timed through it.
+  const offersSpeedTest =
+    (usePlaybackFeatures()?.includes(SPEED_FEATURE) ?? false) && getTransportMode() === 'direct';
+  // Whether Connection is listed is decided once, when the sections have settled: an answer that
+  // comes later must not move the list under the focus, and counts from the next visit.
+  const [listsConnection, setListsConnection] = useState<boolean | null>(null);
+  if (settled && listsConnection === null) setListsConnection(offersSpeedTest);
   const titleArt = useTitleArtSetting();
   const readability = useReadabilitySettings();
   const nextUpMode = useServerDefaultSetting('ui.next_up_mode');
@@ -676,9 +682,8 @@ export function SettingsScreen({
     ...group('settings.group.libraries', known.libraries ? libraryRows : []),
   ];
 
-  // The JS service hands over whole answers, so a download cannot be timed through it.
   const connectionRows =
-    features?.includes(SPEED_FEATURE) && getTransportMode() === 'direct'
+    (listsConnection ?? offersSpeedTest)
       ? [{ focusKey: SPEED_TEST_KEY, element: <SpeedTestRow /> }]
       : [];
 
