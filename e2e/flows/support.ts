@@ -95,25 +95,30 @@ export async function openHome(page: Page, options: FakeOptions) {
 
 /**
  * No media plays in the fake server: the video element gets a playhead of its own, which the test
- * moves, and the events the player listens to are sent by hand. Call it once per episode that
- * starts (every episode has a new element).
+ * moves, and the events the player listens to are sent by hand. Call it once per episode or stream
+ * that starts (each has a new element): it waits for an element that is not armed yet, because the
+ * new one is drawn only after the server's answer, and the one before may stand until then.
  */
 export async function armVideo(page: Page) {
-  await page.evaluate(`(() => {
-    const video = document.querySelector('video');
+  await page.locator('video:not([data-armed])').evaluate((video) => {
+    video.setAttribute('data-armed', '');
     let time = 0;
     Object.defineProperty(video, 'currentTime', {
       get: () => time,
-      set: (value) => { time = value; },
+      set: (value: number) => {
+        time = value;
+      },
       configurable: true,
     });
-    window.__moveTo = (seconds) => {
-      time = seconds;
-      video.dispatchEvent(new Event('timeupdate'));
-    };
-    window.__endVideo = () => video.dispatchEvent(new Event('ended'));
+    Object.assign(globalThis, {
+      __moveTo: (seconds: number) => {
+        time = seconds;
+        video.dispatchEvent(new Event('timeupdate'));
+      },
+      __endVideo: () => video.dispatchEvent(new Event('ended')),
+    });
     video.dispatchEvent(new Event('playing'));
-  })()`);
+  });
 }
 export const moveTo = (page: Page, seconds: number) => page.evaluate(`window.__moveTo(${seconds})`);
 
