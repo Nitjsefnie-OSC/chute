@@ -15,7 +15,13 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useLanguage, useT } from '../../i18n';
-import { BADGE_POSITIONS, cardBadges, type BadgeGlyph, type BadgePosition } from './badges';
+import {
+  BADGE_POSITIONS,
+  cardBadges,
+  type BadgeGlyph,
+  type BadgeItem,
+  type BadgePosition,
+} from './badges';
 import type { CatalogItem } from './cardInfo';
 import { useCardBadgePrefs } from './CardPrefs';
 
@@ -32,6 +38,7 @@ const GLYPH_ICONS: Record<BadgeGlyph, LucideIcon> = {
   globe: Globe,
   building: Building2,
   tv: Tv,
+  check: Check,
 };
 
 /**
@@ -47,7 +54,7 @@ export function CardBadges({
   raised = false,
   without,
 }: {
-  item: CatalogItem;
+  item: BadgeItem;
   raised?: boolean;
   without?: readonly BadgePosition[];
 }) {
