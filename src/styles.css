@@ -2195,6 +2195,11 @@ html {
     width: calc(var(--target) - 22px);
     content: '';
   }
+
+  /* Leave the extra tab room without overriding the viewer's text scale. */
+  .tabs[data-live='true'] {
+    --fs-tab: var(--fs-meta);
+  }
 }
 
 .tab[data-selected='true'] {
