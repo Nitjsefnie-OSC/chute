@@ -102,5 +102,20 @@
   { "path": "/api/v2/playback/connection/learned-limit", "method": "delete" },
   { "path": "/api/v2/playback/bandwidth-probe", "method": "get" },
   { "path": "/api/v2/playback/bandwidth-probe/results", "method": "post" },
-  { "path": "/api/v2/playback/sessions/{session_id}/control/ws-ticket", "method": "post" }
+  { "path": "/api/v2/playback/sessions/{session_id}/control/ws-ticket", "method": "post" },
+  { "path": "/api/v2/tv/capabilities", "method": "get" },
+  { "path": "/api/v2/tv/channels", "method": "get" },
+  { "path": "/api/v2/tv/channels/{channel_id}/session", "method": "post" },
+  { "path": "/api/v2/tv/channels/{channel_id}/tune", "method": "post" },
+  { "path": "/api/v2/tv/collections", "method": "get" },
+  { "path": "/api/v2/tv/favorites/{channel_id}", "method": "put" },
+  { "path": "/api/v2/tv/favorites/{channel_id}", "method": "delete" },
+  { "path": "/api/v2/tv/groups", "method": "get" },
+  { "path": "/api/v2/tv/guide", "method": "get" },
+  { "path": "/api/v2/tv/home-rows", "method": "get" },
+  { "path": "/api/v2/tv/on-now", "method": "get" },
+  { "path": "/api/v2/tv/programs/{program_id}", "method": "get" },
+  { "path": "/api/v2/tv/sessions/{session_id}", "method": "get" },
+  { "path": "/api/v2/tv/sessions/{session_id}", "method": "delete" },
+  { "path": "/api/v2/tv/sessions/{session_id}/heartbeat", "method": "post" }
 ]

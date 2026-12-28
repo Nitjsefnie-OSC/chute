@@ -1483,6 +1483,229 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/tv/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read whether TV channels are turned on and what this server supports. Clients show no TV entry unless state is available and allowed is true. */
+        get: operations["getTVCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/tv/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the channels the acting profile sees, in lineup order or the order of the collection asked for, at most 500 a page. A lineup of scheduled channels alone fits one page; one with live channels can be longer, so a client follows page.next_cursor until page.has_more is false. Every page of one read is of one lineup: a cursor cut from a lineup that has since changed answers 400 invalid_cursor, and the client starts again from the first page. A profile that is allowed no channel gets an empty list. A collection the profile is not shown answers 404. group keeps one group's channels (listTVGroups); a name that is no group of the profile's gives an empty list, not 404. mode keeps the scheduled or the live channels. */
+        get: operations["listTVChannels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/tv/channels/{channel_id}/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start watching a live channel: the acting profile's session on it, with the HLS master playlist to play. A scheduled channel has no session: tuneTVChannel answers what to play for it. The request is idempotent by attempt_id; an attempt_id already used for another channel or another replace_session_id answers 409 idempotency_conflict. A channel outside the profile's projection answers 404, the same as one that does not exist. It answers within about 3 seconds: with a session that is ready, with one whose state is starting, which the client reads (getTVLiveSession) until it is ready or ended, or with a refusal. A new start from the same player_instance_id ends that player's other sessions and frees their streams at once, except the one it shows, which ends once the player has the new one. With no stream free it answers 409 tv_stream_limit_reached, and errors[0].code says which limit: source, server, account, conversion_off (the channel's video has to be converted, and this account or server may not convert video), conversion_limit (as many channels are being converted as allowed) or conversion_too_slow (the server is too busy to convert the channel as fast as it comes; Retry-After says when to try again). Show a code the client does not know as no stream being free. A start that the server's playback policy denies, or cannot decide, answers 403 permission_denied: a client does not retry it by itself. A problem's detail is for logs, never for the viewer. A stream the server cannot play answers 422 tv_unsupported_source, and a channel whose source the server may not connect to answers 422 tv_source_refused: both are final until an administrator changes something, so a client does not retry either. A server without live channels answers 501. */
+        post: operations["startTVLiveSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/tv/channels/{channel_id}/tune": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask what the acting profile gets on a channel right now. For a scheduled channel it answers the slot on air with the library file to play and the position to start at, or that there is nothing the profile can play and when to ask again. For a live channel the profile may watch it answers session_required with the program on air: the client then calls startTVLiveSession. It starts nothing and changes nothing; for a scheduled channel the client then calls startPlayback. A channel outside the profile's projection answers 404, the same as one that does not exist. */
+        post: operations["tuneTVChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/tv/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the collections the acting profile is shown, in the administrator's order: those it has not hidden that hold at least one channel it sees. With include_hidden the list also holds, in the same order, the collections the profile hid itself. A profile that is allowed no channel gets an empty list. */
+        get: operations["listTVCollections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/tv/favorites/{channel_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark a channel as a favorite of the acting profile. The channel then reads favorite true, stays in the profile's channel list and guide even when every collection that shows it is hidden, and the profile's lineup_revision changes. Marking a favorite again changes nothing. Only a channel the profile may see can be marked: a channel outside its projection answers 404, the same as one that does not exist. A favorite grants nothing: it never brings a channel into the projection. */
+        put: operations["addTVFavorite"];
+        post?: never;
+        /** Take a channel out of the acting profile's favorites. It answers 204 whatever the id names: a channel that was not a favorite, one the profile no longer sees and an id no channel has are all left as they are, so the answer says nothing about the channel and a favorite can be removed after the profile lost the channel. A profile that may not use TV channels at all answers 404. */
+        delete: operations["removeTVFavorite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/tv/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the groups of the acting profile's live channels, as their sources name them, by name without regard to case, each with how many of the profile's listed channels it holds. Only a group with a channel the profile lists is here, counted for this profile: a channel the profile may not see is in no name and no count. A channel in no group is in none of them, and the channel list without a group filter still has it. Paged, at most 1000 a page; every page of one read is of one lineup, and a cursor cut from a lineup that has since changed answers 400 invalid_cursor. A profile with no live channel in a group gets an empty list, and so does every profile while the administrator does not show source groups (show_source_groups of the TV settings). */
+        get: operations["listTVGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/tv/guide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a window of the acting profile's guide, a page of channels at a time, or of one channel when channel_id names it. A response holds at most 1,500 cells and 2 MiB: a page ends before the channel that would pass either, and page.next_cursor continues with that channel. When one channel alone would pass a limit, the page is that channel cut short in time, and it and the pages after it report the earlier end, so read end from every page. Rows carry text cut to fixed lengths, which is what lets one cell always fit. A profile that is allowed no channel gets no rows. */
+        get: operations["getTVGuide"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/tv/home-rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the acting profile's On Now rows on Home, in display order: the administrator's and its own, without any whose channels it is not shown (live TV off, live TV not allowed it, or a collection or group it is not shown). Each stands right after a Home section (after) or at the top; a client lays them among getHomeLayout's sections by it. They are not sections: no section route answers them. */
+        get: operations["listTVHomeRows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/tv/on-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read what every channel the acting profile lists has on air now and what follows, a page of channels at a time, in lineup order or the order of the collection asked for. Each item carries the channel, the slot on air and the next one, each with a summary of the catalog item it plays. A channel with nothing to play still has an item, without now. The cost of a page does not depend on how short a channel's programs are. A response holds at most 2 MiB: a page ends before the channel that would pass it. A profile that is allowed no channel gets no items. A collection the profile is not shown answers 404. With channel_id it reads one channel's item, listed or not: where a client learns what is playing and what is next on one channel. It is a read: it starts nothing, writes nothing and is not counted as a tune. */
+        get: operations["getTVOnNow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/tv/programs/{program_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one program in full. A program the acting profile may not play, or on a channel outside its projection, answers 404, the same as one that does not exist. */
+        get: operations["getTVProgram"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/tv/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a live session of the acting profile: its state, and why it ended once it has. A session of another profile answers 404. */
+        get: operations["getTVLiveSession"];
+        put?: never;
+        post?: never;
+        /** Stop a live session of the acting profile. A client calls it when the player closes and before it switches profile. Stopping a session that is already gone answers 204 too. */
+        delete: operations["stopTVLiveSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/tv/sessions/{session_id}/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Say the player is still watching, every heartbeat_interval_seconds, and read the session's current state and window. A session with no heartbeat and no media fetch for 45 seconds expires. A session that ended answers 410 tv_session_ended; getTVLiveSession then says why. */
+        post: operations["heartbeatTVLiveSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/user/libraries": {
         parameters: {
             query?: never;
@@ -6396,6 +6619,944 @@ export interface components {
              * @example /api/v2/openapi.json
              */
             openapi: string;
+        };
+        TVCapabilities: {
+            /** @description Whether the current principal may use the capability */
+            allowed: boolean;
+            /** @description Whether the acting profile has On Now rows on Home: one of the administrator's it is shown, or one of its own it is shown and has not hidden. False means listTVHomeRows answers none, and a client need not read it. A row it is not shown counts for nothing. False while TV is off or the profile may not use it */
+            home_rows: boolean;
+            /**
+             * Format: int64
+             * @description The administrator's default of the tv.live_buffer_seconds setting: the extra buffer of a profile that has not chosen its own. 0 is Automatic. A client offers the setting only when this is there. Absent when live is not in supported_modes
+             */
+            live_buffer_default_seconds?: number;
+            /** @description Whether startTVLiveSession gives a live channel's HEVC video as it came to a player that declares hevc in client_capabilities.video_codecs, and takes client_capabilities.dynamic_ranges. A client declares neither when this is false, or absent as on a server older than it. It does not say that a channel is HEVC. False when live is not in supported_modes */
+            live_hevc: boolean;
+            /** @description Whether heartbeatTVLiveSession takes stall_count and stalled_ms. A client sends neither when this is false, or absent as on a server older than it, which refuses them. False when live is not in supported_modes */
+            live_stall_reports: boolean;
+            /** @description Opaque revision of this document */
+            revision: string;
+            /**
+             * @description Support and configuration state, not health
+             * @enum {string}
+             */
+            state: "available" | "disabled" | "not_configured" | "unsupported";
+            /** @description The kinds of channel this server can play. scheduled: the server lays library files on a timeline and tuning starts ordinary playback partway through a file. live: a channel ingested from a source. Empty, never null */
+            supported_modes: ("scheduled" | "live")[];
+            /**
+             * Format: int64
+             * @description How far behind live the acting profile may seek on a live channel; 0 means no timeshift, which is what a child profile and a profile with a maturity limit get whatever the server allows. It does not apply to scheduled channels
+             */
+            timeshift_window_seconds: number;
+        };
+        TVChannel: {
+            /** @description Short station name, when the channel has one */
+            callsign?: string;
+            /**
+             * @description The channel's color, when an administrator gave it one: a name, drawn by each client from its own theme, for the channel's tile, its monogram when it has no logo, and accents. Treat a name the client does not know as absent
+             * @enum {string}
+             */
+            color?: "red" | "orange" | "amber" | "green" | "teal" | "cyan" | "blue" | "indigo" | "purple" | "pink" | "slate";
+            /** @description The channel's own content rating, when it has one */
+            content_rating?: string;
+            /** @description Whether the acting profile marked the channel as a favorite */
+            favorite: boolean;
+            /**
+             * @description The group the channel's source puts it in, as listTVGroups names it; data, not translated. Absent when it is in none, and on every scheduled channel
+             * @example News
+             */
+            group?: string;
+            /**
+             * @description The channel's identity. Key favorites, the last channel and caches by it. favorite and listed are the acting profile's, so a cached channel belongs to the profile it was read for
+             * @example 1
+             */
+            id: string;
+            /** @description False when the profile hid every collection that shows the channel, and on a live channel where the profile's limits allow neither what is on nor any program its guide lists: the channel list and the guide leave it out, and it still reads and tunes by id */
+            listed: boolean;
+            /**
+             * @description What a live source's logo's art is, as this server judged it when it rendered the logo: light art on a clear ground goes on a dark plate, dark art on a light one. Absent when the logo brings its own ground, is neither, is an uploaded logo, or has not been rendered yet; a client may then judge it from the logo's pixels where it can read them
+             * @enum {string}
+             */
+            logo_tone?: "light" | "dark";
+            /**
+             * Format: uri-reference
+             * @description The channel's logo: the one an administrator uploaded, a WebP image at most 300 pixels wide; else, on a live channel, the logo its source names, which this server fetches, keeps and serves itself (getTVChannelLogo: WebP, a w query parameter picks 64, 128 or 256 pixels, 256 by default; the first request may answer 503 with Retry-After while the server fetches it). Either way transparency is kept, so draw it on a ground that suits both dark and light art. Signed, short-lived, like catalog artwork: read it again with the channel rather than storing it. Absent when the channel has none or its logo could not be had; draw the channel's number or the first letters of its name on its color instead
+             */
+            logo_url?: string;
+            /** @description Present exactly on a list read with q: what the search found the channel by */
+            matched?: components["schemas"]["TVSearchMatch"];
+            /**
+             * @description How the channel plays. scheduled: the server lays library files on a timeline and tuning starts ordinary playback partway through a file. live: a channel ingested from a source
+             * @enum {string}
+             */
+            mode: "scheduled" | "live";
+            /**
+             * @description Display name; data, not translated
+             * @example Movies
+             */
+            name: string;
+            /**
+             * @description Display number such as 5 or 5.1, when the channel has one. Not unique and never a key
+             * @example 5.1
+             */
+            number?: string;
+            /** @description How the player draws on_screen_logo_url over a scheduled channel's picture. Absent when it draws none: the administrator turned it off, or the channel has no image to draw. The tv.on_screen_logos setting of the profile or its device turns it off for a viewer */
+            on_screen_logo?: components["schemas"]["TVOnScreenLogo"];
+            /**
+             * Format: uri-reference
+             * @description The image to draw as on_screen_logo says, present exactly with it: one an administrator uploaded for that, at most 500 pixels wide, else the channel's logo. Signed and short-lived as logo_url is
+             */
+            on_screen_logo_url?: string;
+            /** @description The administrator's tags; empty, never null */
+            tags: string[];
+            /**
+             * @description Present on a live channel no viewer can play now. unsupported: the server found its stream to be of a kind it cannot play, as startTVLiveSession answers with 422 tv_unsupported_source. The channel stays in every list, and the member goes away when the server forgets or changes that finding: after 24 hours, when a refresh finds the channel's entry changed, or when an administrator refreshes its source. Mark the channel; do not hide it. A client that meets a value it does not know treats the channel as unplayable for a reason it cannot name
+             * @enum {string}
+             */
+            unplayable?: "unsupported";
+        };
+        TVChannelList: {
+            /** @description The page's items; empty, never null */
+            items: components["schemas"]["TVChannel"][];
+            /** @description Opaque revision of the acting profile's lineup. It changes when anything the profile sees of its channels and collections changes, and says nothing about another profile's */
+            lineup_revision: string;
+            /** @description Cursor state; absent for bounded unpaginated collections */
+            page?: components["schemas"]["PageInfo"];
+            /** @description Always present in this server's answers. Where this page sits in the list of channels the query lists, how long that list is, and the cursor of the page before it. A read of one channel (channel_id) is a list of that channel alone */
+            position?: components["schemas"]["TVListPosition"];
+            /** @description True when the program index was not ready and only channel names, call signs and numbers were searched. Refresh the search to include programs. */
+            search_partial?: boolean;
+            /** @description With q or program_kind, identifies the program matches for this query and lineup. A cursor is refused if that order changes. Start again if pages opened with offset disagree. */
+            search_revision?: string;
+        };
+        TVClientCapabilities: {
+            /** @description HDR video the player shows, or brings down to SDR itself, on the output it plays to now: hdr10, hlg. Absent or empty for SDR alone: an HEVC channel in HDR is then converted to SDR for it. A value the server does not know is ignored, never refused. A server whose TV capability does not say live_hevc refuses this member. Do not declare a range the player cannot open: AVPlayer refuses one its output does not have. When the output changes, start the channel again with what it shows then */
+            dynamic_ranges?: string[];
+            /**
+             * Format: int64
+             * @description Most bits a second the player or its connection takes; 0 or absent for no limit. An HEVC channel measured above it is converted for it
+             */
+            max_bitrate?: number;
+            /** Format: int64 */
+            max_height?: number;
+            /**
+             * Format: int64
+             * @description Widest video the player takes; 0 or absent for no limit. A wider HEVC channel is converted for it
+             */
+            max_width?: number;
+            /** @description Video the player also decodes. Declare hevc only when this player, on this device, plays HEVC Main and Main 10 in HLS with fragmented MP4 segments (hvc1), and only to a server whose TV capability says live_hevc. dynamic_ranges says whether HDR is among it */
+            video_codecs?: "hevc"[];
+        };
+        TVCollection: {
+            /**
+             * Format: int64
+             * @description How many of the collection's channels the profile sees; never 0
+             * @example 24
+             */
+            channel_count: number;
+            /** @description The collection's channels the profile sees, in the collection's order. Empty for a collection that keeps source groups in sync, which can hold tens of thousands: read its channels with collection_id on the channel list, the guide or On Now, and its size in channel_count */
+            channel_ids: string[];
+            /** @description The acting profile hid this collection from its own lists. Only a list asked for with include_hidden holds such a collection; showTVCollection takes the mark back */
+            hidden: boolean;
+            /**
+             * @description Opaque identifier
+             * @example 1
+             */
+            id: string;
+            /**
+             * @description Display name; data, not translated
+             * @example Movies
+             */
+            name: string;
+        };
+        TVCollectionList: {
+            /** @description The page's items; empty, never null */
+            items: components["schemas"]["TVCollection"][];
+            /** @description Opaque revision of the acting profile's lineup, as on the channel list and the guide */
+            lineup_revision: string;
+            /** @description Cursor state; absent for bounded unpaginated collections */
+            page?: components["schemas"]["PageInfo"];
+            /**
+             * Format: int64
+             * @description How many of the channels the profile lists no collection it is shown holds (hidden ones do not count as shown): what getTVOnNow lists with uncollected
+             * @example 120
+             */
+            uncollected_count: number;
+        };
+        TVGroup: {
+            /**
+             * Format: int64
+             * @description How many of the acting profile's listed channels are in the group: what listTVChannels answers for it
+             */
+            channel_count: number;
+            /**
+             * @description The group as the channels' sources name it: data, not translated, at most 200 characters, never empty. The same name from two sources is one group. Send it as group to listTVChannels, getTVGuide and getTVOnNow
+             * @example News
+             */
+            name: string;
+        };
+        TVGroupList: {
+            /** @description The page's items; empty, never null */
+            items: components["schemas"]["TVGroup"][];
+            /** @description Opaque revision of the acting profile's lineup, as on the channel list */
+            lineup_revision: string;
+            /** @description Cursor state; absent for bounded unpaginated collections */
+            page?: components["schemas"]["PageInfo"];
+        };
+        TVGuide: {
+            /**
+             * Format: date-time
+             * @description End of the window every row of this page covers, in UTC. Read it from every page: a page can report an earlier end than the page before it and than the end asked for. That happens only when one channel alone would pass the cell or size limit; that page and the pages after it stop there, and a new request starting at this end reads the rest
+             */
+            end: string;
+            /** @description The page's items; empty, never null */
+            items: components["schemas"]["TVGuideRow"][];
+            /** @description Opaque revision of the acting profile's lineup. A page whose revision differs from the page before it was cut from a different channel list; the cursor of the older one is refused */
+            lineup_revision: string;
+            /** @description Cursor state; absent for bounded unpaginated collections */
+            page?: components["schemas"]["PageInfo"];
+            /** @description Always present in this server's answers. Where this page sits in the list of channels the query lists, how long that list is, and the cursor of the page before it. A read of one channel (channel_id) is a list of that channel alone */
+            position?: components["schemas"]["TVListPosition"];
+            /** @description True when the program index was not ready and only channel names, call signs and numbers were searched. Refresh the search to include programs. */
+            search_partial?: boolean;
+            /** @description With q or program_kind, identifies the program matches for this query and lineup. A cursor is refused if that order changes. Start again if pages opened with offset disagree. */
+            search_revision?: string;
+            /**
+             * Format: date-time
+             * @description The server's clock when it answered, in UTC. A client places its now-line by this, corrected for its own clock, not by the device's time alone
+             */
+            server_time: string;
+            /**
+             * Format: date-time
+             * @description Start of the window every row of this page covers, in UTC
+             */
+            start: string;
+            /** @description With include=summary: what the catalog shows the acting profile of the items this page's programs play, keyed by program.media_item_id. An item several cells play is here once. Absent without include=summary, and when no program on the page has a summary. A program whose media_item_id has no entry has no summary: draw it from the program alone */
+            summaries?: {
+                [key: string]: components["schemas"]["TVProgramSummary"];
+            };
+            /**
+             * @description The IANA time zone the acting profile reads the guide in: its tv.timezone setting, UTC when it has none. Every instant in the response is UTC; render them in this zone
+             * @example Europe/Berlin
+             */
+            timezone: string;
+            /** @description What timezone's offset from UTC is at every instant of this page, for a client with no time zone database. Never empty, in time order. The first entry's from is start, or the start of the earliest program on the page when that is earlier; an entry follows for each change of the offset up to end, or to the end of the latest program on the page when that is later. An instant takes the last entry whose from is not after it. Most pages have one entry; one whose time crosses a daylight saving change has two */
+            utc_offsets: components["schemas"]["TVUTCOffset"][];
+        };
+        TVGuideBlock: {
+            /**
+             * Format: date-time
+             * @description When the last program of the run ends; this can be after the cell's own end
+             */
+            end_at: string;
+            /**
+             * Format: int64
+             * @description How many programs the run holds, all of them, whatever part of it the window shows
+             * @example 12
+             */
+            program_count: number;
+            /**
+             * Format: date-time
+             * @description When the first program of the run starts; this can be before the cell's own start
+             */
+            start_at: string;
+        };
+        TVGuideCell: {
+            /** @description Present exactly when status is block */
+            block?: components["schemas"]["TVGuideBlock"];
+            /**
+             * Format: date-time
+             * @description Where the cell ends: at most the window's end
+             */
+            end_at: string;
+            /** @description The slot, compact: no description, title and subtitle cut to 500 characters, rating to 64, and at most 20 categories of 100 characters each. Present exactly when status is program */
+            program?: components["schemas"]["TVProgram"];
+            /**
+             * @description Present exactly when status is unavailable. no_program: nothing is scheduled, the scheduled file is gone, or the profile may not play it; the three are not told apart
+             * @enum {string}
+             */
+            reason?: "no_program";
+            /**
+             * Format: date-time
+             * @description Where the cell starts: the window's start, or the end of the cell before it
+             */
+            start_at: string;
+            /**
+             * @description program: the profile may play what is on, and program holds it. block: a run of two or more short programs the profile may play, shown as one entry, and block holds its span and count; treat a status the client does not know as unavailable. A live channel's time with no guide listing is a program with listing none, one cell however long it lasts. unavailable: nothing the profile can play, with no title, id or artwork; reason says which kind
+             * @enum {string}
+             */
+            status: "program" | "block" | "unavailable";
+        };
+        TVGuideRow: {
+            /** @description The row's cells in time order; never empty */
+            cells: components["schemas"]["TVGuideCell"][];
+            /** @description The channel, compact: name cut to 500 characters, number, callsign and content_rating to 64, and at most 20 tags of 100 characters each */
+            channel: components["schemas"]["TVChannel"];
+        };
+        TVHomeRow: {
+            /** @description The Home section (an id as getHomeLayout names it) the row stands right after; null for the top. Without editing, always a section the profile is shown: a row after one it hid stands after the nearest shown section before it, and a row after one that is gone stands at the top. With editing, the section it was put after, hidden or not, while that section is still on the page */
+            after: string | null;
+            /** @description False for a row of the profile's own whose channels it is not shown now (live TV off, or a collection or group it is not shown); only with editing, and Home leaves it out */
+            available: boolean;
+            /** @description The collection, for the collection source */
+            collection_id?: string;
+            /** @description The group as listTVGroups names it, for the group source */
+            group?: string;
+            /** @description The profile hid this row; only with editing */
+            hidden: boolean;
+            /** @example 4f2a7c1e-0d6b-4e8f-9a51-3b2c7d9e1f00 */
+            id: string;
+            /**
+             * Format: int64
+             * @description The most channels the row shows
+             * @example 20
+             */
+            item_limit: number;
+            /** @description The profile added the row; otherwise it is the administrator's */
+            own: boolean;
+            /**
+             * @description Where the row's channels come from: the profile's favorites, one TV collection, or one group
+             * @enum {string}
+             */
+            source: "favorites" | "collection" | "group";
+            /**
+             * @description The row's title; empty for the client's own name for an On Now row
+             * @example News now
+             */
+            title: string;
+        };
+        TVHomeRowList: {
+            /** @description The page's items; empty, never null */
+            items: components["schemas"]["TVHomeRow"][];
+            /** @description Cursor state; absent for bounded unpaginated collections */
+            page?: components["schemas"]["PageInfo"];
+        };
+        TVListPosition: {
+            /**
+             * Format: int64
+             * @description Where in the list this page starts, counting from 0: the offset asked for, past total for a page opened past the list's end
+             */
+            offset: number;
+            /**
+             * @description Opaque cursor for the page that ends where this one starts (or, for a page opened past the list's end, the list's last page), sent as cursor with the same query; limit may differ, and that page is as long as limit or the list's start allows. Absent when this page starts the list
+             * @example eyJvIjoyNSwiYiI6dHJ1ZX0
+             */
+            previous_cursor?: string;
+            /**
+             * Format: int64
+             * @description How many channels the query lists in all: for a search, how many it keeps
+             */
+            total: number;
+        };
+        TVLiveAudioPlan: {
+            /** @enum {string} */
+            action: "copy" | "transcode" | "none";
+            /** Format: int64 */
+            channels?: number;
+            /** @description What the player receives: aac */
+            codec?: string;
+        };
+        TVLiveHeartbeat: {
+            /** @description Whether the player is paused. A paused session still holds its place and its stream, until it has been paused longer than its window reaches back, or for 30 minutes with no window: it then ends as expired */
+            is_paused: boolean;
+            /**
+             * Format: int64
+             * @description How often the picture stopped to wait for more video since the session began, in all: not since the last heartbeat. Starting a channel, a pause and the viewer's own seek are none. Send it, and stalled_ms, only to a server whose TV capability says live_stall_reports: an older one refuses them
+             */
+            stall_count?: number;
+            /**
+             * Format: int64
+             * @description How long it stood still for that since the session began, in all, in milliseconds
+             */
+            stalled_ms?: number;
+        };
+        TVLiveInventory: {
+            /** @description In-band caption services the playlist declares, such as CC1 or SERVICE1; empty, never null */
+            captions: string[];
+        };
+        TVLiveReplan: {
+            /**
+             * Format: date-time
+             * @description RFC 3339 instant in UTC with millisecond precision
+             */
+            at: string;
+            /**
+             * @description The method before the change
+             * @enum {string}
+             */
+            from: "copy" | "direct_stream" | "transcode";
+            /**
+             * @description copy_unsafe: the copy met video it cannot pass through (value says what). too_slow: the server could not convert the channel as fast as it came, and makes a smaller picture. stream_changed: the stream came back or changed unlike its plan
+             * @enum {string}
+             */
+            reason: "copy_unsafe" | "too_slow" | "stream_changed";
+            value?: string;
+        };
+        TVLiveSession: {
+            /**
+             * @description Opaque identifier
+             * @example 1
+             */
+            channel_id: string;
+            /**
+             * @description Present when state is ended. After ingest_ended, upstream_lost or server_stopping a client may ask for a new session; after the others it shows why. stopped_by_admin: an administrator stopped the channel's stream; the viewer may start it again by hand, but a client does not on its own. outranked: the channel's source was full and its connection went to a stream that ranks above every viewer of this one (reserved before conditional, then the higher live stream priority); the viewer may start the channel again by hand, but a client does not on its own. repeating_clip: the channel's stream failed while its source looked to be sending a short clip in a loop, which usually means the account behind it has expired or is at its connection limit (a stream that keeps playing is never ended for this); the channel rests a while, and a client does not start it again on its own. expired: the player sent no heartbeat and fetched no media for 45 seconds, or stayed paused longer than the session's window reaches back (30 minutes with no window). A client shows a reason it does not know as the stream having ended
+             * @enum {string}
+             */
+            end_reason?: "stopped" | "expired" | "replaced" | "access_changed" | "profile_changed" | "signed_out" | "source_changed" | "upstream_lost" | "ingest_ended" | "unsupported_source" | "server_stopping" | "stopped_by_admin" | "repeating_clip" | "outranked";
+            /**
+             * Format: date-time
+             * @description When the session expires unless a heartbeat or a media fetch extends it
+             */
+            expires_at: string;
+            /**
+             * Format: int64
+             * @description How often to send heartbeatTVLiveSession
+             * @example 15
+             */
+            heartbeat_interval_seconds: number;
+            /**
+             * @description Opaque identifier
+             * @example 1
+             */
+            id: string;
+            inventory: components["schemas"]["TVLiveInventory"];
+            /**
+             * Format: int64
+             * @description How many seconds behind live to start: the number the playlist gives in EXT-X-START, on a source that sends unevenly and for a viewer who asked for extra buffer (the tv.live_buffer_seconds setting, which the server applies when a session starts). Only for a player that sets its own start position and so overrides the playlist; every other player follows the playlist and ignores this. Read it once state is ready, before loading the playlist. Absent for a source that sends evenly and no extra buffer
+             */
+            live_offset_seconds?: number;
+            /**
+             * Format: uri-reference
+             * @description The session's HLS master playlist. The path carries the session's grant, so the player needs no header and every address in the playlists is relative to it. Start where the playlist says (EXT-X-START, or the hold-back it gives) and set no distance from live of your own: the server measures how evenly the source sends. It is a bearer address: never log it. Empty once the session has ended
+             */
+            master_url: string;
+            /** @enum {string} */
+            mode: "live";
+            /** @description What the server does with the channel's stream and why, and how it has run for this session: for the player's playback information. Absent until the channel has a rendition. For display; a client decides nothing from it */
+            playback?: components["schemas"]["TVLiveSessionPlayback"];
+            /** @description Present on an ended session whose start was refused after startTVLiveSession answered it as starting: the problem that call would have answered. Handle it as that problem. Absent on a session that ended in any other way */
+            refusal?: components["schemas"]["TVLiveSessionRefusal"];
+            /**
+             * @description starting: the channel is being opened; read the session every second or so until it is ready or ended. The master playlist answers 503 with Retry-After until then. reconnecting: the source dropped and is being redialed; the playlist stops growing. ended: see end_reason
+             * @enum {string}
+             */
+            state: "starting" | "ready" | "reconnecting" | "ended";
+            /**
+             * Format: int64
+             * @description How far behind live this session may seek: the smallest of the server's window, the profile's, and what was asked for. 0 means the live edge only
+             */
+            timeshift_window_seconds: number;
+            /**
+             * Format: date-time
+             * @description The earliest instant the session can play now. Absent until the first segment exists
+             */
+            window_start?: string;
+        };
+        TVLiveSessionHealth: {
+            /**
+             * Format: double
+             * @description Frames a second a transcode makes now; absent for a copy
+             */
+            encoder_fps?: number;
+            /**
+             * Format: int64
+             * @description What the player receives, over the newest segments
+             */
+            output_bitrate_kbps?: number;
+            /**
+             * Format: int64
+             * @description Times the source was dialed again since this session joined
+             */
+            reconnects: number;
+            /**
+             * Format: int64
+             * @description Times the stream was set up anew since this session joined; each makes the player load it again
+             */
+            restarts: number;
+            /**
+             * Format: double
+             * @description Media made per second of real time now: 1 keeps pace. Absent until measured
+             */
+            speed?: number;
+        };
+        TVLiveSessionPlayback: {
+            audio: components["schemas"]["TVLiveAudioPlan"];
+            health: components["schemas"]["TVLiveSessionHealth"];
+            /**
+             * Format: date-time
+             * @description RFC 3339 instant in UTC with millisecond precision
+             */
+            measured_at: string;
+            /**
+             * @description copy: the stream as it came. direct_stream: its video as it came, its audio converted. transcode: its video made anew
+             * @enum {string}
+             */
+            method: "copy" | "direct_stream" | "transcode";
+            /** @description Why the stream is changed, video first; empty, never null, for a copy */
+            reasons: components["schemas"]["TVLiveSessionReason"][];
+            /** @description Present when the server changed the plan while this session watched */
+            replanned?: components["schemas"]["TVLiveReplan"];
+            source: components["schemas"]["TVLiveSourceFacts"];
+            video: components["schemas"]["TVLiveVideoPlan"];
+        };
+        TVLiveSessionReason: {
+            /**
+             * @description As TVLivePlanReason's code. Clients ignore codes they do not know
+             * @enum {string}
+             */
+            code: "hevc_not_given" | "video_codec_not_h264" | "interlaced" | "bit_depth" | "chroma" | "too_large" | "reduced" | "too_slow" | "hdr" | "copy_unsafe" | "audio_codec" | "audio_profile" | "audio_channels" | "audio_gaps";
+            /** @description The fact behind it; unknown when the stream did not say */
+            value?: string;
+        };
+        TVLiveSessionRefusal: {
+            /**
+             * @description The problem's errors[0].code, when it has one: a stream limit's code, or repeating_clip
+             * @example conversion_off
+             */
+            code?: string;
+            /**
+             * Format: int64
+             * @description What is left of the problem's Retry-After. Absent when the refusal is final
+             */
+            retry_after_seconds?: number;
+            /**
+             * @description The slug that ends the problem's type: dependency_unavailable, permission_denied, tv_stream_limit_reached, tv_unsupported_source, tv_source_refused or tv_stream_stopped
+             * @example tv_stream_limit_reached
+             */
+            type: string;
+        };
+        TVLiveSessionStart: {
+            /** @description An id the client makes for this attempt. A repeat with the same attempt answers the session the first one made and takes no second slot, so a lost response is safe to retry. To try again after a refusal or an ended session, send a new one */
+            attempt_id: string;
+            client_capabilities: components["schemas"]["TVClientCapabilities"];
+            /** @description The server installation the client believes it is talking to, as startPlayback takes it. A mismatch answers 409 installation_changed */
+            installation_id: string;
+            /**
+             * Format: int64
+             * @description Ask for a shorter window than the profile is allowed, which keeps the playlist small on a device with little memory. Absent asks for all of it; 0 asks for the live edge only
+             */
+            max_timeshift_window_seconds?: number;
+            /** @description An id the client makes for one player on one device and keeps for the player's life. A player has one session: a new one ends the player's others, named in replace_session_id or not, and never another player's. Two players that show a picture at once, such as two browser tabs, need an id each */
+            player_instance_id: string;
+            /**
+             * @description The session the player shows, on another channel, which this request ends: a channel switch. Until the new one is ready, and when it is refused, that session goes on, unless its channel had to be given up before the new one could be opened, as when both are of one playlist source and nobody else watches it: then it has ended with replaced by the time the new one opens, whether that succeeds or not. After a refusal, read the old session
+             * @example 1
+             */
+            replace_session_id?: string;
+        };
+        TVLiveSourceFacts: {
+            /** Format: int64 */
+            audio_channels?: number;
+            /** @description aac, ac3, eac3, mp2 and the like; absent for a stream without audio */
+            audio_codec?: string;
+            /** @description The AAC profile when the stream says it */
+            audio_profile?: string;
+            /** Format: int64 */
+            audio_sample_rate?: number;
+            /** Format: int64 */
+            bit_depth?: number;
+            /**
+             * Format: int64
+             * @description Measured coming in, over the last seconds; absent until measured
+             */
+            bitrate_kbps?: number;
+            /** @description 4:2:0, 4:2:2 or 4:4:4 */
+            chroma?: string;
+            /**
+             * @description Absent for SDR, and when the stream did not say
+             * @enum {string}
+             */
+            dynamic_range?: "hdr10" | "hlg";
+            /** Format: double */
+            frame_rate?: number;
+            /** Format: int64 */
+            height?: number;
+            /**
+             * @description ts: a transport stream. hls: a playlist channel read from HLS segments. Absent when not known
+             * @enum {string}
+             */
+            input?: "ts" | "hls";
+            interlaced: boolean;
+            /** @description As FFmpeg names it: h264, hevc, mpeg2video */
+            video_codec?: string;
+            /**
+             * Format: int64
+             * @description H.264 or HEVC level times ten: 40 for 4.0
+             */
+            video_level?: number;
+            /** @description high, main, main10, baseline and the like */
+            video_profile?: string;
+            /** Format: int64 */
+            width?: number;
+        };
+        TVLiveVideoPlan: {
+            /** @enum {string} */
+            action: "copy" | "transcode";
+            /** @description What the player receives: h264, or hevc for a copy of an HEVC channel */
+            codec: string;
+            deinterlaced: boolean;
+            /** Format: double */
+            frame_rate?: number;
+            /** Format: int64 */
+            height?: number;
+            /** @description True when the picture was made smaller: to 1080p, or to 720p for 4K HEVC and for what the server was too slow to convert (too_slow) */
+            scaled: boolean;
+            /** Format: int64 */
+            width?: number;
+        };
+        TVOnNow: {
+            /** @description The page's items; empty, never null */
+            items: components["schemas"]["TVOnNowItem"][];
+            /** @description Opaque revision of the acting profile's lineup, as on the channel list and the guide. The cursor of a page with an older one is refused */
+            lineup_revision: string;
+            /** @description Cursor state; absent for bounded unpaginated collections */
+            page?: components["schemas"]["PageInfo"];
+            /** @description Always present in this server's answers. Where this page sits in the list of channels the query lists, how long that list is, and the cursor of the page before it. A read of one channel (channel_id) is a list of that channel alone */
+            position?: components["schemas"]["TVListPosition"];
+            /** @description True when the program index was not ready and only channel names, call signs and numbers were searched. Refresh the search to include programs. */
+            search_partial?: boolean;
+            /** @description With q or program_kind, identifies the program matches for this query and lineup. A cursor is refused if that order changes. Start again if pages opened with offset disagree. */
+            search_revision?: string;
+            /**
+             * Format: date-time
+             * @description The instant every item of this page is for, on the server's clock, in UTC. A cursor carries it, so every page of one read is for the same instant: on a page read with a cursor it is the first page's instant, up to five minutes old, not the clock at the answer
+             */
+            server_time: string;
+            /**
+             * @description The IANA time zone the acting profile reads TV times in, as on the guide
+             * @example Europe/Berlin
+             */
+            timezone: string;
+            /** @description What timezone's offset from UTC is at every instant of this page, as on the guide: from the earliest program start on the page, or server_time when that is earlier, to the latest program end. Never empty */
+            utc_offsets: components["schemas"]["TVUTCOffset"][];
+        };
+        TVOnNowItem: {
+            /** @description The channel, compact, as a guide row carries it */
+            channel: components["schemas"]["TVChannel"];
+            /** @description The next slot the profile may play, never one with program.listing none, among the ten slots that follow the one on air. It need not start where now ends. Absent when none of those is playable or nothing is scheduled; getTVGuide with channel_id reads further ahead */
+            next?: components["schemas"]["TVOnNowProgram"];
+            /** @description What is on air at server_time, when the profile may play it: exactly the slot tuneTVChannel would answer on_air with, or for a live channel (channel.mode live) the program tuneTVChannel answers session_required with, which has no summary. Draw progress from program.start_at, program.end_at and server_time. On a live channel with no guide listing now, program.listing is none. Absent when there is nothing to play; reason says why */
+            now?: components["schemas"]["TVOnNowProgram"];
+            /**
+             * @description Present exactly when now is absent, as tuneTVChannel answers it. no_program: nothing is scheduled now, the scheduled file is gone, or the profile may not play it; the three are not told apart
+             * @enum {string}
+             */
+            reason?: "no_program";
+            /** @description With upcoming=N: the first N programs the profile may play among the ten slots that follow the one on air, in time order, each as next is and the first of them equal to next. A shorter list is the start of a longer one. Single programs with their own start_at and end_at, never blocks, whatever the channel's guide shows. A program the profile may not play is left out, so two neighbors need not follow one another in time, and the list is shorter than N when fewer than N of those ten slots are playable. Absent without the parameter, and when none of the ten is playable */
+            upcoming?: components["schemas"]["TVOnNowProgram"][];
+        };
+        TVOnNowProgram: {
+            /** @description The slot, compact, as a guide cell carries it, with media_item_id. Its start_at and end_at are the slot's own */
+            program: components["schemas"]["TVProgram"];
+            /** @description The catalog item the slot plays. Absent for a slot that plays no catalog item */
+            summary?: components["schemas"]["TVProgramSummary"];
+        };
+        TVOnScreenLogo: {
+            /**
+             * @description What the corner is of. picture: the video as the player fits it, inside any bars the player adds. screen: the whole player
+             * @enum {string}
+             */
+            anchor: "picture" | "screen";
+            /** @description Keep the logo off during the file's intro, recap, credits and preview markers. One due then comes up when they end */
+            avoid_credits: boolean;
+            /**
+             * @description A corner as seen, the same in a right-to-left language
+             * @enum {string}
+             */
+            corner: "top_left" | "top_right" | "bottom_left" | "bottom_right";
+            /** @description Always true in a viewer's channel, which has no on_screen_logo otherwise */
+            enabled: boolean;
+            /**
+             * Format: int64
+             * @description How often the logo comes up, in seconds of the program from its start: by the position of the picture, not the clock. 0 keeps it up; otherwise at least 30
+             * @example 900
+             */
+            every_seconds: number;
+            /**
+             * Format: int64
+             * @description The space to the left or right edge, whichever corner names, in percent of that same width
+             * @example 4
+             */
+            margin_x_percent: number;
+            /**
+             * Format: int64
+             * @description The space to the top or bottom edge, also in percent of the width: equal numbers are equal distances
+             * @example 4
+             */
+            margin_y_percent: number;
+            /**
+             * Format: int64
+             * @example 60
+             */
+            opacity_percent: number;
+            /** @description Also show the logo once, for show_seconds, each time the viewer tunes to the channel, as soon as it can be seen. The next program on the same channel is not a new tune. No effect when every_seconds is 0 */
+            show_on_tune: boolean;
+            /**
+             * Format: int64
+             * @description How long it stays each time; less than every_seconds. No effect when every_seconds is 0
+             * @example 20
+             */
+            show_seconds: number;
+            /**
+             * @description color: the logo as it is. white: every pixel white, its transparency kept
+             * @enum {string}
+             */
+            style: "color" | "white";
+            /**
+             * Format: int64
+             * @description The logo's width, in percent of the width of what anchor names. A client also keeps its height within the same length
+             * @example 9
+             */
+            width_percent: number;
+        };
+        TVProgram: {
+            /** @description Genres; empty, never null */
+            categories: string[];
+            /**
+             * @description Opaque identifier
+             * @example 1
+             */
+            channel_id: string;
+            /** @description Only on getTVProgram, for a live channel's slot: the people its guide credits, in the guide's order, at most 10 */
+            credits?: components["schemas"]["TVProgramCredit"][];
+            /** @description Only on getTVProgram, and only when the slot stores one. A scheduled slot stores none: take media_item_id from this response and read that item's description from the catalog */
+            description?: string;
+            /**
+             * Format: date-time
+             * @description When the slot ends; in a guide cell this can be after the cell's own end
+             */
+            end_at: string;
+            /** Format: int64 */
+            episode_number?: number;
+            /**
+             * @description Opaque identifier
+             * @example 1
+             */
+            id: string;
+            /**
+             * Format: uri-reference
+             * @description A live channel's slot only: the URL of the image its guide names for the program (a still or a poster), served by getTVProgramImage. Follow it; never build it. Signed for this response; absent when the guide names none. Draw the program without it while it answers 404 or 503
+             */
+            image_url?: string;
+            /** @description Whether guide data marks the slot as a live broadcast */
+            is_live: boolean;
+            /** @description Whether guide data marks the slot as a first airing */
+            is_new: boolean;
+            /** @description Whether guide data marks the slot as a premiere: a film's or a series' first showing, on this channel or anywhere. Absent when not */
+            is_premiere?: boolean;
+            /**
+             * @description What the program is, for coloring a guide and naming a program's type. From the library item a scheduled channel plays, a live channel's guide categories, the kind an administrator set for the channel, or else inferred. Absent when the server cannot tell; more values can be added, and a client treats one it does not know as absent
+             * @enum {string}
+             */
+            kind?: "movie" | "series" | "sports" | "news" | "kids" | "music" | "documentary" | "shopping";
+            /** @description Whether the server worked kind out, from an episode number, the guide's texts and times or the channel's group or name, because nothing states it. Absent when not */
+            kind_inferred?: boolean;
+            /** @description Only on getTVProgram, for a live channel's slot: the language its guide gives for the program, as the guide writes it: usually an ISO 639-1 code or a BCP 47 tag ("en", "pt-BR"), sometimes a language's name; not validated, data, not translated */
+            language?: string;
+            /**
+             * @description Absent for a program. none: a live channel's time that no guide listing covers. The channel plays as always, and the client says there are no listings. The time between two listed programs is one slot, however long it is, so a client merges nothing. Only a guide cell, getTVProgram, tuneTVChannel and getTVOnNow's now carry one; getTVOnNow's next and upcoming never do. Treat a value the client does not know as absent
+             * @enum {string}
+             */
+            listing?: "none";
+            /**
+             * @description For a slot of a scheduled channel: the catalog item it plays, an episode or a movie. On getTVProgram, on getTVOnNow, and in a guide read with include=summary, where it is the key of the slot's entry in summaries; a guide read without it leaves the member out. The catalog's item routes give the item's full description and artwork for the acting profile. tuneTVChannel answers the same value for the slot on air, beside file_id
+             * @example 1
+             */
+            media_item_id?: string;
+            /** @description The slot's content rating, when it has one */
+            rating?: string;
+            /** Format: int64 */
+            season_number?: number;
+            /**
+             * @description A live channel's slot only: the rating its guide gives, as a score out of a scale ("7.5/10", "3.5/5") or a bare number up to 10, written without spaces or trailing zeros; a guide's rating in any other form is left out
+             * @example 7.5/10
+             */
+            star_rating?: string;
+            /**
+             * Format: date-time
+             * @description When the slot starts; in a guide cell this can be before the cell's own start
+             */
+            start_at: string;
+            /** @description An episode's title, when the slot is an episode with one */
+            subtitle?: string;
+            /** @description The movie's or the series' title; data, not translated. With listing none it is the channel's name, for a client that does not read listing */
+            title: string;
+            /**
+             * Format: int64
+             * @description The release year. For a live channel's slot, the year its guide gives, on every read. For a scheduled slot, only on tuneTVChannel: the year of the item on air, the movie's or an episode's series', as the catalog shows it to the acting profile; the guide and getTVOnNow carry a scheduled slot's year in its summary instead. Absent when there is none
+             * @example 1995
+             */
+            year?: number;
+        };
+        TVProgramCredit: {
+            /** @description Data, not translated */
+            name: string;
+            /**
+             * @description What the guide credits them as
+             * @enum {string}
+             */
+            role: "director" | "actor" | "writer" | "adapter" | "producer" | "composer" | "editor" | "presenter" | "commentator" | "guest";
+        };
+        TVProgramSummary: {
+            /** @description On an episode: whether backdrop_url is the episode's own still. False when it is the series backdrop */
+            backdrop_is_episode_still?: boolean;
+            /** @description ThumbHash of the image backdrop_url names */
+            backdrop_thumbhash?: string;
+            /**
+             * Format: uri-reference
+             * @description A 16:9 image: the movie's backdrop, or the episode's still when it has one and its series' backdrop otherwise. Sized by backdrop_width or image_size. Presigned, short-lived
+             */
+            backdrop_url?: string;
+            /**
+             * @description The movie's content rating, or the series'
+             * @example R
+             */
+            content_rating?: string;
+            /**
+             * Format: int64
+             * @description An episode's number in its season
+             */
+            episode_number?: number;
+            /** @description The first four genres of the movie or the series; empty, never null */
+            genres: string[];
+            /**
+             * Format: uri-reference
+             * @description The title's clear logo: the movie's, or the series'. Sized by logo_width or image_size. Presigned, short-lived
+             */
+            logo_url?: string;
+            /**
+             * @description The catalog item: an episode or a movie. getCatalogItem reads it in full
+             * @example 1
+             */
+            media_item_id: string;
+            /** @description The item's description, cut to 280 characters. getCatalogItem carries it whole */
+            overview?: string;
+            /** @description ThumbHash of the poster */
+            poster_thumbhash?: string;
+            /**
+             * Format: uri-reference
+             * @description The movie's poster, or the series'. Sized by poster_width or image_size. Presigned, short-lived
+             */
+            poster_url?: string;
+            /**
+             * Format: int64
+             * @description The item's own runtime in minutes, as the catalog has it. The slot's length is its start_at and end_at
+             * @example 170
+             */
+            runtime?: number;
+            /**
+             * Format: int64
+             * @description An episode's season number
+             */
+            season_number?: number;
+            /**
+             * @description An episode's series
+             * @example 1
+             */
+            series_id?: string;
+            /** @description An episode's series title, cut to 500 characters. The heading of an episode's card */
+            series_title?: string;
+            /** @description The item's own title, in the profile's metadata language: the movie's, or the episode's, which can be empty. Cut to 500 characters */
+            title: string;
+            /** @enum {string} */
+            type: "movie" | "episode";
+            /**
+             * Format: int64
+             * @description Release year: the movie's, or the series'
+             * @example 1995
+             */
+            year?: number;
+        };
+        TVSearchMatch: {
+            /**
+             * @description channel: its name, call sign or number. program: the title of what it has on air. upcoming: the title of a program that starts within the next 24 hours. A channel is in the list once, by the first of these that finds it: every channel found by channel comes before every one found by program, and those before every one found by upcoming, which are in order of when their program starts. A client that meets a value it does not know shows the channel without the reason
+             * @enum {string}
+             */
+            by: "channel" | "program" | "upcoming";
+            /**
+             * Format: date-time
+             * @description With by program or upcoming: when that program ends
+             */
+            program_end_at?: string;
+            /**
+             * @description With by program or upcoming: the program the search found, as getTVProgram reads it. With upcoming it is the channel's soonest program that answers the search
+             * @example 1
+             */
+            program_id?: string;
+            /**
+             * Format: date-time
+             * @description With by program or upcoming: when that program starts
+             */
+            program_start_at?: string;
+            /**
+             * @description With by program or upcoming: the title of the program the search found, as the acting profile may see it; data, not translated. Show it under the channel's name: it says why the channel is in the list. Absent with by channel
+             * @example Morning News
+             */
+            program_title?: string;
+        };
+        TVTune: {
+            /**
+             * @description The library file the channel is playing. Start it, or a single-file version of the same edition within 5 seconds of its length, with startPlayback, sending start_position_seconds plus its length minus this file's, or 0 when that is negative, as start_position, progress_persistence client and origin tv. Playback start checks the profile's access to the file again
+             * @example 1
+             */
+            file_id?: string;
+            /** @description Opaque revision of the acting profile's lineup, as on the channel list and the guide */
+            lineup_revision: string;
+            /**
+             * @description The catalog item file_id is a file of, an episode or a movie: the value getTVProgram answers as media_item_id for program, so a client needs no program read before it starts playback or reads the item from the catalog. Present with file_id, under the same rule: only for a slot the profile may play
+             * @example 1
+             */
+            media_item_id?: string;
+            /**
+             * @description How the channel plays, as on the channel
+             * @enum {string}
+             */
+            mode: "scheduled" | "live";
+            /** @description The slot on air, compact, as a guide cell carries it */
+            program?: components["schemas"]["TVProgram"];
+            /**
+             * @description Present exactly when status is unavailable. no_program: nothing is scheduled, the scheduled file is gone, or the profile may not play what is on; the three are not told apart
+             * @enum {string}
+             */
+            reason?: "no_program";
+            /**
+             * Format: int64
+             * @description Tune again after this many seconds: at the end of the time with nothing to play, or after 300 seconds if that is sooner
+             */
+            retry_after_seconds?: number;
+            /**
+             * Format: date-time
+             * @description The instant the answer is for, on the server's clock. start_position_seconds is the channel's position at this instant: a client that starts playback later adds the time that passed
+             */
+            server_time: string;
+            /**
+             * Format: date-time
+             * @description When the slot ends. The slot after it starts at this instant: tune again then, and after a sleep or a reconnect
+             */
+            slot_end_at?: string;
+            /**
+             * Format: double
+             * @description How far into the file the channel is at server_time, in seconds
+             */
+            start_position_seconds?: number;
+            /**
+             * @description session_required: the channel is a live channel (mode live) the profile may watch now. It plays through startTVLiveSession, not a file; program is the program on air when the guide has one the profile may see, and no other member is present. on_air: the profile may play what is on, and file_id, media_item_id, start_position_seconds, slot_end_at and program are present. unavailable: there is nothing it can play now, on a live channel too when the profile's rating limit allows nothing on it, and reason and retry_after_seconds are present
+             * @enum {string}
+             */
+            status: "on_air" | "unavailable" | "session_required";
+        };
+        TVUTCOffset: {
+            /**
+             * Format: date-time
+             * @description The instant this offset applies from, in UTC, up to the next entry's from
+             */
+            from: string;
+            /**
+             * Format: int64
+             * @description Seconds to add to a UTC instant to get the wall-clock time in timezone; negative west of UTC
+             * @example 3600
+             */
+            utc_offset_seconds: number;
         };
         TasteProfile: {
             /** @description Empty, never null */
@@ -19034,6 +20195,1930 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getTVCapabilities: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional first precondition, evaluated before If-None-Match: a tag that does not match the current representation is 412 precondition_failed. */
+                "If-Match"?: string;
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    /** @description The weak, opaque validator of the representation; send it back in If-None-Match to revalidate. If-Match compares strongly and never matches a weak tag, so only If-Match: * passes. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVCapabilities"];
+                };
+            };
+            /** @description The representation named by If-None-Match is current; no body. */
+            304: {
+                headers: {
+                    /** @description The weak, opaque validator of the representation; send it back in If-None-Match to revalidate. If-Match compares strongly and never matches a weak tag, so only If-Match: * passes. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Acceptable */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    /** @description The weak, opaque validator of the representation; send it back in If-None-Match to revalidate. If-Match compares strongly and never matches a weak tag, so only If-Match: * passes. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listTVChannels: {
+        parameters: {
+            query?: {
+                /** @description Keep one collection's channels, in that collection's order */
+                collection_id?: string;
+                /** @description Keep the acting profile's favorites */
+                favorites_only?: boolean;
+                /** @description Keep the channels of this mode, as a channel's mode says it. The list is then of those channels alone: position.offset, position.total and offset count no other, and a cursor continues only the mode it was made with. Absent, it holds both */
+                mode?: "scheduled" | "live";
+                /** @description Keep the channels of one group, as listTVGroups names it, in lineup order (or the collection's order with collection_id). A name that is no group of the acting profile's keeps none */
+                group?: string;
+                /** @description Keep the channels whose program on air now is of this kind, as the program's kind says, whatever part of the guide is read. A channel comes and goes as its programs do, so search_revision is answered as with q: a cursor is refused once the list has changed */
+                program_kind?: "movie" | "series" | "sports" | "news" | "kids" | "music" | "documentary" | "shopping";
+                /** @description Keep the channels whose name or call sign holds every word of it, or whose number begins with a word, without regard to case, and with the accents of Latin, Greek and Cyrillic letters set aside ('cafe' finds 'Café'; a word of such accents alone is left out). Ranked: the channel whose number is the search (one word), then those whose name begins with it, then the rest; each in the list's own order, those that answer with the accents as typed first. After all of those, the channels whose program on air, as the profile may see it, has a title that holds every word of it; then those with such a program starting within the next 24 hours, soonest first (matched says which, with the title and times). Words after the eighth are ignored. Text with no words narrows nothing. Combines with collection_id, favorites_only and group */
+                q?: string;
+                /** @description Open the first page with this channel near its middle, as the player opens its list on the channel playing. A channel the list does not hold answers 404, whether or not it exists. Not with cursor or from_number */
+                around?: string;
+                /** @description Open the first page at the first channel whose number is this one or after it, for number entry: a channel with a lower number is before it, one with no number after. Past the last channel the page is the list's last. Needs lineup order: not with collection_id, q, cursor or around */
+                from_number?: string;
+                /** @description Open the first page at this place in the list the query names (collection_id, favorites_only, group and q applied; for a search, in its ranked order), counting from 0, as position.offset counts: for a client that knows position.total and jumps to a place in a long list. An offset at or past the list's end answers no channel, with position.offset as sent, position.total, and position.previous_cursor to the list's last page. Not with cursor, around or from_number, nor with channel_id on getTVGuide and getTVOnNow */
+                offset?: number;
+                /** @description Page size; default and maximum 500 */
+                limit?: number;
+                /** @description Opaque cursor from page.next_cursor or position.previous_cursor; absent for the first page */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVChannelList"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Acceptable */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    startTVLiveSession: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description App name; shown to administrators with the session and kept in the live history */
+                "X-Silo-Client"?: string;
+                /** @description Version paired with X-Silo-Client */
+                "X-Silo-Client-Version"?: string;
+                /** @description The client's stable device identifier (first 128 characters) */
+                "X-Silo-Device-Id"?: string;
+                /** @description The client's platform (first 40 characters) */
+                "X-Silo-Device-Platform"?: string;
+            };
+            path: {
+                /** @description A live channel's id */
+                channel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TVLiveSessionStart"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVLiveSession"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Acceptable */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Timeout */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    /** @description With conversion_too_slow alone: in how many seconds the viewer may try again. */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    tuneTVChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A channel id from the channel list or the guide */
+                channel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVTune"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Acceptable */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listTVCollections: {
+        parameters: {
+            query?: {
+                /** @description Also list the collections the acting profile hid itself, each with hidden true, so a client can offer to show them again. A hidden collection the profile would no longer be shown anyway is never listed */
+                include_hidden?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVCollectionList"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Acceptable */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    addTVFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A channel id from the channel list or the guide */
+                channel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Acceptable */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    removeTVFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A channel id from the channel list or the guide */
+                channel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Acceptable */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listTVGroups: {
+        parameters: {
+            query?: {
+                /** @description Page size; default and maximum 1000 */
+                limit?: number;
+                /** @description Opaque cursor from page.next_cursor; absent for the first page */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVGroupList"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Acceptable */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getTVGuide: {
+        parameters: {
+            query?: {
+                /** @description Keep one collection's channels, in that collection's order */
+                collection_id?: string;
+                /** @description Keep the acting profile's favorites */
+                favorites_only?: boolean;
+                /** @description Keep the channels of this mode, as a channel's mode says it. The list is then of those channels alone: position.offset, position.total and offset count no other, and a cursor continues only the mode it was made with. Absent, it holds both */
+                mode?: "scheduled" | "live";
+                /** @description Keep the channels of one group, as listTVGroups names it, in lineup order (or the collection's order with collection_id). A name that is no group of the acting profile's keeps none */
+                group?: string;
+                /** @description Keep the channels whose program on air now is of this kind, as the program's kind says, whatever part of the guide is read. A channel comes and goes as its programs do, so search_revision is answered as with q: a cursor is refused once the list has changed */
+                program_kind?: "movie" | "series" | "sports" | "news" | "kids" | "music" | "documentary" | "shopping";
+                /** @description Keep the channels whose name or call sign holds every word of it, or whose number begins with a word, without regard to case, and with the accents of Latin, Greek and Cyrillic letters set aside ('cafe' finds 'Café'; a word of such accents alone is left out). Ranked: the channel whose number is the search (one word), then those whose name begins with it, then the rest; each in the list's own order, those that answer with the accents as typed first. After all of those, the channels whose program on air, as the profile may see it, has a title that holds every word of it; then those with such a program starting within the next 24 hours, soonest first (matched says which, with the title and times). Words after the eighth are ignored. Text with no words narrows nothing. Combines with collection_id, favorites_only and group */
+                q?: string;
+                /** @description Open the first page with this channel near its middle, as the player opens its list on the channel playing. A channel the list does not hold answers 404, whether or not it exists. Not with cursor or from_number */
+                around?: string;
+                /** @description Open the first page at the first channel whose number is this one or after it, for number entry: a channel with a lower number is before it, one with no number after. Past the last channel the page is the list's last. Needs lineup order: not with collection_id, q, cursor or around */
+                from_number?: string;
+                /** @description Open the first page at this place in the list the query names (collection_id, favorites_only, group and q applied; for a search, in its ranked order), counting from 0, as position.offset counts: for a client that knows position.total and jumps to a place in a long list. An offset at or past the list's end answers no channel, with position.offset as sent, position.total, and position.previous_cursor to the list's last page. Not with cursor, around or from_number, nor with channel_id on getTVGuide and getTVOnNow */
+                offset?: number;
+                /** @description Read one channel's guide row instead of the listed channels, without paging the lineup. Any channel getTVChannel reads, one that is not listed included. The row merges blocks of short programs like any other, so its cell at the current instant can be a block that names no program: take what is playing and what is next from getTVOnNow with channel_id, which answers for a channel that is not listed too. A channel outside the acting profile's projection answers 404, as getTVChannel does. It cannot be sent with collection_id, favorites_only, mode, group, q, around, from_number or offset */
+                channel_id?: string;
+                /** @description Start of the window, in the years 1970 to 9999; the server's current time when absent */
+                start?: string;
+                /** @description End of the window, after start, at most 6 hours from it and in the years 1970 to 9999; 3 hours after start when absent */
+                end?: string;
+                /** @description Channels per page; default 25, maximum 50 */
+                limit?: number;
+                /** @description Opaque cursor from page.next_cursor (the page after) or position.previous_cursor (the page before), sent with the query that returned it. limit is not part of that query: a cursor is a position in the channel list, and the next page may ask for another limit */
+                cursor?: string;
+                /** @description Parts to add to the page. summary: each program carries media_item_id and the page carries summaries, a summary of each catalog item its programs play, with artwork sized by the image parameters. A page with summaries is larger, so it can hold fewer channels than one without */
+                include?: "summary"[];
+                /** @description Artwork size for every image in the response; absent picks each surface's default */
+                image_size?: "small" | "medium" | "large" | "original";
+                /** @description Width in device pixels the client draws poster_url at. Overrides image_size for posters: the narrowest cached size at least this wide, else the original */
+                poster_width?: number;
+                /** @description Width in device pixels the client draws backdrop_url and backdrop_urls at. Overrides image_size for backdrops */
+                backdrop_width?: number;
+                /** @description Width in device pixels the client draws logo_url at. Overrides image_size for logos */
+                logo_width?: number;
+                /** @description Width in device pixels the client draws an episode's or a local extra's still_url at. Overrides image_size for those stills */
+                still_width?: number;
+                /** @description Width in device pixels the client draws a cast or crew photo_url at. Overrides image_size for headshots */
+                photo_width?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVGuide"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Acceptable */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listTVHomeRows: {
+        parameters: {
+            query?: {
+                /** @description Answer the rows for the profile's Home editor: the administrator's rows it hid (hidden true), its own rows whose channels it is not shown now (available false), and each row's own section */
+                editing?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVHomeRowList"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Acceptable */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getTVOnNow: {
+        parameters: {
+            query?: {
+                /** @description Keep one collection's channels, in that collection's order */
+                collection_id?: string;
+                /** @description Keep the acting profile's favorites */
+                favorites_only?: boolean;
+                /** @description Keep the channels of this mode, as a channel's mode says it. The list is then of those channels alone: position.offset, position.total and offset count no other, and a cursor continues only the mode it was made with. Absent, it holds both */
+                mode?: "scheduled" | "live";
+                /** @description Keep the channels of one group, as listTVGroups names it, in lineup order (or the collection's order with collection_id). A name that is no group of the acting profile's keeps none */
+                group?: string;
+                /** @description Keep the channels whose program on air now is of this kind, as the program's kind says, whatever part of the guide is read. A channel comes and goes as its programs do, so search_revision is answered as with q: a cursor is refused once the list has changed */
+                program_kind?: "movie" | "series" | "sports" | "news" | "kids" | "music" | "documentary" | "shopping";
+                /** @description Keep the channels whose name or call sign holds every word of it, or whose number begins with a word, without regard to case, and with the accents of Latin, Greek and Cyrillic letters set aside ('cafe' finds 'Café'; a word of such accents alone is left out). Ranked: the channel whose number is the search (one word), then those whose name begins with it, then the rest; each in the list's own order, those that answer with the accents as typed first. After all of those, the channels whose program on air, as the profile may see it, has a title that holds every word of it; then those with such a program starting within the next 24 hours, soonest first (matched says which, with the title and times). Words after the eighth are ignored. Text with no words narrows nothing. Combines with collection_id, favorites_only and group */
+                q?: string;
+                /** @description Open the first page with this channel near its middle, as the player opens its list on the channel playing. A channel the list does not hold answers 404, whether or not it exists. Not with cursor or from_number */
+                around?: string;
+                /** @description Open the first page at the first channel whose number is this one or after it, for number entry: a channel with a lower number is before it, one with no number after. Past the last channel the page is the list's last. Needs lineup order: not with collection_id, q, cursor or around */
+                from_number?: string;
+                /** @description Open the first page at this place in the list the query names (collection_id, favorites_only, group and q applied; for a search, in its ranked order), counting from 0, as position.offset counts: for a client that knows position.total and jumps to a place in a long list. An offset at or past the list's end answers no channel, with position.offset as sent, position.total, and position.previous_cursor to the list's last page. Not with cursor, around or from_number, nor with channel_id on getTVGuide and getTVOnNow */
+                offset?: number;
+                /** @description Keep the listed channels that no collection the acting profile is shown holds, in lineup order: On Now's shelf of the channels in no collection, which listTVCollections counts in uncollected_count. Not with collection_id */
+                uncollected?: boolean;
+                /** @description Read one channel's item instead of the listed channels: what is playing on a channel and what follows, without reading the lineup. Any channel getTVChannel reads, one that is not listed included. The page holds that one item and has no further page. A channel outside the acting profile's projection answers 404, as getTVChannel does. It cannot be sent with collection_id, favorites_only, mode, uncollected, group, q, around, from_number or offset */
+                channel_id?: string;
+                /** @description How many programs after the one on air each item lists in upcoming; 0, the default, lists none */
+                upcoming?: number;
+                /** @description Channels per page; default 50, maximum 100 */
+                limit?: number;
+                /** @description Opaque cursor from page.next_cursor (the page after) or position.previous_cursor (the page before), sent with the query that returned it; limit is not part of that query and may differ from page to page. It is good for five minutes after its read's first page; after that it answers 400 invalid_cursor, and the client starts again from the first page */
+                cursor?: string;
+                /** @description Artwork size for every image in the response; absent picks each surface's default */
+                image_size?: "small" | "medium" | "large" | "original";
+                /** @description Width in device pixels the client draws poster_url at. Overrides image_size for posters: the narrowest cached size at least this wide, else the original */
+                poster_width?: number;
+                /** @description Width in device pixels the client draws backdrop_url and backdrop_urls at. Overrides image_size for backdrops */
+                backdrop_width?: number;
+                /** @description Width in device pixels the client draws logo_url at. Overrides image_size for logos */
+                logo_width?: number;
+                /** @description Width in device pixels the client draws an episode's or a local extra's still_url at. Overrides image_size for those stills */
+                still_width?: number;
+                /** @description Width in device pixels the client draws a cast or crew photo_url at. Overrides image_size for headshots */
+                photo_width?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVOnNow"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Acceptable */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getTVProgram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A program id from the guide */
+                program_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVProgram"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Acceptable */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getTVLiveSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A live session's id */
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVLiveSession"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Acceptable */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    stopTVLiveSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A live session's id */
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Acceptable */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    heartbeatTVLiveSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A live session's id */
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TVLiveHeartbeat"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVLiveSession"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Acceptable */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Timeout */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };
