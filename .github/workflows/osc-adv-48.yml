@@ -1,0 +1,42 @@
+name: OSC adv styles for Chromium 79
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  gaps:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        ref: ${{ inputs.target_ref }}
+        persist-credentials: false
+    - run: git rev-parse HEAD
+    - uses: ./.github/actions/setup
+    - name: Each gap through the real build
+      shell: bash
+      run: |
+        cp src/styles.css /tmp/styles.css
+        bad=0
+        try() { # want css
+          cp /tmp/styles.css src/styles.css; printf '\n%s\n' "$2" >> src/styles.css
+          npx vite build > /tmp/build.log 2>&1 || { cat /tmp/build.log; bad=1; }
+          node scripts/third-party-notices.mjs --out dist/THIRD_PARTY_NOTICES.txt > /dev/null 2>&1
+          if out=$(npm run -s check:bundle 2>&1); then got=pass; else got=fail; fi
+          echo "want $1 got $got | $2"; echo "$out" | sed 's/^/      /'
+          [ "$1" = "$got" ] || bad=1
+        }
+        try pass ''
+        try pass '.osc-a :is(.osc-b, .osc-c) { inset: 0; color: red; }'
+        try fail '.osc-a { aspect-ratio: 16 / 9; }'
+        try fail '.osc-a { inset: var(--osc) 0 0; }'
+        try fail '.osc-a:where(.osc-b) { color: red; }'
+        try fail '.osc-a:focus-visible { color: red; }'
+        try fail '.osc-a:has(.osc-b) { color: red; }'
+        try fail ':is(.osc-a .osc-b, .osc-c) .osc-d { color: red; }'
+        exit $bad
