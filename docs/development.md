@@ -147,12 +147,22 @@ Before a phase ends, its flows are also tested on a real TV, with direct play an
   - The files are split into 24 shards that run in parallel and are merged into one report. Results are cached, so a weekly run only re-tests code or tests that changed.
   - The first full run (2026-11-11) scored 79.3 % over 15,215 mutants. The workflow fails when the merged score drops below the baseline of 77 % (`MUTATION_BREAK`).
   - One pitfall: Stryker credits a mutant only to tests that run the code inside a test. A unit built once in a `describe` body leaves its mutants uncaught, even when the tests check its values.
-- **GitHub Pages** ([`.github/workflows/pages.yml`](../.github/workflows/pages.yml)) publishes the results after each CI run on `main` and each mutation run:
+- **GitHub Pages** ([`.github/workflows/pages.yml`](../.github/workflows/pages.yml)) publishes the site after each CI run on `main`, each mutation run and each push to `main` that changes the wiki:
+  - the [user guide](https://thazzr.github.io/chute/) at the site's root, built from `wiki/` (see *The user guide* below);
   - the [test results card](https://thazzr.github.io/chute/status/test-results-dark.svg) in the README, drawn from the latest CI run and the latest mutation run;
   - the [mutation report](https://thazzr.github.io/chute/mutation/);
   - the badge data.
 
   It is the only workflow that deploys the site. The others hand it their results as artifacts.
+
+### The user guide
+
+The site at <https://thazzr.github.io/chute/> is built with [VitePress](https://vitepress.dev) from the Markdown pages in `wiki/`. It has a package and a lock file of its own, so nothing of it reaches the app or the `.ipk`.
+
+- A page lies directly in `wiki/guide/`, `wiki/help/` or `wiki/contribute/` and carries `title` and `order` in its frontmatter. The sidebar is read from these; a page without them, or in another place, fails the build.
+- Pictures lie in `wiki/public/img/` as WebP and come from Silo's public demo server, like every picture of the running app in this repository.
+- Inside `wiki/`: `npm ci` once, `npm run dev` for a live preview (restart it after adding a page), `npm run build` to build and check every link, `npm test` for the sidebar's tests. Do not run the preview with `--host`: the development server is not made to be reachable from the network.
+- [`.github/workflows/wiki.yml`](../.github/workflows/wiki.yml) builds the wiki on every pull request that touches it. A merge to `main` publishes it through the Pages workflow.
 
 ## The Silo API client
 
