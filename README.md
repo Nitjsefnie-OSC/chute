@@ -10,6 +10,7 @@ made for the remote control and the couch
 [![CI](https://github.com/Thazzr/chute/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Thazzr/chute/actions/workflows/ci.yml)
 [![Mutation score](https://img.shields.io/endpoint?url=https%3A%2F%2Fthazzr.github.io%2Fchute%2Fbadge.json)](https://thazzr.github.io/chute/mutation/)
 [![Release](https://img.shields.io/github/v/release/Thazzr/chute?label=release)](https://github.com/Thazzr/chute/releases/latest)
+[![User guide](https://img.shields.io/badge/user%20guide-online-2ea44f.svg)](https://thazzr.github.io/chute/)
 [![License: MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
 ![Platform: LG webOS 6+](https://img.shields.io/badge/platform-LG%20webOS%206%2B-a50034.svg)
 ![Status: in development](https://img.shields.io/badge/status-in%20development-orange.svg)
@@ -123,6 +124,7 @@ It is not in the LG Content Store yet. It is developed and tested on a 2024 LG T
 
 | Document | What is in it |
 |---|---|
+| [User guide](https://thazzr.github.io/chute/) | the app screen by screen, help when something does not play, and how to contribute |
 | [Install on your TV](docs/install.md) | Developer Mode and installing a release without a command line, keeping it running, updates |
 | [Development and deployment](docs/development.md) | setup, commands, running in the browser, installing from source, diagnostics, tests and CI |
 | [Roadmap](docs/roadmap.md) | every feature by phase, with its state |
