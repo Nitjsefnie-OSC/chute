@@ -7,6 +7,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 generated automatically from the commit messages with [git-cliff](https://git-cliff.org) –
 **do not edit it by hand**.
 
+## [0.11.1] - 2026-12-28
+
+### Changed
+
+- **claude**: Proven fixes merge once green, a release's gate is its pull request's, and a package names every way to what it changes
+- **readme**: New screenshots of 0.11.0 from Silo's demo server, with the episode list and For You
+- **roadmap**: Plan Live TV for Phase 5
+- **changelog**: Leave out commits of a type the changelog has no section for
+
+### Fixed
+
+- **playback**: Prefer native HLS for compatible Dolby Vision 8.1 MKVs
+- **playback**: Keep MKV available when offering native Dolby Vision HLS
+- **playback**: Limit the Dolby Vision MKV workaround to LG C1 TVs on Chromium 79
+- **player**: A focused button of the player's bar is a light glass that can be seen
+- **playback**: Reanchor unbuffered Dolby Vision seeks on the LG C1
+- **settings**: Start on the first section once profile settings arrive
+
 ## [0.11.0] - 2026-12-27
 
 ### Added
@@ -524,9 +542,5 @@ generated automatically from the commit messages with [git-cliff](https://git-cl
 - **sec-service**: Restrict the JS proxy service to this app and safe targets
 - **security**: Keep the access token in memory and out of HLS and subtitle URLs
 - **sec-ci**: Keep the release token away from third-party code
-
-### Merge
-
-- Bring the silo-tv rename from main into phase-1
 
 
