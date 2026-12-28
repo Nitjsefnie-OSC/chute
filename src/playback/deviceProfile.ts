@@ -32,6 +32,8 @@ export interface ProfileProbe {
   isC1Chromium79?: boolean;
   /** HLS plays through hls.js over MSE unless a native playlist is negotiated. */
   hlsJs?: boolean;
+  /** The TV exposes a native audio track list and a writable selection. */
+  nativeAudio?: boolean;
 }
 
 /**
@@ -248,6 +250,7 @@ export const HLS_VARIABLE_SUBSTITUTION = 'hls_variable_substitution_v1';
  * qualifies, because the app passes the URL on as sent and the playlist repeats the marker.
  */
 export const HLS_TRANSPORT_MARKER = 'hls_transport_marker_v1';
+export const NATIVE_AUDIO_SELECTION = 'client_selected_audio_track_v1';
 
 /** True when MSE accepted any of these probe rows: hls.js feeds the decoder through MSE only. */
 function mseOk(probe: ProfileProbe, ...ids: string[]): boolean {
@@ -329,6 +332,7 @@ export function buildPlaybackContext(
         containers: caps.containers,
         video_codecs: caps.codecs_video,
         audio_decode_codecs: caps.codecs_audio,
+        validated_claims: probe.nativeAudio ? [NATIVE_AUDIO_SELECTION] : [],
       }),
       hls: hls
         ? delivery({

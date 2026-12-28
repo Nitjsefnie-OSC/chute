@@ -26,6 +26,7 @@ import { hdrFlags, tvRows } from '../test/profileFixtures';
 import { renderWithSilo, testDevice } from '../test/renderFlow';
 import { serveSettings } from '../test/settingsFixtures';
 import { signedInSession } from '../test/spoilerFixtures';
+import * as videoEngine from './engine/HtmlVideoEngine';
 import { PlayerScreen } from './PlayerScreen';
 import type { StartIntent } from './resume';
 import { PlaybackController } from './session/PlaybackController';
@@ -549,6 +550,63 @@ describe('native Dolby Vision HLS on webOS', () => {
       expectRecovery(calls.replan[2]!.body, true, [1]);
       expect(loads.at(-1)!.nativeHls).toBe(false);
     } finally {
+      controller.dispose();
+    }
+  });
+
+  it('keeps HDR10 fallback when a direct audio mismatch withdraws native selection', async () => {
+    const direct = playableDecision(
+      playbackPlan({
+        plan_id: 'plan:2',
+        plan_attempt_key: 'v3:key-2',
+        selected_tracks: { audio: { id: 'file:file-1:audio:1', index: 1 } },
+      }),
+    );
+    const file = watchVersion(mkv);
+    const fallback = playlist(3, file, nextUrl);
+    const audio = vi.spyOn(videoEngine, 'supportsAudioSelection').mockReturnValue(true);
+    const { controller, calls, loads } = await startController([
+      playlist(1, file, firstUrl),
+      direct,
+      fallback,
+    ]);
+    const audioClaim = 'client_selected_audio_track_v1';
+    const hdrClaim = 'client_dv8_base_layer_fallback_v1';
+    async function refuseAudio(attempt: typeof calls) {
+      controller.attachEngine(Object.assign(new FakeEngine(), { selectAudioTrack: () => false }));
+      controller.onLoadedMetadata();
+      await vi.waitFor(() => expect(loads.at(-1)!.plan.plan_id).toBe('plan:3'));
+      expect(attempt.replan.at(-1)!.body.failure).toMatchObject({
+        classification: 'audio_track_mismatch',
+      });
+    }
+    try {
+      await controller.replan('output_change');
+      expectNative(calls.replan[0]!.body);
+      expect(expectMkv(calls.replan[0]!.body).direct.validated_claims).toContain(audioClaim);
+
+      controller.attachEngine(new FakeEngine());
+      await controller.onMediaError({ code: 3, message: 'decode' });
+      expect(expectMkv(calls.replan[1]!.body).direct.validated_claims).toEqual(
+        expect.arrayContaining([hdrClaim, audioClaim]),
+      );
+
+      await refuseAudio(calls);
+      await controller.replan('output_change');
+      await controller.replan('output_change');
+      for (const { body } of [calls.replan[2]!, calls.replan[3]!, calls.replan[4]!]) {
+        const { direct } = expectMkv(body);
+        expect(direct.validated_claims).toContain(hdrClaim);
+        expect(direct.validated_claims).not.toContain(audioClaim);
+        expect(direct.dv8_base_layer_compatibility_ids).toEqual([1]);
+      }
+
+      const fresh = servePlayback(server, { start: [direct], replan: [fallback] });
+      sessionAbandoned();
+      await controller.start(0);
+      await refuseAudio(fresh);
+    } finally {
+      audio.mockRestore();
       controller.dispose();
     }
   });

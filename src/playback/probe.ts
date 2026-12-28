@@ -1,6 +1,7 @@
 import Hls from 'hls.js';
 import { getPlatform } from '../platform';
 import type { ProfileProbe } from './deviceProfile';
+import { supportsAudioSelection } from './engine/HtmlVideoEngine';
 
 /** Runs the capability probes the device profile is built from. */
 export async function collectProfileProbe(): Promise<ProfileProbe> {
@@ -19,5 +20,6 @@ export async function collectProfileProbe(): Promise<ProfileProbe> {
     isC1Chromium79:
       platform.readChromeMajor() === 79 && /^OLED\d\dC1/.test(platform.readModelName?.() ?? ''),
     hlsJs: Hls.isSupported(),
+    nativeAudio: platform.id === 'webos' && platform.isTv && supportsAudioSelection(),
   };
 }
