@@ -9,6 +9,7 @@ import {
   checkServiceIds,
   checkIcons,
   checkSplash,
+  checkStyles,
   checkVersions,
   serviceSourceFiles,
 } from './bundle-checks.mjs';
@@ -52,6 +53,11 @@ if (existsSync(htmlPath)) {
   violations.push(...checkHtml(readFileSync(htmlPath, 'utf-8')));
 } else {
   violations.push('dist is missing index.html');
+}
+
+for (const name of files.filter((file) => file.endsWith('.css'))) {
+  const css = readFileSync(join(dist, name), 'utf-8');
+  violations.push(...checkStyles(css).map((violation) => `${name}: ${violation}`));
 }
 
 let appId;

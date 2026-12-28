@@ -1,5 +1,7 @@
 // Pure check functions for the shipped bundle. Each returns a list of violation messages.
 
+import { parse } from 'postcss';
+
 export const REQUIRED_DIST_FILES = [
   'appinfo.json',
   'icon.png',
@@ -54,6 +56,45 @@ export function checkDistFiles(fileNames) {
     );
   }
   return violations;
+}
+
+const QUOTED_OR_ESCAPED = /\\.|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g;
+const SELECTORS_AFTER_79 = [':focus-visible', ':has(', ':where('];
+
+/**
+ * The styles must do without the CSS that Chromium 79 (webOS 6) does not know and the build cannot
+ * lower. An unknown property loses its declaration, an unknown selector the whole rule. `:is()` is
+ * fine with the twin the build writes in front of it: the same rule with `:-webkit-any()`.
+ * @param {string} css a built stylesheet
+ */
+export function checkStyles(css) {
+  const violations = [];
+  const report = (rule, feature) =>
+    violations.push(`the rule "${rule.selector}" uses ${feature}; Chromium 79 does not know it`);
+  parse(css).walkRules((rule) => {
+    const selector = rule.selector.replace(QUOTED_OR_ESCAPED, '');
+    for (const pseudo of SELECTORS_AFTER_79) {
+      if (selector.includes(pseudo)) report(rule, pseudo.replace('(', '()'));
+    }
+    if (selector.includes(':is(') && !hasTwin(rule)) {
+      report(rule, ':is() without a :-webkit-any() twin');
+    }
+    for (const { type, prop } of rule.nodes) {
+      if (type === 'decl' && /^(aspect-ratio|inset(-.+)?)$/.test(prop)) report(rule, prop);
+    }
+  });
+  return violations;
+}
+
+function hasTwin(rule) {
+  const twin = rule.prev();
+  return (
+    twin?.type === 'rule' &&
+    twin.nodes.join(';') === rule.nodes.join(';') &&
+    rule.selectors.every((selector) =>
+      twin.selectors.includes(selector.replaceAll(':is(', ':-webkit-any(')),
+    )
+  );
 }
 
 export function checkVersions(appinfoVersion, packageVersion) {

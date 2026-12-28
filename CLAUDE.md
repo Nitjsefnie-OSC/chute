@@ -160,7 +160,7 @@ A local MemPalace server is attached to this session as an MCP server (`palace_q
   - Vite's CSS step (Lightning CSS, with the same target) writes `inset` out as `top`/`right`/`bottom`/`left` and gives `:is()` a `:-webkit-any()` twin.
   - When an edge depends on `var()`, write out `top`, `right`, `bottom` and `left`, as on the search screen. The build leaves `inset` with a variable intact, and Chromium versions before 87 ignore the entire declaration.
   - Write flex `gap` as usual. `src/main.tsx` measures flex spacing once because Grid support alone makes a property check pass. `build/flexGap.ts` generates margins for engines without flex spacing. Keep the direction and wrapping with the gap. Where the visible items differ from the direct children or a margin is already in use, mark the rule with `--flex-gap` (e.g., `--flex-gap: after svg` spaces an icon before bare text). The build consumes the marker. `e2e/flexGap.spec.ts` checks the built stylesheet for missing margins and measures the layout with and without native flex spacing.
-  - Keep `:focus-visible` (86), `aspect-ratio` and `:where()` (88), and `:has()` (105) out of the styles, because the build cannot lower them. The gate check is tracked in `docs/roadmap.md` → *Later – older TVs*.
+  - Keep `:focus-visible` (86), `aspect-ratio` and `:where()` (88), and `:has()` (105) out of the styles, because the build cannot lower them. The bundle check fails on each of them in the built stylesheet, on an `inset` the build left as it is and on an `:is()` without its twin.
 - **No ES modules in the shipped HTML.** An installed app runs under `file://`, and there webOS blocks `<script type="module">` and `crossorigin` loads.
   - The build produces one classic script (IIFE, one bundle, no dynamic chunks) loaded with `defer`.
   - The bundle check fails on `type="module"`, `crossorigin`, absolute paths or more than one JS file.
@@ -300,7 +300,7 @@ From LG's app self-checklist, approval process, Back button, Magic Remote and AC
 3. `lint` – ESLint and the Prettier check;
 4. `unit tests` – Vitest;
 5. `build`;
-6. `bundle check` – `es-check`, classic script, relative paths, one JS file, matching versions, the splash picture;
+6. `bundle check` – `es-check`, the known CSS gaps of Chromium 79, classic script, relative paths, one JS file, matching versions, the splash picture;
 7. `e2e` – Playwright;
 8. `package` – `ares-package` as a packaging probe.
 
