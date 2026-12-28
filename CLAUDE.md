@@ -57,6 +57,7 @@ A native client for LG webOS TVs for the self-hosted media server [Silo](https:/
   - No issue for work inside a running package (a test the counter-test asks for, a review fix), nor for docs.
   - **A pull request that changes only docs or only tests is merged by itself once its gate is green** (user decision 2026-12-27: such a pull request stood green for five hours of a night, and three more waited behind it). The session that opens it switches auto-merge on, with a merge commit. It counts as one only when every changed file is documentation (`*.md`, `docs/`) or test code (`*.test.*`, `e2e/`, `src/test/`); a change to product code, to tooling, to a workflow, to `CLAUDE.md` or to `.claude/` waits for the user, and so does a release commit.
   - **A fix whose checks prove it is merged by the session once its gate is green** (user decision 2026-12-27: four fixes stood green that morning, each waiting for a word). It counts as one only when the pull request is a `fix`, names its issue with `Fixes #n`, and the main session has read its diff and seen the green gate. Still waiting for the user: a pull request with `Refs #n` (its proof is owed on a TV), every feature, every change to the playback session and protocol, and whatever the rule above names. The session reports each such merge with what it fixed, so the user sees it after the merge instead of before.
+  - **Both rules hold for a pull request from outside too** (user decision 2026-12-28: the contributors' pull requests of that day were each merged by hand). The main session reads its diff first, as it does for its own, and reports the merge. A pull request from outside that adds a feature, touches the playback session or protocol, or names its issue with `Refs #n` waits for the user like any other.
   - **A package gets a branch of its own under `claude/`** (user decision 2026-12-27: with one branch per session a finished fix waited until the pull request before it was merged). A cloud session may push any branch `claude/<topic>`, so that finished packages go out as pull requests side by side.
   - **A feature gets an issue when it is open for others to build, or when someone asked for it and it was accepted** (user decisions 2026-12-26 and 2026-12-28: testers and contributors with TVs this project lacks asked what they could take on, and requests from outside came as issues). An accepted request carries `accepted`, and `help wanted` only once it is cut for building. `docs/roadmap.md` stays the state of every feature and of where the TV differs from the web app. Such an issue
     - is cut so that one pull request can close it, and carries `help wanted` (`good first issue` for the smallest);
@@ -92,7 +93,7 @@ A native client for LG webOS TVs for the self-hosted media server [Silo](https:/
   1. reads the diff (`git diff`) against the package and the house rules, and asks: could this have replaced something, and could fewer tests show the same?
   2. has the subagent `mutation-checker` (Sonnet, `.claude/agents/mutation-checker.md`) check the new tests with targeted counter-tests **where the package changes logic**: the playback session and protocol, the API layer, the navigation layer, and rules that compute or decide something. A screen that puts existing parts together is checked by the diff, its e2e flow and the look (user decision 2026-12-26: counter-tests for every package rewarded each further test, whatever it protected). A StrykerJS run is no part of a package (see *Testing Rules*);
   3. runs the quick checks for the package: `npm run typecheck`, `npm run lint`, the unit tests of the touched area (`npx vitest run <paths>`) and the e2e tests the package touches. All unit tests and all e2e tests run in the pull request's gate on GitHub, which takes about ten minutes and nobody waits for at the machine (user decision 2026-12-26: the whole unit suite ran before every commit, seven minutes each time);
-  4. looks at visible changes: in the browser at 1920×1080 with keyboard navigation, and at the end of a phase on the TV.
+  4. looks at visible changes: in the browser at 1920×1080 with keyboard navigation, and before a release on the TV.
 
   Findings go back to the `implementer` as a new package. Commit only when diff, counter-tests and quick checks agree.
 - **A new screen is shown before it is hardened** (user decision 2026-12-26: 43 fixes stood against 28 features in December, many of them for something the user saw on the TV after its tests were written).
@@ -109,11 +110,13 @@ A native client for LG webOS TVs for the self-hosted media server [Silo](https:/
 - **The full gate runs for every pull request, not before every commit** (user decision 2026-12-21; it ran before every commit until then, nine minutes each time): the gate on GitHub runs it for every pull request, and a pull request is merged only when it is green there. A release's gate is the gate of its pull request (user decision 2026-12-27: the local run before 0.11.0 took 35 minutes and failed 14 e2e tests on a newer Chromium than the pinned one, while the pull request's gate was green in ten). `tools/verify.ps1` runs locally only before a push that no pull request carries, a release pushed straight to `main` included. A step that fails is traced to its package and fixed in a commit of its own.
 - **Subagents** do not commit, tag or push. They start no other subagents and report in the fixed schema of their definition, in English. A report is material, not proof: the main session verifies what it claims.
 
-### After EVERY phase (mandatory, in this order)
+### For EVERY release (mandatory, in this order)
 
-1. **Check `README.md`, `docs/roadmap.md` and `docs/development.md` and update them if needed.** This applies when the phase changes structure, setup, architecture, commands, verification, CI, dependencies or the state of a feature. Within a phase the docs are brought up to date once, when a round's packages are committed, not after each package (user decision 2026-12-26: 83 of December's commits were docs, 34 of them the roadmap); only a decision of the user is written down when it is made. The README stays short: features, status and links. Setup, commands, TV installation and the checks belong in `docs/development.md`, and test counts in the README's results card, which CI draws.
+These steps hung on the end of a phase until 2026-12-28; with a steady stream of pull requests they hang on the release (user decision 2026-12-28). Steps 2 and 5 hold for every commit and every package as before.
+
+1. **Check `README.md`, `docs/roadmap.md` and `docs/development.md` and update them if needed.** This applies when the release changes structure, setup, architecture, commands, verification, CI, dependencies or the state of a feature. Between releases the docs are brought up to date once, when a round's packages are committed, not after each package (user decision 2026-12-26: 83 of December's commits were docs, 34 of them the roadmap); only a decision of the user is written down when it is made. The README stays short: features, status and links. Setup, commands, TV installation and the checks belong in `docs/development.md`, and test counts in the README's results card, which CI draws.
 2. **Commit with a Conventional Commit.** Format `type(scope): description`, e.g. `feat(player): skip intro`.
-   - The subject becomes the changelog line, so **always write a body**: root cause, fix, verification, and at the end of a phase the result of the TV test.
+   - The subject becomes the changelog line, so **always write a body**: root cause, fix, verification, and for a release the result of the TV test.
    - Type → section: `feat`→Added, `fix`→Fixed, `perf`/`refactor`/`docs`/`test`/`chore`/`build`→Changed, `revert`→Removed, `fix(sec…)`/`sec…`→Security.
 3. **Generate `CHANGELOG.md` when a release is due.**
    - **A release is due as soon as one of these holds** (user decision 2026-12-28: with pull requests from outside there are no phases any more but a steady stream, and a feature and six fixes lay on `main` without a version):
@@ -132,18 +135,18 @@ A native client for LG webOS TVs for the self-hosted media server [Silo](https:/
    - CI sets the tag (user decision 2026-12-25: a cloud session cannot push tags, and the merge button put a commit above the tagged one twice). Setting it locally still works: `git tag -a v0.X.0 -m "<short description>"` on the last commit, then `git push --atomic origin main v0.X.0`, with nothing committed between the tag and the push.
    - A release commit that reached `main` without its summary line, or a tag that reached GitHub without its commit's run, is published by a manual CI run on `main` with the tag as input (and `summary` when the tag does not exist yet).
 4. **Suggest the next steps.**
-5. **Carry nothing over.** Before the next phase starts, `git status` is clean.
+5. **Carry nothing over.** Before the next package starts, `git status` is clean.
 
 ## Versioning
 
 - **Scheme:** SemVer `0.MINOR.PATCH` while the project is pre-1.0. MAJOR stays `0` until the user explicitly declares the app stable for everyday use.
 - **Bump:** MINOR when the release contains at least one `feat` or breaking commit, otherwise PATCH.
 - **Version in the app:** `package.json`, `package-lock.json`, `public/appinfo.json` and `service/package.json` carry the same version. The release commit raises all four, and the release run checks them against the tag.
-- **Tags** are set by the CI run that publishes the release (see *After EVERY phase*), or locally; pushing a local tag is a separate, explicit step.
+- **Tags** are set by the CI run that publishes the release (see *For EVERY release*), or locally; pushing a local tag is a separate, explicit step.
 
 ## MemPalace (project memory)
 
-A local MemPalace server is attached to this session as an MCP server (`palace_query` / `palace_exec`). This project's wing is `wing_silo_lg`. Hooks file sessions continuously into the project wing `silo_tv`; sessions before 2026-11-17 are in `sessions`.
+A local MemPalace server is attached to a session on the user's PC as an MCP server (`palace_query` / `palace_exec`). **A cloud session has none** (user decision 2026-12-28): there `CLAUDE.md` and `docs/roadmap.md` are the source for earlier decisions, and the session says so when it knows something only from the conversation. The rules below hold wherever the palace can be reached. This project's wing is `wing_silo_lg`. Hooks file sessions continuously into the project wing `silo_tv`; sessions before 2026-11-17 are in `sessions`.
 
 - **Before stating anything about earlier decisions,** search first: `palace_query FIND "…" IN wing_silo_lg LIMIT 5`. If nothing turns up, say so and invent nothing.
 - **Quote what you find verbatim**; do not paraphrase.
@@ -153,7 +156,8 @@ A local MemPalace server is attached to this session as an MCP server (`palace_q
 ## Project State
 
 - Pre-1.0, with releases, a nightly build, and contributors and testers from outside (2026-12-28; until then the project had neither a release nor an outside user).
-- Breaking changes to code, structure and stored app data (`localStorage`) are allowed when they improve the foundation. Keep old behaviour only when the user asks for it.
+- Breaking changes to code and structure are allowed when they improve the foundation. Keep old behaviour only when the user asks for it.
+- **An update keeps what the app has stored** (user decision 2026-12-28; until then stored data could be dropped, which was right while nobody but the user had the app installed). When the form of stored data changes (sign-ins, servers, the device's settings), the app moves the old data over. Only where that cannot be done may an update sign a viewer out or reset a setting, and then the commit says so in its subject, so that the changelog does.
 - **The Silo server is not disposable.** It is the user's real server. The app changes only what a viewer may change there: progress, watchlist, watched state, the dev profile's preferences. Never call admin endpoints.
 
 ## webOS platform rules
@@ -286,12 +290,12 @@ From LG's app self-checklist, approval process, Back button, Magic Remote and AC
 - **E2E:** Playwright in Chromium at 1920×1080, loading `dist/index.html` over `file://`, the way the TV loads the app.
   - Operated by keyboard only, like a remote control.
   - Critical flows: sign-in, home, detail page, starting playback, reporting progress.
-- **Device test at the end of a phase** on the TV:
+- **Device test before a release** on the TV, with `main` as it will be released:
   1. install, launch;
-  2. walk through the phase's flows;
+  2. walk through the flows the release changes;
   3. check playback with direct play and HLS.
 
-  The result belongs in the commit body that closes the phase.
+  The result belongs in the body of the release commit.
 - **Live checks** against the test server are not built yet. When they come (as `npm run test:live`), they are read-only, except progress and stop of a short test playback.
 - **Mutation testing** (StrykerJS, weekly in CI, baseline 77 % on the merged score):
   - **StrykerJS runs in CI only, never locally as part of a package** (user decision 2026-12-26: replacing 65 assertions took a day, nearly all of it local mutation runs, and under load their numbers could not be trusted). The score comes from the weekly run or from a manual run of the workflow; a package's tests are checked by the `mutation-checker`, which breaks the rules the package names.
