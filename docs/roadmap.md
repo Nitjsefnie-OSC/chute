@@ -341,6 +341,12 @@ After v0.10.0, before requests. Each package measures before and after: the line
 - ⬜ Screensaver (user decision 2026-12-20): after some minutes without a key press, artwork from the library instead of a standing screen. Never during playback; any key or pointer movement closes it without acting on the screen behind it. First check what webOS's own screensaver already does for an app that shows a still screen (open for others: #50)
 - ⬜ Diagnostics and "Report a problem" (user decision 2026-12-20): a log that stays on the TV and can be read there, and a QR code to the issue form that carries the app version and the TV model, never titles, server addresses or tokens (open for others: #51)
 - ⬜ Music and audiobooks with an audio player of their own
+- ⬜ Live TV (user decision 2026-12-28, requested in #92; it stood under *Deliberately not planned* while Silo ruled it out): a Live tab when the server offers TV channels (`/tv/capabilities`) and the profile may see them
+  - the guide and what is on now, channel search and filters, favourites, tuning from Home or the guide, channel up and down with the remote, pause and back to live
+  - the three kinds of channel Silo has (scheduled library channels, network tuners, playlists) are one guide to the app; setting channels up stays in the web admin
+  - a live session is not a playback session: it has its own start (`tune`), its own heartbeat and its own end, so it gets a session of its own beside protocol v3 instead of a branch inside it
+  - first step, a package of its own: the pinned specification holds no `/tv/` route yet, so it is fetched again and the client regenerated
+  - open: the picture in a corner while the guide is browsed (the video plane on webOS), and what LG's content test asks of an app that can show channels from a playlist; both are settled before the store submission
 - ⬜ Launch parameters and deep links (e.g. straight to a title); presence in the LG home launcher (open for others: #52, without the launcher row)
 
 ## Phase 6 – Samsung Tizen port (after the LG release)
@@ -458,7 +464,7 @@ A TV with webOS 6, the oldest version the app targets, is at hand for these test
 - **Collections:** creating or editing them (no Silo TV app offers it)
 - **Reading:** e-books, comics, manga, documents
 - **Downloads** and offline playback
-- **Live TV**, DVR, IPTV: Silo rules these out on principle
+- **Recordings (DVR)** and setting up channel sources on the TV: Silo's own non-goals. Live TV itself is planned since 2026-12-28 (Phase 5).
 - **Browser sign-in** via OIDC/OAuth on the TV, and account sign-up. Code sign-in covers those accounts, because the confirmation happens in the phone's browser.
 - **Server discovery on the network** (mDNS): a webOS web app cannot browse for servers; the server address is entered. (The other direction, a phone finding the TV, is not planned either: see the next point.)
 - **The Silo phone app as a remote** (SiloControl), and with it the sign-in from the phone app (user decision 2026-12-23: a gimmick the app does not need; it was planned for Phase 5 until then). Both would need a JS service that advertises the TV over mDNS and takes the phone's unencrypted connection, and whether LG's review accepts such a service was never settled. Sign-in by code or QR code covers the phone, and Silo's dashboard can pause, resume, seek, stop and message a playing TV through the control channel
