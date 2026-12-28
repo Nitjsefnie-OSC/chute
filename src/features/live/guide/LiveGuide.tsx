@@ -47,6 +47,7 @@ export function LiveGuide({ initialFilter, capabilities }: Props) {
   const [time, setTime] = useState(Date.now);
   const [windowStart, setWindowStart] = useState(() => halfHour(Date.now()));
   const [following, setFollowing] = useState(true);
+  const [advance, setAdvance] = useState<{ start: number; channelId: string }>();
   const start = full ? windowStart : undefined;
   const query = useListings(selection.filter, favorites, search, start);
   const { rows, end } = useMemo(() => listings(query.data?.pages ?? []), [query.data]);
@@ -54,12 +55,27 @@ export function LiveGuide({ initialFilter, capabilities }: Props) {
   const timeFormat = useProfileSetting('ui.time_format').value;
   const clock = useMemo(() => page && guideClock(page, lang, timeFormat), [page, lang, timeFormat]);
   const now = page ? Date.parse(page.server_time) + Math.max(0, time - page.received) : time;
-  const [active, focusRow] = useActiveRow(rows, () => 0);
+  const [activeRow, focusRow] = useActiveRow(rows, () => 0);
+  const destination =
+    advance?.start === start && advance
+      ? rows.findIndex((row) => row.id === advance.channelId)
+      : -1;
+  const target =
+    destination < 0 &&
+    advance?.start === start &&
+    (!query.hasNextPage || query.isFetchNextPageError)
+      ? 0
+      : destination;
+  const active = target < 0 ? activeRow : target;
   const [column, setColumn] = useState(-1);
   const [scroll, setScroll] = useState(0);
-  const top = Math.min(scroll, Math.max(0, rows.length - ROWS));
+  const top = Math.min(
+    target < 0 ? scroll : nextScrollIndex(scroll, target, ROWS, rows.length),
+    Math.max(0, rows.length - ROWS),
+  );
   const line = rows[active];
-  const col = line && line.slots[column] ? column : line ? slotAt(line, now) : 0;
+  const col =
+    destination >= 0 ? 0 : line && line.slots[column] ? column : line ? slotAt(line, now) : 0;
   const slot = line?.slots[col];
   const hasFilter = Object.keys(selection.filter).length > 0;
   const favorite = useFavorite((channel) => {
@@ -99,6 +115,41 @@ export function LiveGuide({ initialFilter, capabilities }: Props) {
     }
   }, [hasNextPage, isFetching, isFetchNextPageError, fetchNextPage, top, rows.length]);
 
+  useEffect(() => {
+    if (!advance || advance.start !== start) return;
+    // Let row registration finish before handing focus back to the grid.
+    const timer = setTimeout(() => {
+      // Another key press (or the pointer) may have moved focus during the load.
+      if (getCurrentFocusKey() !== 'live-full') {
+        setAdvance(undefined);
+        return;
+      }
+      if (query.isPending) return;
+      if (destination < 0 && hasNextPage && !isFetchNextPageError) {
+        if (!isFetching && top + ROWS + 3 < rows.length) void fetchNextPage();
+        return;
+      }
+      const row = rows[destination] ?? rows[0];
+      if (row?.slots.length) {
+        setScroll(top);
+        returnFocusTo(guideKey(row, 0), 'live-full');
+      } else returnFocusTo('live-guide-retry', 'live-full');
+      setAdvance(undefined);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [
+    advance,
+    start,
+    isFetching,
+    query.isPending,
+    rows,
+    destination,
+    hasNextPage,
+    isFetchNextPageError,
+    fetchNextPage,
+    top,
+  ]);
+
   const close = () => setPanel(undefined);
   useContentBack(() => {
     if (panel) {
@@ -109,11 +160,13 @@ export function LiveGuide({ initialFilter, capabilities }: Props) {
   });
 
   function resetPosition() {
+    setAdvance(undefined);
     focusRow(0);
     setColumn(-1);
     setScroll(0);
   }
-  function jump(at?: number) {
+  function jump(at?: number, channelId?: string) {
+    setAdvance(at !== undefined && channelId !== undefined ? { start: at, channelId } : undefined);
     setWindowStart(at ?? halfHour(now));
     setFollowing(at === undefined);
     setColumn(-1);
@@ -143,6 +196,7 @@ export function LiveGuide({ initialFilter, capabilities }: Props) {
   ];
   const arrows: ArrowHandler = (direction, key) => {
     const at = tools.indexOf(key);
+    if (advance) setAdvance(undefined);
     if (direction === 'up') return false;
     if (direction === 'down') {
       if (line) return moveFocusTo(guideKey(line, col));
@@ -250,6 +304,12 @@ export function LiveGuide({ initialFilter, capabilities }: Props) {
             if (!favorite.isPending) favorite.mutate(channel);
           }}
           onSlot={choose}
+          onAdvance={(row) => {
+            const next = Number.isFinite(end) && end > windowStart ? end : windowStart + SPAN;
+            // Keep a mounted focus target while the grid is replaced by its loading state.
+            moveFocusTo('live-full');
+            jump(next, row.id);
+          }}
           onMore={() => {
             if (hasNextPage && !isFetching) void fetchNextPage();
           }}

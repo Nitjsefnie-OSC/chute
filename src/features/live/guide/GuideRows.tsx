@@ -163,6 +163,7 @@ export function GuideRows({
   onFavorite,
   onSlot,
   onMore,
+  onAdvance,
 }: {
   rows: Line[];
   top: number;
@@ -175,6 +176,7 @@ export function GuideRows({
   onFavorite: (channel: Channel) => void;
   onSlot: (line: Line, slot: Slot) => void;
   onMore: () => void;
+  onAdvance: (line: Line) => void;
 }) {
   const t = useT();
   const full = start !== undefined;
@@ -183,8 +185,10 @@ export function GuideRows({
     (direction, key) => {
       const col = Number(key.slice(key.lastIndexOf(':') + 1));
       if (direction === 'left' || direction === 'right') {
-        if (direction === 'right' && col === line.slots.length - 1)
-          return full ? moveFocusTo('live-later') : true;
+        if (direction === 'right' && col === line.slots.length - 1) {
+          if (full) onAdvance(line);
+          return true;
+        }
         return moveFocusTo(guideKey(line, col + (direction === 'left' ? -1 : 1)));
       }
       const next = rows[index + (direction === 'up' ? -1 : 1)];

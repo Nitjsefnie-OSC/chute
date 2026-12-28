@@ -153,9 +153,7 @@ describe('Live TV guide', () => {
     expect(requests[0]?.get('include')).toBe('summary');
     expect(requests[0]?.get('end')).toBe(iso(start + SPAN));
     expect(requests[0]?.get('backdrop_width')).toBe('300');
-    await focused('live-full');
-    await pressKey(KEY.down);
-    await focused('live:1:0');
+    await focus('live:1:0');
     await pressKey(KEY.right);
     await pressKey(KEY.enter);
     expect(await screen.findByText('A preview of the next program.')).toBeInTheDocument();
@@ -178,13 +176,61 @@ describe('Live TV guide', () => {
     await pressKey(KEY.enter);
     await waitFor(() => expect(requests[3]?.get('start')).toBe(iso(start - SPAN)));
   });
+  it.each(['restore', 'escape', 'empty', 'failure'] as const)(
+    'advances from the last timed cell and handles %s',
+    async (outcome) => {
+      const { render, start } = setup();
+      const next = start + SPAN;
+      let requestedNext!: () => void;
+      const started = new Promise<void>((resolve) => {
+        requestedNext = resolve;
+      });
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      server.use(
+        http.get(base + 'guide', async ({ request }) => {
+          const requested = Date.parse(new URL(request.url).searchParams.get('start')!);
+          const data = guide(requested, 2);
+          data.server_time = iso(start + HALF_HOUR / 2);
+          if (requested === next) {
+            requestedNext();
+            await gate;
+            if (outcome === 'failure') return HttpResponse.json({}, { status: 400 });
+            if (outcome === 'empty') data.items = [];
+            data.items.reverse();
+          }
+          return HttpResponse.json(data);
+        }),
+      );
+      render();
+      await screen.findByText('Channel 2');
+      await focus('live:2:1');
+      await pressKey(KEY.right);
+      await started;
+      expect(screen.queryByText('Channel 2')).not.toBeInTheDocument();
+      await focused('live-full');
+      if (outcome === 'escape') await pressKey(KEY.right);
+      release();
+      if (outcome === 'restore' || outcome === 'escape') await screen.findByText('Channel 2');
+      await focused(
+        outcome === 'restore' ? 'live:2:0' : outcome === 'escape' ? 'live-now' : 'live-guide-retry',
+      );
+    },
+  );
   it('shows the current and next program, signed art, progress', async () => {
-    const { render } = setup();
+    const { render, requests } = setup();
     const { container } = render();
     await screen.findByText('Channel 1');
     await pressKey(KEY.right);
     await pressKey(KEY.enter);
     await screen.findByText('Show D');
+    await focus('live:5:0');
+    const before = requests.length;
+    await pressKey(KEY.right);
+    await focused('live:5:0');
+    expect(requests).toHaveLength(before);
     expect(container.querySelector('.live-guide-progress')).toHaveStyle({ width: '50%' });
     expect(container.querySelector('.live-guide-on-now img')).toHaveAttribute(
       'src',
