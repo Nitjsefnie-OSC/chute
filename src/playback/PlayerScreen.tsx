@@ -358,6 +358,7 @@ export function PlayerScreen({
         key={state.loadId}
         plan={state.plan}
         mediaUrl={state.mediaUrl}
+        nativeHls={state.nativeHls}
         autoplay={state.autoplay}
         heading={state.heading}
         previews={state.previews}
@@ -462,6 +463,7 @@ function LoadingView({ onExit }: { onExit: () => void }) {
 function PlayingView({
   plan,
   mediaUrl,
+  nativeHls,
   autoplay,
   heading,
   previews,
@@ -491,6 +493,7 @@ function PlayingView({
 }: {
   plan: Plan;
   mediaUrl: string;
+  nativeHls: boolean;
   autoplay: boolean;
   heading: Heading | null;
   previews: PreviewFacts;
@@ -804,13 +807,14 @@ function PlayingView({
         onMediaError({ code: error?.code ?? 0, message: error?.message ?? '' });
       }),
     ];
-    // hls.js authenticates with headers read per request; the native fallback needs the token in
+    // hls.js authenticates with headers read per request; the native player needs the token in
     // the URL (a media element cannot send headers), built only if that path is taken.
     engine.setSource(
       mediaUrl,
       hls
         ? {
             hls,
+            nativeHls,
             headers: (url) => authHeadersFor(url, baseUrl, session.get()),
             nativeUrl: () => mediaUrlWithToken(mediaUrl, baseUrl, session.get()?.accessToken),
             startAt: takeStart,
@@ -822,6 +826,7 @@ function PlayingView({
     engine,
     mediaUrl,
     hls,
+    nativeHls,
     baseUrl,
     session,
     reading,

@@ -4,7 +4,13 @@ import { probeDecodingInfo, probeDisplay, probeMedia } from '../shared/mediaProb
 import { openLocalSecretStore } from '../shared/secretStore';
 import { localKeyValueStore } from '../shared/storage';
 import type { Platform } from '../types';
-import { readDeviceInfo, readHdrConfig, readPanelSize, readPlatformVersion } from './device';
+import {
+  readDeviceInfo,
+  readHdrConfig,
+  readModelName,
+  readPanelSize,
+  readPlatformVersion,
+} from './device';
 import { readNetworkTransport } from './network';
 import { onRelaunch, readLaunchParams } from './launchParams';
 import { openYouTubeVideo } from './youtube';
@@ -22,6 +28,7 @@ export const webosPlatform: Platform = {
   readDeviceInfo,
   readHdrConfig,
   readChromeMajor,
+  readModelName,
   readPlatformVersion,
   readPanelSize,
   readNetworkTransport,
