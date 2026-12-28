@@ -1,0 +1,48 @@
+# OSC: the e2e tests of issue 84 (and 101) with a chosen version of Chrome's headless shell, on several commits.
+name: OSC e2e on another Chromium
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        description: 'JSON array of 40-character commit SHAs'
+        required: true
+        type: string
+      versions:
+        description: 'JSON array of versions of chrome-headless-shell'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: ${{ matrix.version }} ${{ matrix.ref }}
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: ${{ fromJSON(inputs.target_ref) }}
+        version: ${{ fromJSON(inputs.versions) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        ref: ${{ matrix.ref }}
+        persist-credentials: false
+    - uses: ./.github/actions/setup
+      with:
+        browser: 'true'
+    - name: Build
+      run: |
+        printf 'checked-out SHA: %s\n' "$(git rev-parse HEAD)"
+        npm run build
+    - name: Test
+      shell: bash
+      run: |
+        exe=$(npx -y @puppeteer/browsers install "chrome-headless-shell@${{ matrix.version }}" --path "$RUNNER_TEMP/chrome" | awk '{print $2}' | tail -1)
+        "$exe" --version
+        sed -i "s|    locale: 'de-DE',|    locale: 'de-DE', launchOptions: { executablePath: '$exe' },|" playwright.config.ts
+        git diff --stat
+        npx playwright test e2e/flows/library.spec.ts e2e/flows/shuffle.spec.ts e2e/flows/shell.spec.ts e2e/flows/calendar.spec.ts e2e/reachability/library.spec.ts e2e/reachability/calendar.spec.ts --reporter=list
