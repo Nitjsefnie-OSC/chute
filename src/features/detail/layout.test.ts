@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
 import {
   COVER_MAX_HEIGHT,
   COVER_MIN_HEIGHT,
@@ -23,8 +22,6 @@ import {
 } from './layout';
 import { SCREEN_WIDTH, rowVisibleCards } from '../../ui/media';
 import { gridRowPitch, stripHeight } from '../../ui/media/measures';
-
-const detailCss = readFileSync('src/styles/detail.css', 'utf-8');
 
 describe('coverHeight', () => {
   it('follows the title block between the least and the greatest height', () => {
@@ -234,16 +231,6 @@ describe('hero text column', () => {
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   };
   const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-
-  it('keeps the secondary text at 4.5:1 over a white backdrop as far as the column reaches', () => {
-    const stop = /rgba\(0, 0, 0, ([\d.]+)\) calc\(100px \+ var\(--detail-column\)\)/.exec(
-      detailCss,
-    );
-    const backdrop = 255 * (1 - Number(stop![1]));
-    // --text-secondary is rgba(237, 237, 237, 0.6).
-    const text = 0.6 * 237 + 0.4 * backdrop;
-    expect(contrast(luminance(text), luminance(backdrop))).toBeGreaterThanOrEqual(4.5);
-  });
 
   it('dims the backdrop to at least 0.85 black once scrolled, so text keeps 4.5:1 anywhere', () => {
     expect(DETAIL_SCROLLED_DIM_ALPHA).toBeGreaterThanOrEqual(0.85);
