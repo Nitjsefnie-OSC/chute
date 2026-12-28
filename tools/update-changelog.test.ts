@@ -77,6 +77,15 @@ describe('update-changelog.ps1', () => {
     expect(changelog()).toContain('- **home**: First row');
   });
 
+  it('leaves out a commit of a type the changelog has no section for', () => {
+    commit('merge(playback): reconcile two branches');
+    commit('fix(home): second row');
+    expect(update().code).toBe(0);
+    expect(changelog().match(/^### .*/gm)).toEqual(['### Added', '### Fixed']);
+    expect(changelog()).toContain('- **home**: Second row');
+    expect(changelog()).not.toContain('econcile two branches');
+  });
+
   it('-Tag writes them as that version and creates no tag', () => {
     expect(update('-Tag', 'v0.1.0').code).toBe(0);
     expect(changelog()).toMatch(/## \[0\.1\.0\] - \d{4}-\d\d-\d\d\n\n### Added\n\n- \*\*home\*\*/);
