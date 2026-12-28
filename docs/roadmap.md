@@ -354,10 +354,18 @@ After v0.10.0, before requests. Each package measures before and after: the line
 
 ## Phase 6 – Samsung Tizen port (after the LG release)
 
-The same app for Samsung TVs running Tizen. Most of it is shared (UI, i18n, API client, sign-in, focus navigation, screens, playback protocol logic); the port adds what is platform-specific. Planned once the LG version is in the LG Content Store.
+The same app for Samsung TVs running Tizen. Most of it is shared (UI, i18n, API client, sign-in, focus navigation, screens, playback protocol logic); the port adds what is platform-specific. Planned once the LG version is in the LG Content Store; a first probe on a Samsung TV comes before that (user decision 2026-12-28), so that the port is planned from what the TV answers.
+
+- 🚧 Phase 0 for Samsung: a first Tizen platform, enough to run the diagnostics probe, and `npm run package:tizen` (draft #115; nothing has run on a Samsung TV yet). The probe decides whether the HTML video element is enough to begin with or the player has to be AVPlay from the start.
 
 - ⬜ Tizen platform adapter: device info (`webapis.productinfo`), key codes (Back 10009, media keys registered through `tizen.tvinputdevice`), exit, launch parameters, storage
-- ⬜ Player on Samsung's AVPlay API for 4K, HDR10, HDR10+ and Dolby Vision, with the device profile built from AVPlay's capability queries; protocol v3 logic shared with webOS
+- ⬜ Player on Samsung's AVPlay API for 4K, HDR10 and HDR10+ (Samsung TVs play no Dolby Vision); protocol v3 logic shared with webOS. Planned on 2026-12-28 as four packages, none started:
+  1. Close the seam: the platform provides the player engine, and the two places that reach past it to the video element (the player screen, the info column) go through the engine. No change of behaviour on webOS; run on the LG TV before its commit.
+  2. An AVPlay engine behind `PlayerEngine`, tested against a faked AVPlay. It differs from the video element in these points: times in milliseconds and states instead of events; the picture on a plane behind the page; HLS played by AVPlay itself, so no hls.js; audio tracks selected directly; suspend and restore when the app leaves the foreground. Subtitles stay the app's own overlay.
+  3. The device profile for Samsung. AVPlay has no query for what it plays, so the profile comes from the probe and a table per Tizen version, and reports only what a TV has confirmed.
+  4. The run on the Samsung TV: direct play, HLS, seek, audio switch, progress. It needs a way to read the running app there, a package of its own.
+
+  Proposed and not yet decided: `tizen` as the platform name Silo is told (the API takes any text; what the server plans for an unknown name is read first), and Tizen 8 (model year 2024) as the oldest version.
 - ⬜ Build target for the oldest supported Tizen version (Tizen 5.5 / 2020 models ship Chromium 69 – decide the minimum model year before the port starts)
 - ⬜ Packaging: `config.xml` with the network access policy (Tizen allows cross-origin requests by configuration, so no proxy service is needed), Tizen CLI, Samsung author and distributor certificates
 - ⬜ Device tests on Samsung TVs in Developer Mode; a Samsung TV of model year 2024 or 2025 is available for them (2026-12-21), so the port starts with that model year and treats older ones like older LG TVs
