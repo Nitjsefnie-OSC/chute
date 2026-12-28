@@ -113,8 +113,10 @@ test('Calendar: the week holds while the app runs, the preset and the library al
   await expect(range).toHaveText(nextWeek!);
 
   await page.goto(distIndexUrl);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wer schaut?');
-  await page.keyboard.press('Enter');
+  // The only profile opens by itself, so a restart ends on Home and never asks who is watching.
+  await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeFocused({
+    timeout: 10_000,
+  });
   await activate(calendarTab(page));
   await expect(range).toHaveText(thisWeek!);
   await expect(presets.filter({ hasText: 'Alle' })).toHaveAttribute('aria-selected', 'true');

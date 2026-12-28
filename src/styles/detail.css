@@ -308,6 +308,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
+  --flex-gap: wrap ul > li;
 }
 
 .detail-chips,
@@ -490,6 +491,7 @@
 .detail-play {
   position: relative;
   gap: 16px;
+  --flex-gap: before .detail-play-label;
   min-width: 340px;
   color: #141417;
   background: #e8e8ec;
@@ -658,6 +660,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
+  --flex-gap: after .spinner;
   margin: 20px 8px 0;
   font-size: var(--fs-small);
   color: var(--text-secondary);
@@ -830,6 +833,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  --flex-gap: after .episode-now-dot;
   padding: 2px 12px;
   font-size: var(--fs-small);
   font-weight: var(--fw-bold);

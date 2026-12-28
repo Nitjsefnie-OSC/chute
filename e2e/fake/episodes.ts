@@ -18,6 +18,10 @@ export interface EpisodeOptions {
    * (one of its two episodes watched), and every episode has a still.
    */
   posters?: boolean;
+  /** The files of these episodes cannot be read, so they cannot play. */
+  unreadable?: string[];
+  /** This season lists no episodes. */
+  emptySeason?: number;
 }
 
 /** A small portrait ThumbHash for the stills of the spoiler flow. */
@@ -171,13 +175,19 @@ export const episodesArea: Area = (options, { watched }) => ({
     if (episodes) {
       const season = Number(episodes[1]);
       return send(200, {
-        items: Array.from({ length: options.episodeCount ?? 2 }, (_, i) => i + 1).map((n) => ({
+        items: Array.from(
+          { length: season === options.emptySeason ? 0 : (options.episodeCount ?? 2) },
+          (_, i) => i + 1,
+        ).map((n) => ({
           content_id: `e${season}${n}`,
           season_number: season,
           episode_number: n,
           title: `Episode ${season}.${n}`,
           runtime: 45,
           overview: `Synopsis of ${season}.${n}.`,
+          ...(options.unreadable?.includes(`e${season}${n}`)
+            ? { files: [{ unreadable: true }] }
+            : {}),
           ...(options.upNext?.rich && season === 1 && n === 2
             ? {
                 title:

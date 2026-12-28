@@ -243,10 +243,15 @@ test('player controls: a key opens the overlay on the scrubber, Up reaches Exit,
   await expect(page.getByTestId('player')).toHaveCount(0);
 });
 
-/** The bar's buttons and Exit as they are drawn now: the box with its ring, the fill, the content. */
+/**
+ * The bar's buttons and Exit as they are drawn once their transitions have ended (Play grows with the
+ * focus): the box with its ring, the fill, the content.
+ */
 const drawnButtons = (page: Page) =>
-  page.locator('.player-exit, .player-osd-row button').evaluateAll((all) =>
-    all.map((el) => {
+  page.locator('.player-exit, .player-osd-row button').evaluateAll(async (all) => {
+    const moves = all.flatMap((el) => el.getAnimations({ subtree: true }));
+    await Promise.allSettled(moves.map((one) => one.finished));
+    return all.map((el) => {
       const view = el.ownerDocument.defaultView!;
       const face = view.getComputedStyle(el, el.matches('.player-exit') ? null : '::before');
       // A ring has neither offset nor blur; the shadow under Play is none.
@@ -264,8 +269,8 @@ const drawnButtons = (page: Page) =>
         box: edges(el.getBoundingClientRect(), ring),
         content: [...el.children].map((child) => edges(child.getBoundingClientRect())),
       };
-    }),
-  );
+    });
+  });
 
 /**
  * Walks the focus from Play over the whole row and up to Exit, and back to Play: each button is
@@ -547,6 +552,48 @@ test('player: OK with the overlay hidden and a click on the picture pause and re
   // The bottom part of the overlay is no control either: its empty space is the picture.
   await page.mouse.click(960, 1050);
   await expect(page.getByRole('button', { name: 'Abspielen' })).toBeVisible();
+});
+
+test('player: OK on a chapter seeks there and closes the menu for good, keyboard only', async ({
+  page,
+}) => {
+  const { origin } = await startFakeSilo({ playerTracks: true });
+  await page.goto(`${distIndexUrl}?server=${origin}`);
+  await expect(page.getByLabel('Serveradresse')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  const card = page.getByRole('button', { name: /Second Title/ }).first();
+  await card.waitFor({ timeout: 10_000 });
+  await card.focus();
+  await pressPlayKey(page);
+  await expect(page.getByTestId('player')).toBeVisible();
+  await armVideo(page);
+  // The media is known and can be sought in as a whole, so a seek is the element's own.
+  await page.evaluate(`(() => {
+    const video = document.querySelector('video');
+    Object.defineProperty(video, 'seekable', {
+      value: { length: 1, start: () => 0, end: () => 5400 },
+    });
+    video.dispatchEvent(new Event('loadedmetadata'));
+  })()`);
+  await expect(page.getByTestId('player-cue')).toHaveCount(0);
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowDown');
+  const button = page.getByRole('button', { name: 'Kapitel', exact: true });
+  for (let i = 0; i < 8 && !(await button.evaluate((el) => el.matches(':focus'))); i += 1) {
+    await page.keyboard.press('ArrowRight');
+  }
+  await page.keyboard.press('Enter');
+  const menu = page.getByTestId('player-menu-chapters');
+  await expect(menu.locator(':focus')).toHaveCount(1);
+  await page.evaluate('new Promise((resolve) => setTimeout(resolve))');
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name: /Chapter 2/ })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate("document.querySelector('video').currentTime")).toBe(1800);
+  // A menu that the same press opened again would stay.
+  await expect(menu).toHaveCount(0);
+  await expect(button).toBeFocused();
 });
 
 test('player: Next episode stops the session, opens the next episode in its place, and Back leaves to where the first one was started, keyboard only', async ({

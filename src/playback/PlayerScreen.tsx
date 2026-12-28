@@ -22,6 +22,7 @@ import type { PlayerEngine } from './engine/PlayerEngine';
 import { formatClock, redact } from './format';
 import { AudioMenu } from './menus/AudioMenu';
 import { ChaptersMenu } from './menus/ChaptersMenu';
+import { EpisodesMenu } from './menus/EpisodesMenu';
 import { currentChapter, routeOf, type Route } from './menus/info';
 import { InfoColumn } from './menus/InfoColumn';
 import { qualityLabel, qualityMenu } from './menus/qualityMenu';
@@ -203,8 +204,9 @@ export function PlayerScreen({
   const returnToPicture = useCallback(() => setTriggerUsed(true), []);
   // The next and previous episode, read here so a reloaded stream and the end screen share them. A
   // shuffle takes the place of the series' order.
+  const seriesId = ready?.media.isEpisode && !shuffle ? ready.media.seriesId : undefined;
   const neighbours = useEpisodeNeighbours(
-    ready?.media.isEpisode && !shuffle ? ready.media.seriesId : undefined,
+    seriesId,
     ready?.heading?.seasonNumber ?? 0,
     ready?.heading?.episodeNumber ?? 0,
   );
@@ -378,6 +380,7 @@ export function PlayerScreen({
         title={title}
         token={token}
         playback={playback}
+        seriesId={seriesId}
         neighbours={neighbours}
         next={source.next}
         postRoll={postRoll}
@@ -478,6 +481,7 @@ function PlayingView({
   title,
   token,
   playback,
+  seriesId,
   neighbours,
   next,
   postRoll,
@@ -509,6 +513,8 @@ function PlayingView({
   title: string;
   token: string | undefined;
   playback: PlaybackSession;
+  /** The series whose episodes the player lists; undefined for a movie and in a shuffle. */
+  seriesId: string | undefined;
   neighbours: EpisodeNeighbours;
   /** What the end screen offers: its picture is the background. */
   next: NextTitle | null;
@@ -573,6 +579,7 @@ function PlayingView({
     () => qualityMenu(plan, quality, activeQualityFeature),
     [plan, quality, activeQualityFeature],
   );
+  const hasEpisodes = seriesId !== undefined;
   const hasSettings = qualities !== null;
   const hasChapters = previews.chapters.length > 0;
   const hasAudio = media.audioTracks.length > 1;
@@ -583,12 +590,13 @@ function PlayingView({
       MENU_ORDER.filter(
         (id) =>
           id === 'info' ||
+          (id === 'episodes' && hasEpisodes) ||
           (id === 'audio' && hasAudio) ||
           (id === 'subtitles' && hasSubtitles) ||
           (id === 'chapters' && hasChapters) ||
           (id === 'settings' && hasSettings),
       ),
-    [hasAudio, hasSubtitles, hasChapters, hasSettings],
+    [hasEpisodes, hasAudio, hasSubtitles, hasChapters, hasSettings],
   );
   // A menu the new stream has nothing for (its chapters or choices are gone) closes.
   const hidePanel = panel.hide;
@@ -879,7 +887,19 @@ function PlayingView({
     if (prefKey) void trackPrefs.subtitle(prefKey, item);
   };
   let popover = null;
-  if (panel.open === 'audio') {
+  if (panel.open === 'episodes' && seriesId !== undefined) {
+    popover = (
+      <EpisodesMenu
+        seriesId={seriesId}
+        playing={{ season: heading?.seasonNumber ?? 0, episode: heading?.episodeNumber ?? 0 }}
+        onChoose={(episode) => startEpisode(episode, false)}
+        onCurrent={controls.closeMenu}
+        remember={panel.remember}
+        recall={panel.recall}
+        onSide={controls.menuSide}
+      />
+    );
+  } else if (panel.open === 'audio') {
     popover = (
       <AudioMenu
         rows={audioRows(plan, media, lang, trackText)}
@@ -928,6 +948,7 @@ function PlayingView({
       <ChaptersMenu
         chapters={previews.chapters}
         current={currentChapter(previews.chapters, position)}
+        images={trickplay}
         remember={panel.remember}
         recall={panel.recall}
         onSide={controls.menuSide}

@@ -988,7 +988,16 @@ describe('the date and time preview', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
+  /** Puts the local time 13 hours ahead of UTC. `process.env.TZ` would not reach a worker thread. */
+  function liveInAuckland() {
+    for (const part of ['FullYear', 'Month', 'Date', 'Hours', 'Minutes'] as const) {
+      vi.spyOn(Date.prototype, `get${part}`).mockImplementation(function (this: Date) {
+        return new Date(this.getTime() + 13 * 3600_000)[`getUTC${part}`]();
+      });
+    }
+  }
   const preview = () => screen.getByTestId('settings-datetime-preview').textContent;
 
   it.each([
@@ -1030,18 +1039,12 @@ describe('the date and time preview', () => {
   });
 
   it('shows the local day and year, not the UTC ones', async () => {
-    const before = process.env.TZ;
-    process.env.TZ = 'Pacific/Auckland';
-    try {
-      // 20:00 UTC on New Year's Eve is 09:00 on January 1 there.
-      vi.setSystemTime(new Date('2026-12-31T20:00:00.000Z'));
-      await openSection({ profile: { 'ui.date_format': 'YYYY-MM-DD' } });
-      await screen.findByTestId('settings-datetime-preview');
-      await waitFor(() => expect(preview()).toBe('Preview: 2027-01-01 · 9:00 AM'));
-    } finally {
-      if (before === undefined) delete process.env.TZ;
-      else process.env.TZ = before;
-    }
+    liveInAuckland();
+    // 20:00 UTC on New Year's Eve is 09:00 on January 1 there.
+    vi.setSystemTime(new Date('2026-12-31T20:00:00.000Z'));
+    await openSection({ profile: { 'ui.date_format': 'YYYY-MM-DD' } });
+    await screen.findByTestId('settings-datetime-preview');
+    await waitFor(() => expect(preview()).toBe('Preview: 2027-01-01 · 9:00 AM'));
   });
 
   it('changes after a write went through', async () => {

@@ -58,6 +58,8 @@ It works with any Silo server (API v2): you enter the server's address on the TV
 | **Movie page**: title art, ratings, audio and subtitles | **Series page**: resume where you stopped |
 | ![The episodes of a season and the Cast & Crew row below them](docs/screenshots/episodes.webp) | ![Search with the on-screen keyboard and results while typing](docs/screenshots/search.webp) |
 | **Episodes** and Cast & Crew | **Search** with an on-screen keyboard for the remote |
+| ![The player with its episode list open: the season, the episodes with their stills and the one that plays](docs/screenshots/player-episodes.webp) | ![For You: the Watch Tonight button, a row of highly rated titles and the recently added ones](docs/screenshots/for-you.webp) |
+| **Episode list** in the player | **For You** with Watch Tonight |
 | ![The start screen: the mark of three brush strokes, the name Chute and a painted stroke in blue, red and orange under it](docs/screenshots/start.webp) | ![The player: the picture with the title, the timeline, skip back and forward, pause, quality and info](docs/screenshots/player.webp) |
 | **Start screen**: a stroke is painted while the app loads | **Player** after Silo's web player |
 

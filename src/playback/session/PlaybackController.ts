@@ -413,13 +413,17 @@ export class PlaybackController {
     try {
       // The first start decides the quality: the intent's, else what the profile prefers (the
       // server does not apply that setting itself). Later starts keep what the viewer picked.
-      this.quality ??= (await this.deps.profileQuality?.()) ?? 'auto';
+      const quality = this.quality ?? (await this.deps.profileQuality?.()) ?? 'auto';
       // Read before the start, not after it: a start that is left in flight must not wait on this.
-      if (this.subtitleAuto === 'pending') {
-        this.subtitle = subtitleSettings(this.subtitleWatch, await this.deps.subtitleDefaults?.());
-      }
+      const subtitle =
+        this.subtitleAuto === 'pending'
+          ? subtitleSettings(this.subtitleWatch, await this.deps.subtitleDefaults?.())
+          : this.subtitle;
       const profile = await readDeviceProfile(this.server, this.dolbyVisionMkv);
       if (unwanted()) return;
+      // A quality the viewer picked during the wait (the plan before still plays) stays.
+      this.quality ??= quality;
+      this.subtitle = subtitle;
       this.profile = profile;
       this.attemptId = uuidV4();
       const answer = await requestStart(this.deps.client, {

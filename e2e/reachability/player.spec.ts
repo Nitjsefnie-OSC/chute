@@ -167,6 +167,17 @@ async function playRewatch(page: Page) {
   await expect(page.getByTestId('player-cue')).toHaveCount(0);
 }
 
+screenTest(
+  'player episodes menu',
+  { ...NEXT_EPISODE, seasons: 3, episodeCount: 5 },
+  async (page) => {
+    await playRewatch(page);
+    await showOverlay(page);
+    await pressPlayerButton(page, 'Folgen');
+    await expect(page.getByTestId('player-menu-episodes').locator(':focus')).toHaveCount(1);
+  },
+  '[data-testid^="player-menu-"]',
+);
 screenTest('player end screen', NEXT_EPISODE, async (page) => {
   await playRewatch(page);
   await page.evaluate('window.__endVideo()');

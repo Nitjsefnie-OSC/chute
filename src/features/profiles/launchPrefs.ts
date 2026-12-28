@@ -36,6 +36,8 @@ export interface LaunchRecord {
   lastUsedAt: number | null;
   /** The "Open automatically?" question was shown (or answered through the menu) already. */
   offered: boolean;
+  /** How many tiles the picker drew last; its skeleton draws as many, so nothing moves. */
+  pickerTiles: number;
 }
 
 const EMPTY: LaunchRecord = {
@@ -44,6 +46,8 @@ const EMPTY: LaunchRecord = {
   lastProfileHasPin: false,
   lastUsedAt: null,
   offered: false,
+  // A small household: two profiles and the Add profile tile.
+  pickerTiles: 3,
 };
 
 // Bump when the stored shape changes; an unknown version reads as a new TV.
@@ -67,6 +71,7 @@ function parse(raw: string | null): LaunchRecord {
       lastProfileHasPin: r.lastProfileHasPin === true,
       lastUsedAt: typeof r.lastUsedAt === 'number' ? r.lastUsedAt : null,
       offered: r.offered === true,
+      pickerTiles: typeof r.pickerTiles === 'number' ? r.pickerTiles : EMPTY.pickerTiles,
     };
   } catch {
     return EMPTY;
@@ -138,6 +143,11 @@ export class ProfileLaunchPrefs {
   markOffered(origin: string): void {
     if (this.get(origin).offered) return;
     this.apply(origin, { offered: true });
+  }
+
+  setPickerTiles(origin: string, pickerTiles: number): void {
+    if (this.get(origin).pickerTiles === pickerTiles) return;
+    this.apply(origin, { pickerTiles });
   }
 
   /** Forgets everything about a server that was removed from this TV. */

@@ -141,7 +141,7 @@ describe('the end screen of a shuffle', () => {
     expect(onExit).not.toHaveBeenCalled();
   });
 
-  it('takes the place of the series for an episode: no episode buttons, no season lists', async () => {
+  it('takes the place of the series for an episode: no episode buttons, no episode list, no season lists', async () => {
     const episode = film('x5', {
       type: 'episode',
       series_title: 'Other Show',
@@ -157,6 +157,8 @@ describe('the end screen of a shuffle', () => {
       shuffle: shuffleOf(film('e11'), episode),
       values: { 'catalog.hide_unwatched_episode_overviews': true },
     });
+    expect(screen.getByRole('button', { name: 'Info', hidden: true })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Episodes', hidden: true })).toBeNull();
     at(5380);
     await offers('Other Show');
     expect(screen.getByTestId('player-end-episode')).toHaveTextContent('S2:E5Pilot');

@@ -2,12 +2,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { holdBootView, releaseBootView } from '../../app/bootView';
 import { useSilo } from '../../app/SiloContext';
-import { ErrorState, ListSkeleton, Screen, Button } from '../../app/ui';
+import { ErrorState, Screen, Button } from '../../app/ui';
 import { useT } from '../../i18n';
 import { useBranding } from '../branding/queries';
 import { CreateProfile } from './CreateProfile';
 import { PinEntry } from './PinEntry';
-import { AddProfileTile, ProfileTile } from './ProfileTile';
+import { AddProfileTile, ProfileGrid, ProfileGridSkeleton, ProfileTile } from './ProfileTile';
 import { SignOutDialog } from './SignOutDialog';
 import { useSignOut } from '../library/queries';
 import { primaryProfile, useProfiles, type Profile } from './queries';
@@ -25,6 +25,8 @@ export function ProfilesScreen({
   autoSelect,
   initialFocusId = null,
   resumeId = null,
+  skeletonTiles,
+  onTilesShown,
   onSelected,
 }: {
   /** Skip the list when there is exactly one profile without a PIN. Off after Back from the library. */
@@ -36,6 +38,10 @@ export function ProfilesScreen({
    * still exists and has no PIN; otherwise (or while the list cannot be read) the picker shows.
    */
   resumeId?: string | null;
+  /** How many tiles to draw while the profiles load. */
+  skeletonTiles: number;
+  /** The loaded picker shows this many tiles, Add profile included. */
+  onTilesShown: (tiles: number) => void;
   /** `viaPicker` is false when the only profile was opened without a question. */
   onSelected: (profile: Profile, viaPicker: boolean) => void;
 }) {
@@ -121,21 +127,18 @@ export function ProfilesScreen({
   };
 
   // Only on its way to Home (nothing to choose, nothing to read): the launch keeps its boot view.
-  // These are the branches below that draw a skeleton, in their order: the error wins over the two
-  // that wait on an effect, and those two need the list view, as the PIN and form views follow them.
+  // The error wins over the two that wait on an effect above, and those two need the list view, as
+  // the PIN and form views follow them.
   const waiting =
     profiles.isPending ||
     (!profiles.isError &&
       view.kind === 'list' &&
       (resuming || (autoSelect && only !== undefined && !only.has_pin)));
   let body;
-  if (profiles.isPending) {
-    body = <ListSkeleton label={t('profiles.loading')} rows={3} />;
+  if (waiting) {
+    body = <ProfileGridSkeleton tiles={skeletonTiles} />;
   } else if (profiles.isError) {
     body = <ErrorState message={t('profiles.error')} onRetry={() => void profiles.refetch()} />;
-  } else if (resuming && view.kind === 'list') {
-    // The effect above opens it; show the cue until the screen changes.
-    body = <ListSkeleton label={t('profiles.loading')} rows={1} />;
   } else if (view.kind === 'pin') {
     const { profile, purpose } = view;
     body = (
@@ -160,16 +163,9 @@ export function ProfilesScreen({
     );
   } else if (items?.length === 0) {
     body = <p className="note">{t('profiles.none')}</p>;
-  } else if (autoSelect && only && !only.has_pin) {
-    // The effect above selects it; show the cue until the screen changes.
-    body = <ListSkeleton label={t('profiles.loading')} rows={1} />;
   } else {
     body = (
-      <ul
-        className="profile-grid"
-        data-testid="profile-list"
-        data-columns={(items?.length ?? 0) + (primary ? 1 : 0)}
-      >
+      <ProfileGrid tiles={(items?.length ?? 0) + (primary ? 1 : 0)} onShown={onTilesShown}>
         {items?.map((profile) => (
           <li key={profile.id}>
             <ProfileTile
@@ -195,7 +191,7 @@ export function ProfilesScreen({
             />
           </li>
         ) : null}
-      </ul>
+      </ProfileGrid>
     );
   }
 
