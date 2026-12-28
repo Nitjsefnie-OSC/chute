@@ -255,10 +255,19 @@ export class Replanner {
    * null when only the server can move there.
    */
   playerTarget(plan: Plan, engine: PlayerEngine, sourceSeconds: number): number | null {
-    const origin = this.deps.load().origin;
+    const { origin, nativeHls } = this.deps.load();
     const offset = plan.timeline.timeline_offset_seconds;
     const total = plan.source.duration_seconds;
     const wanted = origin + sourceSeconds - offset;
+    // The C1 can report a target as seekable but resume near the buffer end instead (#62).
+    if (
+      nativeHls &&
+      plan.delivery === 'server_remux_hls' &&
+      plan.claims.video.dolby_vision &&
+      !inRanges(engine.buffered, wanted)
+    ) {
+      return null;
+    }
     // Never past the ends: the engine's duration, else the source's own runtime.
     const end = Number.isFinite(engine.duration)
       ? engine.duration

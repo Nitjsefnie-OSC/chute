@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SiloClient } from '../../api/client';
 import type { components } from '../../api/generated/schema';
 import { problem } from '../../test/apiFixtures';
+import { FakeEngine } from '../../test/fakeEngine';
 import { playableDecision, playbackPlan, terminalDecision } from '../../test/playbackFixtures';
 import type { ClientCapabilities, PlaybackContext } from '../deviceProfile';
 import type { PlayerEngine } from '../engine/PlayerEngine';
@@ -701,6 +702,101 @@ describe('Replanner.seekTo', () => {
     await t.replanner.seekTo(2000);
     expect(t.post).toHaveBeenCalledTimes(1);
     expect(t.bodies[0]).toMatchObject({ operation: 'seek_reanchor', position_seconds: 2000 });
+  });
+
+  describe('seekable and buffered ranges on the C1', () => {
+    function playing(
+      delivery = 'server_remux_hls',
+      decoder: PlayerEngine['decoder'] = 'native',
+      dv = true,
+    ) {
+      const player = new FakeEngine();
+      player.decoder = decoder;
+      player.seekable = [{ start: 0, end: 661.91 }];
+      player.buffered = [{ start: 0, end: 35 }];
+      const t = setup([], { engine: player });
+      const current = plan(false);
+      current.delivery = delivery;
+      current.claims.video.dolby_vision = dv;
+      const hls = delivery !== 'original_http';
+      if (hls) current.stream.protocol = 'hls';
+      t.world.plan = current;
+      t.world.load = Object.assign(new Load(1, hls && decoder === 'native'), {
+        metadataShown: true,
+        hasPlayed: true,
+      });
+      return { ...t, player, current };
+    }
+
+    it.each([false, true])('reanchors native DV remux (can_seek_anywhere=%s)', async (anywhere) => {
+      const t = playing();
+      t.current.timeline.can_seek_anywhere = anywhere;
+      await t.replanner.seekTo(81);
+      expect({ local: t.player.seeks, server: t.bodies }).toMatchObject({
+        local: [],
+        server: [{ operation: 'seek_reanchor', position_seconds: 81 }],
+      });
+    });
+
+    it('reanchors native DV remux before the first frame when the buffer is empty', async () => {
+      const t = playing();
+      t.world.load.hasPlayed = false;
+      t.player.buffered = [];
+      await t.replanner.seekTo(81);
+      expect(t.bodies).toMatchObject([{ operation: 'seek_reanchor', position_seconds: 81 }]);
+      expect(t.player.seeks).toEqual([]);
+    });
+
+    it.each([
+      [false, [], [{ operation: 'seek_reanchor', position_seconds: 20 }]],
+      [true, [20], []],
+    ] as const)(
+      'seeks to buffered native DV outside the seekable range (can_seek_anywhere=%s)',
+      async (anywhere, local, server) => {
+        const t = playing();
+        t.current.timeline.can_seek_anywhere = anywhere;
+        t.player.seekable = [{ start: 0, end: 10 }];
+        await t.replanner.seekTo(20);
+        expect({ local: t.player.seeks, server: t.bodies }).toMatchObject({ local, server });
+      },
+    );
+
+    it('checks the buffer in element seconds but reanchors a queued seek in source seconds', async () => {
+      const t = playing();
+      t.current.timeline.timeline_offset_seconds = 60;
+      t.world.load.origin = 7;
+      t.player.buffered = [
+        { start: 7, end: 12 },
+        { start: 25, end: 35 },
+        { start: 45, end: 50 },
+      ];
+      await t.replanner.seekTo(81);
+      expect(t.player.seeks).toEqual([28]);
+      expect(t.bodies).toEqual([]);
+
+      t.world.recoveryOwnsLoad = true;
+      await t.replanner.seekTo(91);
+      expect(t.bodies).toEqual([]);
+      t.world.recoveryOwnsLoad = false;
+      t.replanner.settlePending();
+      await t.replanner.whenFree();
+      expect({ local: t.player.seeks, server: t.bodies }).toMatchObject({
+        local: [28],
+        server: [{ operation: 'seek_reanchor', position_seconds: 91 }],
+      });
+    });
+
+    it.each([
+      ['server_remux_hls', 'hlsjs', true],
+      ['original_http', 'native', true],
+      ['server_remux_hls', 'native', false],
+      ['server_transcode_hls', 'native', true],
+    ] as const)('keeps the seek local for %s on %s with DV=%s', async (delivery, decoder, dv) => {
+      const t = playing(delivery, decoder, dv);
+      await t.replanner.seekTo(81);
+      expect(t.player.seeks).toEqual([81]);
+      expect(t.bodies).toEqual([]);
+    });
   });
 
   it('clamps a reanchor position to the source runtime, and restarts there when the session is gone', async () => {
