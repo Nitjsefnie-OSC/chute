@@ -55,7 +55,8 @@ type FlowScreen =
   | { name: 'add' }
   /** The saved servers. */
   | { name: 'servers' }
-  | { name: 'signIn' }
+  /** `from` is the server that was active before: Back makes it the active one again. */
+  | { name: 'signIn'; from?: string }
   | { name: 'password' }
   /** `autoSelect` is off after "Switch profile", so a single profile is still shown. */
   | { name: 'profiles'; autoSelect: boolean; resumeId?: string }
@@ -104,9 +105,9 @@ export interface FlowAppProps {
 const STAMP_INTERVAL_MS = 5 * 60_000;
 
 /**
- * Where a server opens, from its session and the device's "Profile at launch" setting: the shell
- * when the last profile reopens, else the picker. Showing the picker forgets the open profile and
- * its PIN proof, so a PIN profile asks for its PIN again.
+ * Where a server opens, from its session and the device's "Profile at launch" setting: the sign-in
+ * without a session, else the profiles, with the one to reopen when the setting says so. The session
+ * forgets its open profile and the PIN proof, so a PIN profile asks for its PIN again.
  */
 function entryScreen(
   registry: ServerRegistry,
@@ -244,11 +245,10 @@ export function FlowApp({
     (nav: NavApi<FlowScreen>, target: string) => {
       setOrigin(target);
       const screen = entryScreen(registry, prefs, target);
-      if (screen.name === 'signIn') nav.push(screen);
-      else if (screen.name === 'shell') openShell(nav);
+      if (screen.name === 'signIn') nav.push({ ...screen, from: origin ?? undefined });
       else nav.reset(screen);
     },
-    [registry, prefs, openShell],
+    [registry, prefs, origin],
   );
 
   const renderScreen = (screen: FlowScreen, nav: NavApi<FlowScreen>) => {
@@ -350,8 +350,15 @@ export function FlowApp({
           <SignInScreen
             onSignedIn={() => nav.reset({ name: 'profiles', autoSelect: true })}
             onPassword={() => nav.push({ name: 'password' })}
-            // The sign-in screen is the root after a sign-out; Back then leads to the servers.
-            onBack={() => (nav.depth > 1 ? nav.pop() : nav.replace({ name: 'servers' }))}
+            onBack={() => {
+              if (screen.from) {
+                registry.touch(screen.from);
+                setOrigin(screen.from);
+              }
+              // The sign-in screen is the root after a sign-out; Back then leads to the servers.
+              if (nav.depth > 1) nav.pop();
+              else nav.replace({ name: 'servers' });
+            }}
           />,
           'signIn',
         );
