@@ -28,7 +28,7 @@ Never put a server address, an account name, an e-mail address or a token into a
 
 Each of these issues says what is already decided, what Silo's web app does, and what counts as done.
 
-**Say so in the issue before you build.** A short comment is enough. It keeps two people from building the same thing.
+**Say so in the issue before you build.** A short comment is enough, and the issue is then assigned to you. It keeps two people from building the same thing.
 
 For anything else larger than a small fix, open an issue first, so the behaviour is agreed before you write it.
 
@@ -68,3 +68,7 @@ For anything else larger than a small fix, open an issue first, so the behaviour
 ## Security problems
 
 Report them privately, never in a public issue: [github.com/Thazzr/chute/security/advisories/new](https://github.com/Thazzr/chute/security/advisories/new).
+
+## How the project is run
+
+Who merges what, when a release is made and how someone becomes a maintainer is written down in [`MAINTAINERS.md`](https://github.com/Thazzr/chute/blob/main/MAINTAINERS.md).

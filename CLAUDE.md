@@ -51,6 +51,7 @@ A native client for LG webOS TVs for the self-hosted media server [Silo](https:/
   - The issue names what was observed, the evidence (a log line, a measurement, the test that shows it), the app version and the device, in English and without server addresses, account names, session ids or tokens.
   - A pull request fixes one issue and names it: `Fixes #n` when its checks prove the fix, which closes the issue at the merge; `Refs #n` when the proof is owed on a TV. Such an issue is closed after the device test, with the result as a comment.
   - A finding beside the package (from a review, a counter-test, a subagent's report) becomes an issue of its own instead of a line in a report or in the roadmap.
+  - **Whoever takes an issue is assigned to it** (user decision 2026-12-28: an issue a contributor had taken eleven minutes earlier was started a second time). Taking one means a comment, the assignment and the label `in progress`; before the session takes one for the user it reads the issue's comments and its assignee again. [`MAINTAINERS.md`](MAINTAINERS.md) says the same for everyone, with who merges what and how someone becomes a maintainer.
   - **One pull request, one topic.** A new topic is a new pull request, not one more commit on an open one, and a pull request's title and text are changed only together with the commits they describe.
   - No issue for work inside a running package (a test the counter-test asks for, a review fix), nor for docs.
   - **A pull request that changes only docs or only tests is merged by itself once its gate is green** (user decision 2026-12-27: such a pull request stood green for five hours of a night, and three more waited behind it). The session that opens it switches auto-merge on, with a merge commit. It counts as one only when every changed file is documentation (`*.md`, `docs/`) or test code (`*.test.*`, `e2e/`, `src/test/`); a change to product code, to tooling, to a workflow, to `CLAUDE.md` or to `.claude/` waits for the user, and so does a release commit.
@@ -113,7 +114,13 @@ A native client for LG webOS TVs for the self-hosted media server [Silo](https:/
 2. **Commit with a Conventional Commit.** Format `type(scope): description`, e.g. `feat(player): skip intro`.
    - The subject becomes the changelog line, so **always write a body**: root cause, fix, verification, and at the end of a phase the result of the TV test.
    - Type → section: `feat`→Added, `fix`→Fixed, `perf`/`refactor`/`docs`/`test`/`chore`/`build`→Changed, `revert`→Removed, `fix(sec…)`/`sec…`→Security.
-3. **Generate `CHANGELOG.md`, and set the version tag when the phase is complete on its own.**
+3. **Generate `CHANGELOG.md` when a release is due.**
+   - **A release is due as soon as one of these holds** (user decision 2026-12-28: with pull requests from outside there are no phases any more but a steady stream, and a feature and six fixes lay on `main` without a version):
+     1. a feature is merged and confirmed on a TV (MINOR);
+     2. a fix is merged for a fault a viewer meets (PATCH, without waiting for more);
+     3. a week has passed since the last release and something a viewer can see has come in.
+
+     Changes to docs, tests or the build alone start none. None is made while a merged pull request still owes its proof on a TV (`Refs #n`), while the gate on `main` is red, or before `main` has been installed and walked through on the TV once. The session says when one is due; it is prepared on the user's word.
    - Only a release writes the changelog (user decision 2026-12-26: 24 of December's commits were `docs(changelog): update`, each rewritten by the next release anyway). Between releases the commit history is the record.
    - A release, in this order (user decision 2026-12-23: one CI run verifies and publishes a release, and it finds the tag only on the last commit of the push):
      1. raise the version in `package.json`, `package-lock.json`, `public/appinfo.json` and `service/package.json`;
@@ -129,7 +136,7 @@ A native client for LG webOS TVs for the self-hosted media server [Silo](https:/
 ## Versioning
 
 - **Scheme:** SemVer `0.MINOR.PATCH` while the project is pre-1.0. MAJOR stays `0` until the user explicitly declares the app stable for everyday use.
-- **Bump:** MINOR when the phase contains at least one `feat` or breaking commit, otherwise PATCH.
+- **Bump:** MINOR when the release contains at least one `feat` or breaking commit, otherwise PATCH.
 - **Version in the app:** `package.json`, `package-lock.json`, `public/appinfo.json` and `service/package.json` carry the same version. The release commit raises all four, and the release run checks them against the tag.
 - **Tags** are set by the CI run that publishes the release (see *After EVERY phase*), or locally; pushing a local tag is a separate, explicit step.
 

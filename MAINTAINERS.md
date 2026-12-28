@@ -1,0 +1,59 @@
+# How Chute is maintained
+
+This page says who decides what, how an issue is taken, when a pull request is merged, when a release is made, and how someone becomes a maintainer. It is short on purpose; the working rules in full are in [`CLAUDE.md`](CLAUDE.md).
+
+## Who
+
+| Role | Who | May |
+|---|---|---|
+| Owner | [@Thazzr](https://github.com/Thazzr) | everything below, and alone: releases, features, changes to playback, the rules themselves |
+| Maintainer | nobody yet | review, assign and label issues, merge what the table under *Merging* allows |
+| Contributor | everyone | report, test on a TV, open pull requests |
+
+## Taking an issue
+
+- Say so in the issue. Whoever says so first gets it: the issue is assigned to them and labelled `in progress`.
+- Read the comments before you say so. An assigned issue is taken.
+- An issue that is assigned and has seen no sign of life for two weeks is asked about once, and is free again a week after that.
+- A fault has an issue before it is fixed, and a pull request fixes one issue and names it.
+
+## Merging
+
+Every pull request needs a green gate. Beyond that:
+
+| The pull request | Is merged |
+|---|---|
+| changes only documentation or only tests | once the gate is green |
+| is a fix whose checks prove it (`Fixes #n`) | once a maintainer has read the diff |
+| is a fix whose proof is owed on a TV (`Refs #n`) | by the owner, after it ran on a TV |
+| adds a feature or a screen | by the owner; a new screen is looked at on a TV, or in pictures from its author, before it is hardened |
+| touches the playback session or the protocol | by the owner, after it ran on a TV with the screen on |
+| changes tooling, a workflow, `CLAUDE.md` or this page | by the owner |
+
+A run on the author's own TV counts, when the pull request says which TV, which webOS version and what was seen and heard.
+
+Nobody merges their own pull request without a second pair of eyes, except the owner.
+
+## Releases
+
+A release is made as soon as one of these holds:
+
+1. a feature is merged and confirmed on a TV (a MINOR version);
+2. a fix is merged for a fault a viewer meets (a PATCH version, without waiting for more);
+3. a week has passed since the last release and something a viewer can see has come in.
+
+Changes to documentation, tests or the build alone start no release. And none is made while a merged pull request still owes its proof on a TV, while the gate on `main` is red, or before `main` has been installed and walked through on a TV once.
+
+Between releases, the [nightly build](https://thazzr.github.io/chute/contribute/nightly) carries what is on `main`.
+
+## Becoming a maintainer
+
+There is no application. The owner asks someone who, over several weeks,
+
+- has had several pull requests merged,
+- keeps the house rules without being reminded,
+- answers questions about their work plainly and follows up,
+- tests on a real TV, or says that they did not,
+- has reviewed other people's pull requests usefully. This needs no rights, and is the best way to show judgement.
+
+A maintainer gets write access to the repository. With it comes what the tables above say, and nothing more: releases, features and playback stay with the owner. Either side can end it at any time, without giving a reason.
