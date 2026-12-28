@@ -101,7 +101,7 @@ The rules for working with the test TV (never deploy over an open player, what m
 |---|---|
 | `npm run dev` | the Vite dev server in the browser |
 | `npm run build` | the production bundle in `dist/`: one classic script for webOS |
-| `npm run check:bundle` | checks `dist/` for webOS: ES2019 syntax, a classic script, relative paths, one JS file, matching versions, the splash picture |
+| `npm run check:bundle` | checks `dist/` for webOS: ES2019 syntax, the known CSS gaps of Chromium 79, a classic script, relative paths, one JS file, matching versions, the splash picture |
 | `npm run package` | builds the `.ipk` in `out/` |
 | `npm run tv:deploy` | builds, packages, installs and launches on the TV |
 | `npm run verify` | the full gate, see below |
@@ -125,7 +125,7 @@ The rules for working with the test TV (never deploy over an open player, what m
 3. **lint**: ESLint and the Prettier check
 4. **unit tests**: Vitest with React Testing Library and jsdom; the API is mocked with MSW, and fixtures are typed against the generated API types
 5. **build**
-6. **bundle check**: `es-check` for ES2019 (Chromium 79 on webOS 6), a classic script, relative paths, one JS file, matching versions, a 1920×1080 PNG as the splash picture
+6. **bundle check**: `es-check` for ES2019 (Chromium 79 on webOS 6), none of the CSS that Chromium 79 does not know and the build cannot lower (`aspect-ratio`, `inset` with a variable, `:where()`, `:focus-visible`, `:has()`, an `:is()` without its twin), a classic script, relative paths, one JS file, matching versions, a 1920×1080 PNG as the splash picture
 7. **e2e**: Playwright in Chromium at 1920×1080. It loads `dist/index.html` over `file://`, the way the TV loads the app, and drives it by keyboard only, like a remote. `e2e/flows/<area>.spec.ts` hold the flows of each part of the app, `e2e/boot.spec.ts` the start screen, and `e2e/reachability/<area>.spec.ts` walk every screen with the arrow keys alone, at 1920×1080 and 1280×720, and fail on an interactive element no key reaches, on a key that leaves nothing focused and on a key that moves the focus out of a modal dialog that stays open, or out of a menu that says it keeps the focus (`data-focus-trap` on its root; the player's menus, the sort list and the avatar menu carry it). After each walk it presses Back once in every dialog or menu that held the focus, and fails when the focus does not stay where that put it: when it is on another element, or on nothing visible, 400 ms later (the navigation library restores a lost focus after 300 ms), or when no arrow key moves it until it is set again (`AUDIT_DUMP=1` prints each walk's counts, among them `closed`, the overlays checked this way, and `unprobed`, the checks that could not be finished; `AUDIT_DUMP=all` every element it saw; its direction report is printed and never fails). They share the fake Silo server in `e2e/fakeSilo.ts`. `e2e/audit.selftest.spec.ts` checks the audit itself on small static pages, so that an audit that no longer reports a kind of failure fails the gate.
 8. **package**: `ares-package` as a packaging probe
 
