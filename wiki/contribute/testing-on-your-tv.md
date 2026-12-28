@@ -30,6 +30,8 @@ Follow the [install guide](https://github.com/Thazzr/chute/blob/main/docs/instal
 
 Note the version in the file's name. You need it for the report.
 
+To try what comes after the latest release, install the [nightly build](nightly.md) instead.
+
 ### With LG's command line
 
 If you work with the source, the [development guide](https://github.com/Thazzr/chute/blob/main/docs/development.md#install-it-on-a-tv) shows the way with `ares-install`, and `npm run tv:deploy` to build and install in one step. Running `PROBE=1 npm run tv:deploy` opens a diagnostics screen instead of the app. It lists the codecs, containers and HDR flags your TV reports.

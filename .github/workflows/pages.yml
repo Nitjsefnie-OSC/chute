@@ -1,16 +1,20 @@
 # The only workflow that deploys GitHub Pages. A deployment replaces the whole site, so two
 # workflows deploying would wipe each other's files. ci.yml and mutation.yml only upload artifacts
-# (`ci-status` and `mutation-site`); this one combines the newest of each with the wiki:
+# (`ci-status`, `ipk` and `mutation-site`); this one combines the newest of each with the wiki:
 #   <pages url>/                                              the wiki, built from wiki/ on main
 #   <pages url>/status/test-results-light.svg and -dark.svg   the README's test results card
 #   <pages url>/mutation/                                     the merged mutation report
 #   <pages url>/badge.json                                    the mutation score badge endpoint
+#   <pages url>/nightly/                                      the app as of the newest green push to main:
+#                                                             the .ipk under a fixed name, its SHA-256,
+#                                                             and build.txt (commit, time, version)
 #
 # Only trusted runs count. `--branch main` matches the head branch, which a pull request from a fork
 # can also be called, and its artifact is attacker-controlled data. So the CI lookup takes pushes only
 # (forks cannot push here) and skips cancelled runs (a run cancelled by hand can still upload a
 # partial status), the mutation lookup takes scheduled and manual runs only, and a CI run that came
-# from a pull request does not even trigger a deploy.
+# from a pull request does not even trigger a deploy. The package is something people install, so its
+# lookup takes successful pushes only: the gate uploads the .ipk of a failed run too.
 #
 # The wiki's build runs third-party code (npm ci), so it is a job of its own (wiki.yml) whose token can
 # only read; the job that deploys takes the finished files.
@@ -18,8 +22,8 @@
 # It runs after every finished CI or mutation run on main, after a push to main that changes the wiki,
 # and on demand. A missing CI or mutation artifact is not fatal: the card says "no recent run" for that
 # part and the site is still deployed. Without a mutation-site artifact there is no mutation/ and no
-# badge.json until the next mutation run. A wiki that does not build stops the deploy, and the site
-# stays as it was.
+# badge.json until the next mutation run, and without a package no nightly/. A wiki that
+# does not build stops the deploy, and the site stays as it was.
 name: Pages
 
 on:
@@ -97,6 +101,13 @@ jobs:
             echo "::warning::No CI run with a ci-status artifact found; the card shows no recent run."
           fi
 
+          if run=$(find_run ci.yml ipk "--event push --status completed" 20 '.[] | select(.conclusion == "success") | .databaseId'); then
+            gh run download "$run" --repo "$REPO" --name ipk --dir in/nightly
+            gh run view "$run" --repo "$REPO" --json headSha,createdAt --jq '.headSha, .createdAt' > in/nightly/run.txt
+          else
+            echo "::warning::No successful CI run with an ipk artifact found; the site has no nightly build until the next one."
+          fi
+
           if run=$(find_run mutation.yml mutation-site "" 10 '.[] | select(.event == "schedule" or .event == "workflow_dispatch") | .databaseId'); then
             gh run download "$run" --repo "$REPO" --name mutation-site --dir in/mutation
           else
@@ -119,6 +130,14 @@ jobs:
           fi
           if [ -f in/mutation/badge.json ]; then
             cp in/mutation/badge.json site/badge.json
+          fi
+          if [ -d in/nightly ]; then
+            mkdir site/nightly
+            file=io.github.thazzr.chute_nightly_all.ipk
+            cp in/nightly/*.ipk "site/nightly/$file"
+            (cd site/nightly && sha256sum "$file" > "$file.sha256")
+            version=$(basename in/nightly/*.ipk _all.ipk)
+            { cat in/nightly/run.txt; echo "${version##*_}"; } > site/nightly/build.txt
           fi
           touch site/.nojekyll
 

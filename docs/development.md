@@ -151,7 +151,8 @@ Before a phase ends, its flows are also tested on a real TV, with direct play an
   - the [user guide](https://thazzr.github.io/chute/) at the site's root, built from `wiki/` (see *The user guide* below);
   - the [test results card](https://thazzr.github.io/chute/status/test-results-dark.svg) in the README, drawn from the latest CI run and the latest mutation run;
   - the [mutation report](https://thazzr.github.io/chute/mutation/);
-  - the badge data.
+  - the badge data;
+  - the [nightly build](https://thazzr.github.io/chute/contribute/nightly) under `/nightly/`: the `.ipk` of the newest push to `main` whose gate was green, with its checksum and `build.txt`.
 
   It is the only workflow that deploys the site. The others hand it their results as artifacts.
 

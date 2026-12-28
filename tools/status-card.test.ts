@@ -1,6 +1,7 @@
 // The test results card: `collect` (CI side), `render` (Pages side), mutation-summary's --json and
 // the three workflows that wire them.
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   cpSync,
   existsSync,
@@ -552,6 +553,13 @@ describe('the workflows', () => {
     expect(pages).toContain('select(.event == "schedule" or .event == "workflow_dispatch")');
   });
 
+  it('pages.yml takes the nightly package from a successful push only', () => {
+    const lookups = [...pages.matchAll(/find_run ci\.yml ipk "([^"]*)" \d+ '([^']*)'/g)];
+    expect(lookups).toHaveLength(1);
+    expect(lookups[0]?.[1]).toContain('--event push');
+    expect(lookups[0]?.[2]).toBe('.[] | select(.conclusion == "success") | .databaseId');
+  });
+
   it('pages.yml does not deploy for a run caused by a pull request', () => {
     expect(pages).toContain(
       "github.event_name != 'workflow_run' || github.event.workflow_run.event != 'pull_request'",
@@ -582,6 +590,8 @@ describe('the workflows', () => {
       put('in/mutation/mutation-status.json', '{"score":81.2}');
       put('in/mutation/mutation/index.html', 'the report');
       put('in/mutation/badge.json', '{}');
+      put('in/nightly/io.github.thazzr.chute_1.2.3_all.ipk', 'the package');
+      put('in/nightly/run.txt', 'abc\n2026-11-11T14:05:00Z\n');
     }
     const result = spawnSync('bash', ['-e', '-c', stepScript(pages, 'Build the site')], {
       cwd: dir,
@@ -593,13 +603,18 @@ describe('the workflows', () => {
       existsSync(join(dir, 'site', path)) && readFileSync(join(dir, 'site', path), 'utf-8');
   };
 
-  it('the site is the wiki with the card, the mutation report and the badge at their addresses', () => {
+  it('the site is the wiki with the card, the mutation report, the badge and the package at their addresses', () => {
     const site = buildSite(true);
     expect(site('index.html')).toBe('the wiki');
     expect(site('status/test-results-light.svg')).toContain('81.2 %');
     expect(site('status/test-results-dark.svg')).toContain('abcdef0');
     expect(site('mutation/index.html')).toBe('the report');
     expect(site('badge.json')).toBe('{}');
+    const ipk = 'io.github.thazzr.chute_nightly_all.ipk';
+    expect(site(`nightly/${ipk}`)).toBe('the package');
+    const hash = createHash('sha256').update('the package').digest('hex');
+    expect(site(`nightly/${ipk}.sha256`)).toMatch(new RegExp(`^${hash} [ *]${ipk}\n$`));
+    expect(site('nightly/build.txt')).toBe('abc\n2026-11-11T14:05:00Z\n1.2.3\n');
   });
 
   it('the site is built without the artifacts of CI and the mutation run', () => {
@@ -608,6 +623,7 @@ describe('the workflows', () => {
     expect(site('status/test-results-light.svg')).toContain('no recent run');
     expect(site('mutation/index.html')).toBe(false);
     expect(site('badge.json')).toBe(false);
+    expect(existsSync(join(dir, 'site', 'nightly'))).toBe(false);
   });
 
   it('mutation.yml no longer deploys', () => {
