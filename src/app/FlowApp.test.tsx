@@ -45,7 +45,7 @@ import {
   watchVersion,
 } from '../test/playbackFixtures';
 import { selectSection } from '../test/selectSection';
-import { serveSettings } from '../test/settingsFixtures';
+import { serveLearnedLimit, serveSettings } from '../test/settingsFixtures';
 import { boxSetSummary, serveBoxSet } from '../test/boxSetFixtures';
 import { personMatch, serveSearch } from '../test/searchFixtures';
 import { servePerson } from '../test/personFixtures';
@@ -601,14 +601,14 @@ describe('FlowApp', () => {
     // The hero reads the focused card's detail too (for its large picture): the ids are what counts.
     const detailIds = () => [...new Set(detailCalls.items)];
     expect(detailIds()).toEqual(['e1']);
-    expect(calls.capabilities).toBe(0);
+    expect(calls.start).toHaveLength(0);
     fireEvent.keyDown(window, { keyCode: 461 });
     await screen.findByTestId('home');
     await waitFor(() => expect(screen.getByRole('button', { name: /Show e1/ })).toHaveFocus());
     // The remote's Play key plays it at once.
     fireEvent.keyDown(document.activeElement!, { keyCode: 415 });
     expect(await screen.findByTestId('player')).toBeInTheDocument();
-    await waitFor(() => expect(calls.capabilities).toBe(1));
+    await waitFor(() => expect(calls.start).toHaveLength(1));
     fireEvent.keyDown(window, { keyCode: 461 });
     await screen.findByTestId('home');
     await waitFor(() => expect(screen.getByRole('button', { name: /Show e1/ })).toHaveFocus());
@@ -1156,6 +1156,20 @@ describe('FlowApp', () => {
     expect(queryClient.getQueryData(['some-new-feature', BASE_URL])).toBeUndefined();
     expect(ofProfile()).toEqual([]);
     expect(queryClient.getQueryData(['branding', OTHER])).toEqual(branding());
+  });
+
+  it('reads what the Connection section needs on Home, so Settings opens with it in the list', async () => {
+    serveData();
+    serveSettings(server);
+    const calls = serveLearnedLimit(server, { features: ['connection_speed_v1'] });
+    signedIn(BASE_URL, 'p1');
+    flow();
+    await screen.findByRole('button', { name: /Title of/ });
+    await waitFor(() => expect(calls.capabilities).toHaveLength(1));
+    fireEvent.click(screen.getByRole('button', { name: /Profile menu for/ }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Settings' }));
+    await screen.findByTestId('settings-screen');
+    expect(screen.getByRole('button', { name: 'Connection' })).toBeInTheDocument();
   });
 
   it('opens the subtitle appearance dialog from Settings and Back returns to Settings', async () => {

@@ -42,6 +42,15 @@ export function usePlaybackFeatures(): string[] | null {
 }
 
 /**
+ * Reads the playback capabilities ahead, for the screen Settings opens from: Settings then has the
+ * answer when it lists its sections.
+ */
+export function PlaybackFeaturesAhead() {
+  usePlaybackFeatures();
+  return null;
+}
+
+/**
  * What the server knows about this TV's connection, or null when it has nothing to show: the
  * server lacks `buffering_quality_v1`, or a read is pending or failed.
  */
