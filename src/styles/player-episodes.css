@@ -70,16 +70,3 @@
 .player-episode-skeleton {
   pointer-events: none;
 }
-
-/* The bar's first menu button, with the menus in a line of their own (styles.css): the longer the
-   choices beside it, the further left it stands, until a list that ends at the button's right edge
-   starts outside the window. There it ends at the line's right edge. */
-@media (max-width: 1600px) {
-  .player-osd-menus {
-    position: relative;
-  }
-
-  .player-menu-anchor[data-menu='episodes'] {
-    position: static;
-  }
-}

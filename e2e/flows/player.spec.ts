@@ -488,6 +488,33 @@ for (const size of [
       }
     }
   });
+
+  test(`player: every menu opens inside the safe area beside the longest choices, at ${size.width} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    const { origin } = await startFakeSilo({ rewatch: true, playerBar: 'long' });
+    await playRewatchFromHome(page, origin);
+    await armVideo(page);
+    await expect(page.getByTestId('player-cue')).toHaveCount(0);
+    await page.keyboard.press('ArrowUp');
+    const popover = page.locator('.player-popover');
+    for (const menu of ['episodes', 'audio', 'chapters', 'subtitles', 'settings']) {
+      await page.locator(`.player-menu-anchor[data-menu='${menu}'] > button`).click();
+      await expect(popover.locator(':focus')).toHaveCount(1);
+      for (const scale of [1, 1.125, 1.25]) {
+        await page.evaluate(
+          `document.documentElement.style.setProperty('--text-scale', '${scale}')`,
+        );
+        const box = (await popover.boundingBox())!;
+        const at = `${menu} at ${scale}`;
+        expect(box.x, at).toBeGreaterThanOrEqual(96);
+        expect(box.x + box.width, at).toBeLessThanOrEqual(size.width - 96);
+      }
+      await page.keyboard.press('Escape');
+      await expect(popover).toHaveCount(0);
+    }
+  });
 }
 
 test('player: OK with the overlay hidden and a click on the picture pause and resume', async ({

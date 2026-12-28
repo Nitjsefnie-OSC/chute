@@ -17,6 +17,19 @@
   z-index: 2;
 }
 
+/* In a narrower window the menus have a line of their own (styles.css): the longer the choices, the
+   further left a button stands, until a popover that ends at its right edge starts outside the
+   window. So every popover ends at the line's right edge there. */
+@media (max-width: 1600px) {
+  .player-menu-anchor {
+    position: static;
+  }
+
+  .player-osd-menus {
+    position: relative;
+  }
+}
+
 /* The popover's bottom edge stands above the button, which is centred in the button row; the row
    is as tall as its tallest button, the play disc. So the space under the popover, counted from
    the bottom of the screen, is the safe margin, half of what the play disc is taller than a menu
