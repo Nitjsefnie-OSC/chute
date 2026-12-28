@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Focusable } from '.';
+import { KEY, pressKey } from '../../test/keys';
+import { FocusGroup, Focusable, getCurrentFocusKey, initNavigation } from '.';
 import { NavAdapter, scrollFocusedIntoView } from './adapter';
 import * as origin from './origin';
 
@@ -112,6 +113,45 @@ describe('NavAdapter measuring', () => {
         delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name];
       }
     }
+  });
+});
+
+describe('elements that touch', () => {
+  // The calendar's pills Following, Trending and All, then a library's three views. The browser
+  // rounds the start and the size of each on its own, so Trending ends at 196 + 182 = 378 and All
+  // starts at 377.
+  const sizes = [195.91, 181.56, 107.52, 210.56, 202.59, 241.11];
+  it.each([
+    { name: 'side by side', on: KEY.right, back: KEY.left },
+    { name: 'one above the other', on: KEY.down, back: KEY.up },
+  ])('are all reached, $name', async ({ on, back }) => {
+    initNavigation();
+    const { container } = render(
+      <FocusGroup focusKey="g">
+        {sizes.map((_, i) => (
+          <Focusable key={i} focusKey={`${i}`} autoFocus={i === 0} />
+        ))}
+      </FocusGroup>,
+    );
+    let at = 0;
+    container.querySelectorAll('button').forEach((button, i) => {
+      const along = { start: Math.round(at), size: Math.round(sizes[i]!) };
+      const across = { start: 0, size: 75 };
+      const [x, y] = on === KEY.right ? [along, across] : [across, along];
+      Object.defineProperties(button, {
+        offsetLeft: { value: x.start },
+        offsetWidth: { value: x.size },
+        offsetTop: { value: y.start },
+        offsetHeight: { value: y.size },
+      });
+      at += sizes[i]!;
+    });
+    const reached: string[] = [];
+    for (const key of [...Array<number>(5).fill(on), ...Array<number>(5).fill(back)]) {
+      await pressKey(key);
+      reached.push(getCurrentFocusKey());
+    }
+    expect(reached.join()).toBe('1,2,3,4,5,4,3,2,1,0');
   });
 });
 

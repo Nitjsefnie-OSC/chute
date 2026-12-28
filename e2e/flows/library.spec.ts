@@ -567,6 +567,42 @@ const centreOf = async (loc: Locator) => {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 };
 
+// The browser rounds the start and the width of an element each on its own: with these widths, seen on
+// one machine, "Mediathek" ends at 291 + 203 = 494 and "Sammlungen", which touches it, starts at 493.
+test('library header: Right and Left reach every segment of the view switch when their edges fall between two pixels', async ({
+  page,
+}) => {
+  await openHome(page, {});
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('row-title')).toHaveText(['Empfohlen für dich']);
+  await page.keyboard.press('ArrowDown');
+  const segment = (name: string) => page.getByRole('tab', { name, exact: true });
+  await expect(segment('Empfohlen')).toBeFocused();
+  for (const [name, width] of [
+    ['Empfohlen', 210.563],
+    ['Mediathek', 202.594],
+    ['Sammlungen', 241.11],
+  ] as const) {
+    await segment(name).evaluate((el, w) => {
+      Object.assign(el.style, { boxSizing: 'border-box', width: `${w}px` });
+    }, width);
+  }
+  expect(await segment('Sammlungen').evaluate((el) => el.getBoundingClientRect().left)).toBeCloseTo(
+    493.16,
+    1,
+  );
+  for (const [key, name] of [
+    ['ArrowRight', 'Mediathek'],
+    ['ArrowRight', 'Sammlungen'],
+    ['ArrowLeft', 'Mediathek'],
+    ['ArrowLeft', 'Empfohlen'],
+  ] as const) {
+    await page.keyboard.press(key);
+    await expect(segment(name)).toBeFocused();
+  }
+});
+
 test('library header on Movies, Recommended with a hero: it leaves with the top bar while the focus is in the rows, takes no pointer, and comes back with the carousel, the pointer at the top edge and a key', async ({
   page,
 }) => {

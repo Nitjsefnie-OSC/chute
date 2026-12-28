@@ -13,7 +13,7 @@ export {
   PosterCard,
 } from './Cards';
 export type { CardProps, FrameProps } from './Cards';
-export { WatchStatus } from './CardBadges';
+export { CardBadges, WatchStatus } from './CardBadges';
 export { primaryRatingText } from './badges';
 export {
   boxSetCaption,

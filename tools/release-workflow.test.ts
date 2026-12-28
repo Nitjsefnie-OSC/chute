@@ -359,28 +359,30 @@ describe('the scripts of assets and publish, run', () => {
   });
 });
 
-describe.each(['workflows/ci.yml', 'workflows/gate.yml', 'actions/setup/action.yml'])(
-  '%s',
-  (file) => {
-    it('has no expression inside a script', () => {
-      expect(expressionsInScripts(readYaml(file))).toEqual([]);
-    });
+describe.each([
+  'workflows/ci.yml',
+  'workflows/gate.yml',
+  'workflows/wiki.yml',
+  'actions/setup/action.yml',
+])('%s', (file) => {
+  it('has no expression inside a script', () => {
+    expect(expressionsInScripts(readYaml(file))).toEqual([]);
+  });
 
-    it('pins every third-party action to a SHA, the same one everywhere', () => {
-      const uses = (path: string) =>
-        [...readYaml(path).matchAll(/uses: ([^\s.]\S*)( # v\S+)?/g)].map((match) => match[0]);
-      const known = new Set([...uses('workflows/mutation.yml'), ...uses('workflows/pages.yml')]);
-      const own = uses(file);
-      expect(own.length).toBeGreaterThan(0);
-      for (const action of own) {
-        expect(action).toMatch(/@[0-9a-f]{40} # v\d/);
-        // The browser cache is the one use of actions/cache itself; mutation.yml uses its two halves.
-        const twin = action.replace('actions/cache@', 'actions/cache/restore@');
-        expect(known.has(twin)).toBe(true);
-      }
-    });
-  },
-);
+  it('pins every third-party action to a SHA, the same one everywhere', () => {
+    const uses = (path: string) =>
+      [...readYaml(path).matchAll(/uses: ([^\s.]\S*)( # v\S+)?/g)].map((match) => match[0]);
+    const known = new Set([...uses('workflows/mutation.yml'), ...uses('workflows/pages.yml')]);
+    const own = uses(file);
+    expect(own.length).toBeGreaterThan(0);
+    for (const action of own) {
+      expect(action).toMatch(/@[0-9a-f]{40} # v\d/);
+      // The browser cache is the one use of actions/cache itself; mutation.yml uses its two halves.
+      const twin = action.replace('actions/cache@', 'actions/cache/restore@');
+      expect(known.has(twin)).toBe(true);
+    }
+  });
+});
 
 it('the script check itself finds an expression in a one-line and in a block script', () => {
   const yaml =

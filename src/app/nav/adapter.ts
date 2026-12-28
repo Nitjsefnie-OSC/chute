@@ -1,5 +1,5 @@
 // The layout adapter of the spatial navigation: how the service measures an element and how it
-// gives one the DOM focus. Two things differ from the library's default adapter.
+// gives one the DOM focus. Three things differ from the library's default adapter.
 //
 //  1. A card of a row or grid is not measured through the DOM. Rows and grids place their cards
 //     with plain arithmetic (src/ui/media/layout.ts) and write the result on the slot as
@@ -11,6 +11,10 @@
 //     boxes that scroll with a transform must not be scrolled natively, and the ones that do
 //     scroll (a long list in a panel, a tall screen) are brought to the focused element here, in
 //     one place, instead of by each screen.
+//  3. A box measured through the DOM ends 1 px early. The browser rounds the start and the size of an
+//     element each on its own, so of two that touch, the first can end 1 px behind the start of the
+//     second. The search only looks at what starts where the focused element ends, and would leave
+//     that neighbour out.
 import { BaseWebAdapter } from '@noriginmedia/norigin-spatial-navigation';
 import { focusFromPointer } from './origin';
 
@@ -49,6 +53,13 @@ function slotBox(node: HTMLElement | null | undefined): Box | null {
   return { x, y, width, height, left: x, top: y, right: x + width, bottom: y + height };
 }
 
+/** The box without its last pixel to the right and at the bottom (see 3 at the top). */
+function endingEarly<T extends Box>(box: T): T {
+  const width = Math.max(0, box.width - 1);
+  const height = Math.max(0, box.height - 1);
+  return { ...box, width, height, right: box.left + width, bottom: box.top + height };
+}
+
 /**
  * How far `inner` lies outside `outer` along one axis, so that adding the result to the scroll
  * position brings it in: negative when it starts before, positive when it ends after. An element
@@ -67,7 +78,7 @@ function overshoot(innerStart: number, innerEnd: number, outerStart: number, out
  * stands outside it, and a focused card grows and casts a shadow, so flush with the edge they would
  * be cut.
  */
-const EDGE_MARGIN = 24;
+export const EDGE_MARGIN = 24;
 
 /**
  * The room to keep on one side of a focused element: `EDGE_MARGIN`, or more when the stylesheet
@@ -185,7 +196,9 @@ export class NavAdapter extends BaseWebAdapter {
     const measureDom = this.measureLayout;
     this.measureLayout = async (component) => {
       const box = slotBox(component.node);
-      const layout = box ? { ...box, node: component.node } : await measureDom(component);
+      const layout = box
+        ? { ...box, node: component.node }
+        : endingEarly(await measureDom(component));
       const inset = Number(component.node?.getAttribute(NAV_INSET_TOP_ATTR));
       return inset > 0
         ? { ...layout, y: layout.y + inset, top: layout.top + inset, height: layout.height - inset }

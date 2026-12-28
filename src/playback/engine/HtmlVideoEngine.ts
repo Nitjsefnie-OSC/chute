@@ -97,7 +97,7 @@ export class HtmlVideoEngine implements PlayerEngine {
     // Server HLS can use EXT-X-DEFINE, which webOS's native player rejects; hls.js over MSE
     // handles it. The URL is opaque and goes to hls.js untouched; its requests authenticate with
     // headers, so the URL carries no token.
-    if (options.hls && Hls.isSupported()) {
+    if (options.hls && !options.nativeHls && Hls.isSupported()) {
       const headersFor = options.headers;
       const startPosition = options.startAt?.() ?? 0;
       this.heldTime = startPosition;
@@ -149,7 +149,7 @@ export class HtmlVideoEngine implements PlayerEngine {
       hls.loadSource(url);
       return;
     }
-    // The element's own player cannot send headers: HLS that falls back to it needs the token URL.
+    // The element's own player cannot send headers: native HLS needs the token URL.
     this.el.src = options.hls && options.nativeUrl ? options.nativeUrl() : url;
   }
 

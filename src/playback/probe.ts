@@ -17,6 +17,8 @@ export async function collectProfileProbe(): Promise<ProfileProbe> {
     manufacturer: platform.manufacturer,
     appVersion: __APP_VERSION__,
     osVersion: platform.readPlatformVersion(),
+    isC1Chromium79:
+      platform.readChromeMajor() === 79 && /^OLED\d\dC1/.test(platform.readModelName?.() ?? ''),
     hlsJs: Hls.isSupported(),
     nativeAudio: platform.id === 'webos' && platform.isTv && supportsAudioSelection(),
   };

@@ -17,6 +17,19 @@
   z-index: 2;
 }
 
+/* In a narrower window the menus have a line of their own (styles.css): the longer the choices, the
+   further left a button stands, until a popover that ends at its right edge starts outside the
+   window. So every popover ends at the line's right edge there. */
+@media (max-width: 1600px) {
+  .player-menu-anchor {
+    position: static;
+  }
+
+  .player-osd-menus {
+    position: relative;
+  }
+}
+
 /* The popover's bottom edge stands above the button, which is centred in the button row; the row
    is as tall as its tallest button, the play disc. So the space under the popover, counted from
    the bottom of the screen, is the safe margin, half of what the play disc is taller than a menu
@@ -173,6 +186,7 @@
 /* Badges that leave the language no room (forced, SDH, format and source) go under it. */
 .player-menu-line-split {
   flex-wrap: wrap;
+  gap: 10px;
   justify-content: space-between;
 }
 
@@ -291,13 +305,11 @@
 }
 
 .player-chapter-thumb {
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  box-sizing: border-box;
-  width: 128px;
-  height: 77px;
   overflow: hidden;
   border-radius: 6px;
 }
@@ -309,15 +321,22 @@
   object-fit: cover;
 }
 
-.player-chapter-placeholder {
-  color: rgba(255, 255, 255, 0.2);
+.player-chapter-number {
+  font-size: var(--fs-body);
+  color: rgba(255, 255, 255, 0.55);
   background: rgba(255, 255, 255, 0.06);
 }
 
-.player-menu-chapter:focus .player-chapter-placeholder,
-.player-menu-chapter:hover .player-chapter-placeholder {
-  color: rgba(0, 0, 0, 0.3);
+.player-menu-chapter:focus .player-chapter-number,
+.player-menu-chapter:hover .player-chapter-number {
+  color: rgba(0, 0, 0, 0.6);
   background: rgba(0, 0, 0, 0.06);
+}
+
+/* Over the number, centred: a frame of another shape than the box is cut at its edges. */
+.player-chapter-frame {
+  position: absolute;
+  background-repeat: no-repeat;
 }
 
 .player-chapter-text {

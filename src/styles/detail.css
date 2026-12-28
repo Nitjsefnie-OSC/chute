@@ -7,10 +7,9 @@
   overflow: hidden;
   color: var(--text);
   background: var(--bg);
-  /* How wide plain text runs from the 100 px inset, which is also where the shade starts to fall,
-     and how far it falls from there. */
+  /* How wide plain text runs from the 100 px inset, which is also where the shade starts
+     to fall. */
   --detail-column: 760px;
-  --detail-shade-fall: 407px;
 }
 
 /* The page scrolls in steps, from the hero to the block that holds the focus. */
@@ -125,9 +124,11 @@
 
 /* Darkens the picture behind the text column and leaves the rest of it free. The column lies under
    at least 92 % black: a white picture is then #141414, which gives the secondary text above 6:1.
-   From there the dark falls to 20 % (at 66 % of 1920 px); that stop is in pixels like the column,
-   so the fall stays soft in a smaller window. */
+   From there the dark runs out in a curve: a straight ramp shows its two corners as an edge in the
+   picture, so many stops start and end the fall gently. They are in pixels like the column, so the
+   fall is the same in a smaller window, which only cuts its end off. */
 .detail-shade {
+  --column-end: calc(100px + var(--detail-column));
   position: absolute;
   inset: 0;
   background:
@@ -141,9 +142,17 @@
     linear-gradient(
       90deg,
       rgba(0, 0, 0, 0.94) 0,
-      rgba(0, 0, 0, 0.92) calc(100px + var(--detail-column)),
-      rgba(0, 0, 0, 0.2) calc(100px + var(--detail-column) + var(--detail-shade-fall)),
-      rgba(0, 0, 0, 0) 100%
+      rgba(0, 0, 0, 0.92) var(--column-end),
+      rgba(0, 0, 0, 0.89) calc(var(--column-end) + 70px),
+      rgba(0, 0, 0, 0.83) calc(var(--column-end) + 150px),
+      rgba(0, 0, 0, 0.74) calc(var(--column-end) + 240px),
+      rgba(0, 0, 0, 0.62) calc(var(--column-end) + 340px),
+      rgba(0, 0, 0, 0.48) calc(var(--column-end) + 450px),
+      rgba(0, 0, 0, 0.34) calc(var(--column-end) + 570px),
+      rgba(0, 0, 0, 0.21) calc(var(--column-end) + 700px),
+      rgba(0, 0, 0, 0.1) calc(var(--column-end) + 830px),
+      rgba(0, 0, 0, 0.03) calc(var(--column-end) + 950px),
+      rgba(0, 0, 0, 0) calc(var(--column-end) + 1060px)
     );
 }
 
@@ -209,9 +218,9 @@
 }
 
 .detail-title {
-  /* The full text colour needs 58 % black for 4.5:1 over a white picture; 46 % down the shade's fall
-     there is still 59 %. */
-  --past-column: calc(var(--detail-shade-fall) * 0.46);
+  /* The full text colour needs 58 % black for 4.5:1 over a white picture; this far past the
+     column the shade still has 79 %. */
+  --past-column: 187px;
   display: -webkit-box;
   margin: 0;
   overflow: hidden;
@@ -308,6 +317,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
+  --flex-gap: wrap ul > li;
 }
 
 .detail-chips,
@@ -341,8 +351,9 @@
 }
 
 .detail-ratings {
-  /* The names' colour needs 72 % black for 4.5:1, which the shade still has 28 % down its fall. */
-  --past-column: calc(var(--detail-shade-fall) * 0.28);
+  /* The names' colour needs 72 % black for 4.5:1, and this far past the column the shade
+     still has 85 %. */
+  --past-column: 114px;
   display: flex;
   flex-wrap: wrap;
   gap: 8px 28px;
@@ -490,6 +501,7 @@
 .detail-play {
   position: relative;
   gap: 16px;
+  --flex-gap: before .detail-play-label;
   min-width: 340px;
   color: #141417;
   background: #e8e8ec;
@@ -658,6 +670,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
+  --flex-gap: after .spinner;
   margin: 20px 8px 0;
   font-size: var(--fs-small);
   color: var(--text-secondary);
@@ -830,6 +843,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  --flex-gap: after .episode-now-dot;
   padding: 2px 12px;
   font-size: var(--fs-small);
   font-weight: var(--fw-bold);

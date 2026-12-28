@@ -7,11 +7,7 @@
 // plays), ProgressReporter, Replanner, Recovery with the first-frame watchdog, StopSequence.
 import { CLIENT_NAME, type SiloClient } from '../../api/client';
 import type { Session } from '../../api/session';
-import {
-  NATIVE_AUDIO_SELECTION,
-  type ClientCapabilities,
-  type PlaybackContext,
-} from '../deviceProfile';
+import { NATIVE_AUDIO_SELECTION } from '../deviceProfile';
 import { ControlChannel, type ControlSocket } from '../control/ControlChannel';
 import {
   CommandRejected,
@@ -52,6 +48,8 @@ import {
   readDeviceProfile,
   requestStart,
   startedSession,
+  type DeviceProfile,
+  type DolbyVisionMkv,
   type Installation,
 } from './startSession';
 import {
@@ -126,8 +124,8 @@ export class PlaybackController {
   private plan: Plan | null = null;
   private planAttemptId = '';
   private mediaUrl = '';
-  private capabilities: ClientCapabilities | null = null;
-  private context: PlaybackContext | null = null;
+  private profile: DeviceProfile | null = null;
+  private dolbyVisionMkv: DolbyVisionMkv = null;
   private startPosition = 0;
   private resumeAt: number | null = null;
   private heading: Heading | null = null;
@@ -216,8 +214,8 @@ export class PlaybackController {
       isStopped: () => this.stopped,
       epoch: () => this.epoch,
       plan: () => this.plan,
-      capabilities: () => this.capabilities,
-      context: () => this.context,
+      capabilities: () => this.profile?.capabilities ?? null,
+      context: () => this.profile?.context ?? null,
       state: () => ({
         sessionId: this.sessionId,
         installationId: this.server.id,
@@ -231,11 +229,16 @@ export class PlaybackController {
       bandwidthCap: () => this.deps.bandwidthCap?.() ?? null,
       buffering: () => ({ ...this.bufferingSettings(), keptKbps: this.buffering.keptKbps }),
       onQualityFallback: () => this.buffering.qualityFellBack(),
-      refreshProfile: async () => {
-        const profile = await readDeviceProfile();
-        this.capabilities = profile.capabilities;
-        this.context = profile.context;
-        if (this.audioMismatch) this.withdrawAudioClaim();
+      refreshProfile: async (nativeHlsFailed, unwanted) => {
+        const profile = await readDeviceProfile(
+          this.server,
+          this.dolbyVisionMkv,
+          nativeHlsFailed || this.profile!.nativeHlsFailed,
+        );
+        if (!unwanted()) {
+          this.profile = profile;
+          if (this.audioMismatch) this.withdrawAudioClaim();
+        }
         return profile;
       },
       setStartPosition: (position) => {
@@ -253,7 +256,7 @@ export class PlaybackController {
     this.recovery = new Recovery({
       isStopped: () => this.stopped,
       isReplanning: () => this.replanner.isReplanning,
-      ready: () => Boolean(this.plan && this.capabilities && this.context),
+      ready: () => Boolean(this.plan && this.profile),
       load: () => this.load,
       viewerPaused: () => this.viewerPaused,
       shownAt: () => this.shownAt,
@@ -374,6 +377,7 @@ export class PlaybackController {
       this.versions = watch.versions;
       this.item = watch.item;
       this.fileId = watch.fileId;
+      this.dolbyVisionMkv = watch.dolbyVisionMkv;
       this.resumeAt = watch.resume;
       this.heading = watch.heading;
       this.subtitleWatch = watch.subtitles;
@@ -415,15 +419,18 @@ export class PlaybackController {
     try {
       // The first start decides the quality: the intent's, else what the profile prefers (the
       // server does not apply that setting itself). Later starts keep what the viewer picked.
-      this.quality ??= (await this.deps.profileQuality?.()) ?? 'auto';
+      const quality = this.quality ?? (await this.deps.profileQuality?.()) ?? 'auto';
       // Read before the start, not after it: a start that is left in flight must not wait on this.
-      if (this.subtitleAuto === 'pending') {
-        this.subtitle = subtitleSettings(this.subtitleWatch, await this.deps.subtitleDefaults?.());
-      }
-      const profile = await readDeviceProfile();
+      const subtitle =
+        this.subtitleAuto === 'pending'
+          ? subtitleSettings(this.subtitleWatch, await this.deps.subtitleDefaults?.())
+          : this.subtitle;
+      const profile = await readDeviceProfile(this.server, this.dolbyVisionMkv);
       if (unwanted()) return;
-      this.capabilities = profile.capabilities;
-      this.context = profile.context;
+      // A quality the viewer picked during the wait (the plan before still plays) stays.
+      this.quality ??= quality;
+      this.subtitle = subtitle;
+      this.profile = profile;
       this.attemptId = uuidV4();
       this.audioMismatch = false;
       const answer = await requestStart(this.deps.client, {
@@ -437,8 +444,8 @@ export class PlaybackController {
         buffering: this.bufferingSettings(),
         position,
         tracks: this.tracks,
-        capabilities: this.capabilities,
-        context: this.context,
+        capabilities: profile.capabilities,
+        context: profile.context,
       });
       if (unwanted()) {
         // End the session the server just created.
@@ -450,8 +457,9 @@ export class PlaybackController {
       if (outcome.kind === 'installationChanged') {
         // The server was replaced or restored: read its capabilities again, new attempt.
         forgetInstallation(this.deps.baseUrl);
-        this.server = await loadInstallation(this.deps.client, this.deps.baseUrl);
+        const server = await loadInstallation(this.deps.client, this.deps.baseUrl);
         if (unwanted()) return;
+        this.server = server;
         await this.start(this.replanner.seekTarget() ?? position, false);
       } else if (outcome.kind === 'failed') {
         this.fail(outcome.reason);
@@ -485,19 +493,20 @@ export class PlaybackController {
         : previous.selected_tracks.subtitle?.id;
       if (plan.selected_tracks.subtitle?.id !== expected) this.subtitleAuto = 'manual';
     }
-    // HLS plays through hls.js, which authenticates with headers: its URL carries no token, so a
-    // token refresh never changes it and never reloads the stream. (The screen builds the token
-    // URL itself on the native fallback.) Direct play needs the token in the URL.
+    // HLS keeps a stable URL across token refreshes. The screen authenticates at load time.
+    const hls = isHlsStream(plan.stream);
+    const nativeHls = hls && this.profile!.nativeHls(plan);
     const url = mediaUrlWithToken(
       plan.stream.url,
       this.deps.baseUrl,
-      isHlsStream(plan.stream) ? undefined : this.deps.session.get()?.accessToken,
+      hls ? undefined : this.deps.session.get()?.accessToken,
     );
     const reload =
       !previous ||
       Boolean(options.forceReload) ||
       sessionId !== this.sessionId ||
       url !== this.mediaUrl ||
+      nativeHls !== this.load.nativeHls ||
       previous.timeline.timeline_offset_seconds !== plan.timeline.timeline_offset_seconds ||
       previous.timeline.stream_origin_seconds !== plan.timeline.stream_origin_seconds;
     this.plan = plan;
@@ -507,7 +516,7 @@ export class PlaybackController {
     this.mediaUrl = url;
     this.buffering.adopted(reload);
     if (reload) {
-      this.load = new Load(this.load.id + 1);
+      this.load = new Load(this.load.id + 1, nativeHls);
       // The old element is replaced; the new one arms the watchdog when it is attached.
       this.watchdog.disarm();
     } else if (this.load.metadataShown && this.engine && !this.applyAudio(plan, this.engine)) {
@@ -524,6 +533,7 @@ export class PlaybackController {
       plan,
       sessionId: this.sessionId,
       mediaUrl: this.mediaUrl,
+      nativeHls: this.load.nativeHls,
       loadId: this.load.id,
       autoplay: autoplay ?? !this.viewerPaused,
       heading: this.heading,
@@ -598,9 +608,10 @@ export class PlaybackController {
 
   /** The session is gone on the server: forget it, but keep the tracks playing now. */
   private prepareRestart(): void {
-    // A session that starts anew is the same viewing: it carries the tracks that play now.
-    this.subtitleAuto = 'manual';
+    // A session that starts anew is the same viewing: it carries the tracks that play now. When no
+    // plan came yet, nothing played, and it starts like the one before.
     if (this.plan) {
+      this.subtitleAuto = 'manual';
       this.tracks = {
         audio: this.plan.selected_tracks.audio,
         subtitle: this.plan.selected_tracks.subtitle,
@@ -673,7 +684,7 @@ export class PlaybackController {
   }
 
   private withdrawAudioClaim(): void {
-    const direct = this.context!.deliveries.original_http!;
+    const direct = this.profile!.context.deliveries.original_http!;
     direct.validated_claims = direct.validated_claims.filter(
       (claim) => claim !== NATIVE_AUDIO_SELECTION,
     );
@@ -682,7 +693,7 @@ export class PlaybackController {
   private applyAudio(plan: Plan, engine: PlayerEngine): boolean {
     const audio = plan.selected_tracks.audio;
     if (!audio || plan.delivery !== 'original_http' || isHlsStream(plan.stream)) return true;
-    const direct = this.context?.deliveries.original_http;
+    const direct = this.profile?.context.deliveries.original_http;
     if (!this.audioMismatch && !direct?.validated_claims.includes(NATIVE_AUDIO_SELECTION))
       return true;
 
@@ -829,16 +840,17 @@ export class PlaybackController {
 
   /**
    * Switches the audio and subtitle (an omitted subtitle means off); `kind` is what the viewer
-   * picked. A subtitle pick, even a refused one, ends the settings' choice for this session. An
-   * audio pick, while the subtitle is still the one the settings chose, chooses again for the new
-   * audio and sends the result with the audio change, as Silo's web player does.
+   * picked. A subtitle pick, even a refused one, ends the settings' choice for this session; one
+   * that comes before a plan is dropped and changes nothing. An audio pick, while the subtitle is
+   * still the one the settings chose, chooses again for the new audio and sends the result with the
+   * audio change, as Silo's web player does.
    */
   trackChange(selected: SelectedTracks, kind: 'audio' | 'subtitle'): Promise<ReplanResult> {
+    const plan = this.plan;
     if (kind === 'subtitle') {
-      this.subtitleAuto = 'manual';
+      if (plan) this.subtitleAuto = 'manual';
       this.subtitlePicks += 1;
     }
-    const plan = this.plan;
     if (this.subtitleAuto !== 'following' || !plan) return this.replanner.trackChange(selected);
     const wanted = this.resolveSubtitle(plan, selected.audio?.index);
     return this.automaticTrackChange(

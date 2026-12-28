@@ -188,13 +188,34 @@ export function LibraryRow({
   );
 }
 
-/** A stand-in for one library row while the list loads: the name, the state and the controls. */
-export function LibraryRowSkeleton() {
+/**
+ * A stand-in for one row while the list loads, from the classes and the labels of the real row:
+ * the row for all libraries (`all`), or a library with its state and the buttons that move it.
+ */
+export function LibraryRowSkeleton({ all }: { all: boolean }) {
+  const t = useT();
   return (
-    <div data-testid="settings-library-skeleton" aria-hidden="true">
-      <div className="skeleton-line skeleton-line-title" />
-      <div className="skeleton-line skeleton-line-sub" />
-      <div className="row skeleton" />
+    <div className="skeleton" data-testid="settings-library-skeleton" aria-hidden="true">
+      <p className="settings-name">
+        <span className="skeleton-line skeleton-line-text" />
+      </p>
+      <p className={all ? 'settings-scope' : 'settings-hint'}>
+        <span className="skeleton-line skeleton-line-text" />
+      </p>
+      <div className="settings-choices">
+        <span className="btn choice">
+          {t(all ? 'settings.libraries.showAll' : 'settings.library.show')}
+        </span>
+        <span className="btn choice">
+          {t(all ? 'settings.libraries.hideAll' : 'settings.library.hide')}
+        </span>
+        {all ? null : (
+          <>
+            <span className="btn choice settings-icon" />
+            <span className="btn choice settings-icon" />
+          </>
+        )}
+      </div>
     </div>
   );
 }

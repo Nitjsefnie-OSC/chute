@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SiloClient } from '../../api/client';
 import type { components } from '../../api/generated/schema';
 import { Session } from '../../api/session';
+import { getPlatform } from '../../platform';
 import { BASE_URL, account, problem } from '../../test/apiFixtures';
 import { FakeEngine } from '../../test/fakeEngine';
 import {
@@ -18,6 +19,7 @@ import {
   watchDetail,
 } from '../../test/playbackFixtures';
 import { memoryStorage } from '../../test/renderFlow';
+import type { SubtitleDefaults } from '../subtitleAuto';
 import { PlaybackController, type ControllerDeps } from './PlaybackController';
 import { clearInstallationCache } from './startSession';
 import type { SessionState } from './types';
@@ -324,6 +326,113 @@ describe('a start that another one replaced before its answer', () => {
     for (const resolve of settle) resolve('auto');
     await t.wait(0);
     expect(t.starts.map((call) => call.body.start_position)).toEqual([300]);
+  });
+});
+
+describe('a start that waits for the profile', () => {
+  const always = (language: string): SubtitleDefaults => ({
+    mode: 'always',
+    language,
+    showForced: false,
+  });
+  const track = (n: number, language: string): S['SubtitleInventoryItemV3'] => ({
+    track_id: `sub:${n}`,
+    combined_index: n,
+    source: 'embedded',
+    forced: false,
+    default: false,
+    hearing_impaired: false,
+    delivery: 'sidecar',
+    codec: 'srt',
+    language,
+  });
+  const subtitle = { mode: 'sidecar', inventory: [track(0, 'de'), track(1, 'en')] };
+  const german = { id: 'sub:0', index: 0 };
+  const audio = { id: 'file:1:audio:1', index: 1 };
+
+  /** Every read of the profile waits until the test answers it. */
+  function waiting() {
+    const qualities: ((quality: string) => void)[] = [];
+    const defaults: ((defaults: SubtitleDefaults) => void)[] = [];
+    const t = setup({
+      profileQuality: () => new Promise((resolve) => qualities.push(resolve)),
+      subtitleDefaults: () => new Promise((resolve) => defaults.push(resolve)),
+    });
+    return { ...t, qualities, defaults };
+  }
+
+  it.each(['quality', 'subtitle'] as const)(
+    'leaves the quality to the next start when it is stopped during the %s',
+    async (stopAt) => {
+      const t = waiting();
+      void t.controller.begin();
+      await t.wait(0);
+      if (stopAt === 'quality') void t.controller.stop();
+      t.qualities[0]!('480p');
+      await t.wait(0);
+      void t.controller.stop();
+      t.defaults[0]!(always('en'));
+      await t.wait(0);
+      void t.controller.continueAt(77);
+      await t.wait(0);
+      t.qualities[1]?.('720p');
+      await t.wait(0);
+      // No plan came yet, so the settings decide the subtitle of this start too.
+      t.defaults[1]!(always('en'));
+      await t.wait(0);
+      expect(t.starts.map((call) => call.body.quality_preference)).toEqual(['720p']);
+    },
+  );
+
+  it.each(['quality', 'subtitle'] as const)(
+    "changes nothing of the start that replaced it, nor the viewer's pick since, with a late %s",
+    async (late) => {
+      const t = waiting();
+      void t.controller.begin();
+      await t.wait(0);
+      void t.controller.start(300);
+      await t.wait(0);
+      if (late === 'subtitle') t.qualities[0]!('480p');
+      await t.wait(0);
+      t.qualities[1]!('720p');
+      await t.wait(0);
+      // The newer start asked last.
+      t.defaults.at(-1)!(always('de'));
+      await t.wait(0);
+      expect(t.starts.map((call) => call.body.quality_preference)).toEqual(['720p']);
+      const selected_tracks = { audio, subtitle: german };
+      await t.starts[0]!.answer(playable('s2', 1, { subtitle, selected_tracks }));
+      void t.controller.qualityChange('1080p');
+      await t.replans[0]!.answer(playable('s2', 2, { subtitle, selected_tracks }));
+      // Only now the profile answers the first start.
+      if (late === 'quality') t.qualities[0]!('480p');
+      else t.defaults[0]!(always('en'));
+      await t.wait(0);
+      // An audio pick resolves the subtitle again, from the settings the newer start read.
+      void t.controller.trackChange({ audio, subtitle: german }, 'audio');
+      expect(t.replans[1]!.body).toMatchObject({
+        quality_preference: '1080p',
+        selected_tracks: { audio, subtitle: german },
+      });
+    },
+  );
+
+  it('starts with the quality the viewer picked on the playing session meanwhile', async () => {
+    const t = setup();
+    void t.controller.begin();
+    await t.wait(0);
+    await t.starts[0]!.answer(playable('s1'));
+    let read = () => {};
+    const hdr = await getPlatform().readHdrConfig();
+    vi.spyOn(getPlatform(), 'readHdrConfig').mockReturnValueOnce(
+      new Promise((resolve) => (read = () => resolve(hdr))),
+    );
+    void t.controller.start(300);
+    void t.controller.qualityChange('480p');
+    await t.replans[0]!.answer(playable('s1', 2));
+    read();
+    await t.wait(0);
+    expect(t.starts[1]!.body.quality_preference).toBe('480p');
   });
 });
 

@@ -1,6 +1,12 @@
-import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { flushSync } from 'react-dom';
-import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { getDeviceIdentity, type DeviceIdentity } from '../api/deviceIdentity';
 import type { Session } from '../api/session';
 import { getPlatform, type KeyValueStore } from '../platform';
@@ -49,7 +55,8 @@ type FlowScreen =
   | { name: 'add' }
   /** The saved servers. */
   | { name: 'servers' }
-  | { name: 'signIn' }
+  /** `from` is the server that was active before: Back makes it the active one again. */
+  | { name: 'signIn'; from?: string }
   | { name: 'password' }
   /** `autoSelect` is off after "Switch profile", so a single profile is still shown. */
   | { name: 'profiles'; autoSelect: boolean; resumeId?: string }
@@ -98,9 +105,9 @@ export interface FlowAppProps {
 const STAMP_INTERVAL_MS = 5 * 60_000;
 
 /**
- * Where a server opens, from its session and the device's "Profile at launch" setting: the shell
- * when the last profile reopens, else the picker. Showing the picker forgets the open profile and
- * its PIN proof, so a PIN profile asks for its PIN again.
+ * Where a server opens, from its session and the device's "Profile at launch" setting: the sign-in
+ * without a session, else the profiles, with the one to reopen when the setting says so. The session
+ * forgets its open profile and the PIN proof, so a PIN profile asks for its PIN again.
  */
 function entryScreen(
   registry: ServerRegistry,
@@ -137,24 +144,13 @@ function startScreen(
 }
 
 /**
- * The query roots that outlive a profile: what the profile picker already shows while the rest is
+ * The query roots that outlive a profile: what the profile picker already shows when the rest is
  * dropped. Their keys carry no profile, and the answer is the same whichever profile asks.
  */
 const KEPT_ROOTS: readonly unknown[] = [
   'branding', // The server's own face: its name, pictures and accent.
   'profiles', // The account's profile list.
 ];
-
-/**
- * Leaves the open profile: `show` puts another screen in the place of its screens, and everything
- * but `KEPT_ROOTS` is dropped; the next one starts clean. The screens go first: an element that has
- * just drawn hands its query to React Query again in an effect a moment later, which would bring a
- * query of the old profile back after it was dropped.
- */
-function leaveProfile(queryClient: QueryClient, show: () => void): void {
-  flushSync(show);
-  queryClient.removeQueries({ predicate: ({ queryKey }) => !KEPT_ROOTS.includes(queryKey[0]) });
-}
 
 /** The server no longer accepts the open profile's PIN proof: back to the picker, as on the web. */
 function ProfileLockedWatcher({
@@ -164,17 +160,14 @@ function ProfileLockedWatcher({
   session: Session | null;
   onLocked: () => void;
 }) {
-  const queryClient = useQueryClient();
   const { reset } = useNavigator<FlowScreen>();
   useEffect(
     () =>
       session?.on('profileLocked', () => {
-        leaveProfile(queryClient, () => {
-          onLocked();
-          reset({ name: 'profiles', autoSelect: false });
-        });
+        onLocked();
+        reset({ name: 'profiles', autoSelect: false });
       }),
-    [session, queryClient, reset, onLocked],
+    [session, reset, onLocked],
   );
   return null;
 }
@@ -227,6 +220,8 @@ export function FlowApp({
   const [personMemory] = useState(() => new PersonMemory());
   /** What each open box set page remembers (the focused film) while a film covers it. */
   const [boxSetMemory] = useState(() => new BoxSetMemory());
+  /** The server and profile whose reads the query cache holds. */
+  const readsOwner = useRef<string | null>(null);
   const session = origin ? registry.session(origin) : null;
   const launchRecord = useSyncExternalStore(prefs.subscribe, () => prefs.get(origin ?? ''));
 
@@ -250,11 +245,10 @@ export function FlowApp({
     (nav: NavApi<FlowScreen>, target: string) => {
       setOrigin(target);
       const screen = entryScreen(registry, prefs, target);
-      if (screen.name === 'signIn') nav.push(screen);
-      else if (screen.name === 'shell') openShell(nav);
+      if (screen.name === 'signIn') nav.push({ ...screen, from: origin ?? undefined });
       else nav.reset(screen);
     },
-    [registry, prefs, openShell],
+    [registry, prefs, origin],
   );
 
   const renderScreen = (screen: FlowScreen, nav: NavApi<FlowScreen>) => {
@@ -356,8 +350,15 @@ export function FlowApp({
           <SignInScreen
             onSignedIn={() => nav.reset({ name: 'profiles', autoSelect: true })}
             onPassword={() => nav.push({ name: 'password' })}
-            // The sign-in screen is the root after a sign-out; Back then leads to the servers.
-            onBack={() => (nav.depth > 1 ? nav.pop() : nav.replace({ name: 'servers' }))}
+            onBack={() => {
+              if (screen.from) {
+                registry.touch(screen.from);
+                setOrigin(screen.from);
+              }
+              // The sign-in screen is the root after a sign-out; Back then leads to the servers.
+              if (nav.depth > 1) nav.pop();
+              else nav.replace({ name: 'servers' });
+            }}
           />,
           'signIn',
         );
@@ -374,7 +375,17 @@ export function FlowApp({
             autoSelect={screen.autoSelect}
             resumeId={screen.resumeId}
             initialFocusId={launchRecord.lastProfileId}
+            skeletonTiles={launchRecord.pickerTiles}
+            onTilesShown={(tiles) => prefs.setPickerTiles(origin, tiles)}
             onSelected={(picked, viaPicker) => {
+              // Every profile opens here, whichever way led to it and whether or not the picker showed.
+              const owner = `${origin} ${picked.id}`;
+              if (readsOwner.current !== owner) {
+                queryClient.removeQueries({
+                  predicate: ({ queryKey }) => !KEPT_ROOTS.includes(queryKey[0]),
+                });
+                readsOwner.current = owner;
+              }
               const before = prefs.get(origin);
               prefs.recordPick(origin, picked);
               // Asked once, after the first profile the viewer picks; a PIN profile never opens by
@@ -425,10 +436,8 @@ export function FlowApp({
             onOpenBoxSet={(target) => nav.push({ name: 'boxSet', ...target })}
             onSwitchProfile={() => {
               session.update({ profileId: undefined, profileToken: undefined });
-              leaveProfile(queryClient, () => {
-                setOffer(null);
-                nav.reset({ name: 'profiles', autoSelect: false });
-              });
+              setOffer(null);
+              nav.reset({ name: 'profiles', autoSelect: false });
             }}
             // Every server keeps its own session; the list only changes which one is shown.
             onSwitchServer={() => nav.push({ name: 'servers' })}

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useSilo } from '../../app/SiloContext';
 import { Focusable } from '../../app/nav';
 import { useT } from '../../i18n';
@@ -88,6 +88,45 @@ export function ProfileTile({ profile, ...tile }: TileProps & { profile: Profile
         ) : null}
       </span>
     </Tile>
+  );
+}
+
+/** The loaded picker's row of tiles; it reports how many it shows, for the next skeleton. */
+export function ProfileGrid({
+  tiles,
+  onShown,
+  children,
+}: {
+  tiles: number;
+  onShown: (tiles: number) => void;
+  children: ReactNode;
+}) {
+  useEffect(() => onShown(tiles), [onShown, tiles]);
+  return (
+    <ul className="profile-grid" data-testid="profile-list" data-columns={tiles}>
+      {children}
+    </ul>
+  );
+}
+
+/**
+ * The picker while the profiles load, from the classes of the real tiles. How many will come is not
+ * known yet, so it draws as many as the picker showed last: the row is centred, and another number
+ * would move every tile when the real ones arrive.
+ */
+export function ProfileGridSkeleton({ tiles }: { tiles: number }) {
+  const t = useT();
+  return (
+    <div className="profile-grid skeleton" role="status" aria-label={t('profiles.loading')}>
+      {Array.from({ length: tiles }, (_, n) => (
+        <div key={n} className="profile-tile" aria-hidden="true">
+          <span className="tile-avatar skeleton-block" />
+          <span className="tile-name">
+            <span className="skeleton-line skeleton-line-text" />
+          </span>
+        </div>
+      ))}
+    </div>
   );
 }
 

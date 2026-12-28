@@ -6,6 +6,7 @@ import {
   checkServiceIds,
   checkIcons,
   checkSplash,
+  checkStyles,
   checkVersions,
   serviceSourceFiles,
 } from './bundle-checks.mjs';
@@ -287,5 +288,45 @@ describe('checkIcons', () => {
     expect(checkIcons(same, ['icon.png'], read)).toEqual([
       'largeIcon "icon.png" is 80x80, it must be 130x130',
     ]);
+  });
+});
+
+describe('checkStyles', () => {
+  it.each([
+    ['.card{aspect-ratio:16/9}', '.card', 'aspect-ratio'],
+    ['.list:where(.wide){color:red}', '.list:where(.wide)', ':where()'],
+    ['.button:focus-visible{color:red}', '.button:focus-visible', ':focus-visible'],
+    ['.row:has(.card){color:red}', '.row:has(.card)', ':has()'],
+    ['.screen{inset:var(--top) 0 0}', '.screen', 'inset'],
+    ['.screen{inset-inline:var(--side) 0}', '.screen', 'inset-inline'],
+    ['.a :is(.b,.c){color:red}', '.a :is(.b,.c)', ':is()'],
+  ])('rejects %s and names the rule', (css, selector, feature) => {
+    const violations = checkStyles(`.x{color:red}@media (max-width:1600px){${css}}`);
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toContain(`"${selector}" uses ${feature}`);
+  });
+
+  it('reports every rule and every feature', () => {
+    expect(checkStyles('.a:has(.b){aspect-ratio:1}.c:where(.d){inset:var(--x)}')).toHaveLength(4);
+  });
+
+  it('accepts an :is() behind its :-webkit-any() twin', () => {
+    const twins =
+      '.a :-webkit-any(.b,.c):hover{color:red;top:0}.a :is(.b,.c):hover{color:red;top:0}';
+    expect(checkStyles(twins)).toEqual([]);
+  });
+
+  it.each([
+    ['other selectors', '.a :-webkit-any(.b,.d){color:red}'],
+    ['other declarations', '.a :-webkit-any(.b,.c){color:blue}'],
+  ])('rejects an :is() behind a rule with %s', (_, before) => {
+    expect(checkStyles(`${before}.a :is(.b,.c){color:red}`)).toHaveLength(1);
+  });
+
+  it('accepts what only looks like one of them', () => {
+    const css =
+      '.aspect-ratio{top:0;right:0;bottom:0;left:0}.inset{--inset:1px;content:":has("}' +
+      '.a\\:has\\(b\\){color:red}[title=":where(.a) :is(.b)"]{color:red}';
+    expect(checkStyles(css)).toEqual([]);
   });
 });

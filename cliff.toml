@@ -37,7 +37,9 @@ conventional_commits = true
 filter_unconventional = true
 split_commits = false
 protect_breaking_commits = true
-filter_commits = false
+# A commit that no parser below matches is left out. git-cliff would otherwise make a heading out of its
+# type, and one contributor's `merge(...)` commit would give the changelog a "Merge" section.
+filter_commits = true
 topo_order = false
 sort_commits = "oldest"
 tag_pattern = "v[0-9]*"

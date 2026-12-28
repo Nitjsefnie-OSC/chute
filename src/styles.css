@@ -245,11 +245,14 @@ html:not([data-high-contrast='true'])
   text-align: left;
 }
 
-.row.skeleton {
-  height: var(--target);
-  margin: 12px 0;
-  background: var(--surface-raised);
-  border-radius: var(--radius-control);
+/* A skeleton drawn with the classes of the real controls: it answers no pointer, and its pills keep
+   their label's width without showing the label. */
+.skeleton {
+  pointer-events: none;
+}
+
+.skeleton .btn {
+  color: transparent;
 }
 
 .grow {
@@ -282,6 +285,7 @@ html:not([data-high-contrast='true'])
   display: flex;
   align-items: center;
   gap: 16px;
+  --flex-gap: after .spinner;
   color: var(--text-secondary);
 }
 
@@ -873,7 +877,6 @@ html:not([data-high-contrast='true'])
 .player-osd-group {
   display: flex;
   align-items: center;
-  gap: 16px;
 }
 
 /* The transport row is centred on the play button: a missing episode neighbour is a spacer of the
@@ -889,7 +892,7 @@ html:not([data-high-contrast='true'])
   grid-auto-flow: column;
   grid-auto-columns: minmax(var(--target), max-content);
   justify-content: end;
-  gap: 2px;
+  gap: 1px;
 }
 
 /* A 1280 px window has no room for five targets beside the centred transport buttons. The line of
@@ -949,12 +952,12 @@ html:not([data-high-contrast='true'])
 }
 
 /* Exit and the buttons of the bar name their look in --btn-fill, --btn-edge and --btn-shadow, so
-   that the focus changes values and not the size (the menu buttons stand 2 px apart); only Play
+   that the focus changes values and not the size (the menu buttons stand 1 px apart); only Play
    grows. There is no :hover look: a moving pointer moves the focus (PlayerOsd), and a resting one
    marks nothing. */
 
-/* Exit, and previous, back, forward and next: a tint that is only just there at rest and a touch
-   stronger with the focus. The values were tuned on the TV over a black picture (2026-12-26). */
+/* Exit, and previous, back, forward and next: a tint that is only just there at rest, and a light
+   glass (35 % white) with the focus, tuned on the TV over a playing video (2026-12-27). */
 .player-exit,
 .player-btn-small {
   --btn-fill: rgba(34, 34, 40, 0.1);
@@ -963,8 +966,8 @@ html:not([data-high-contrast='true'])
 
 .player-exit[data-focused='true'],
 .player-btn-small[data-focused='true'] {
-  --btn-fill: rgba(34, 34, 40, 0.18);
-  --btn-edge: rgba(255, 255, 255, 0.2);
+  --btn-fill: rgba(255, 255, 255, 0.35);
+  --btn-edge: rgba(255, 255, 255, 0.6);
 }
 
 .player-exit {
@@ -1057,10 +1060,10 @@ html:not([data-high-contrast='true'])
 }
 
 /* The menu buttons: just the glyph at rest, with the choice in effect beside it. The focused one and
-   the one whose menu is open carry the tint of a focused disc, without its edge. */
+   the one whose menu is open carry the light glass of a focused disc, without its edge. */
 .player-btn-tool[data-focused='true'],
 .player-btn-tool[data-open='true'] {
-  --btn-fill: rgba(34, 34, 40, 0.18);
+  --btn-fill: rgba(255, 255, 255, 0.35);
 }
 
 .player-btn-wide {
@@ -1310,6 +1313,7 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   box-sizing: border-box;
   display: inline-flex;
   gap: 16px;
+  --flex-gap: before .player-skip-icon;
   align-items: center;
   justify-content: center;
   min-width: 260px;
@@ -1366,6 +1370,7 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  --flex-gap: column .player-buffering-title;
   padding: 20px 28px 24px;
   overflow: hidden;
   color: var(--text);
@@ -1504,6 +1509,7 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
 /* The column: top to bottom the kicker, the next episode, Play now, the switch and the On Deck row,
    centred in the safe area (54 px top and bottom). */
 .player-end-column {
+  --end-column-width: 640px;
   position: absolute;
   top: var(--safe-y);
   bottom: var(--safe-y);
@@ -1511,7 +1517,7 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  width: 640px;
+  width: var(--end-column-width);
 }
 
 .player-end-heading {
@@ -1692,10 +1698,11 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
 /* The button and the note or countdown in one row that wraps: beside the button when there is
    room, under it when there is not. */
 .player-end-actions {
+  --end-action-gap: 24px;
   display: flex;
   flex: none;
   flex-wrap: wrap;
-  gap: 12px 24px;
+  gap: 12px var(--end-action-gap);
   align-items: center;
   margin-top: 8px;
 }
@@ -1705,6 +1712,7 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   display: flex;
   flex: none;
   gap: 16px;
+  --flex-gap: after svg;
   align-items: center;
   justify-content: center;
   height: 80px;
@@ -1742,8 +1750,12 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
 
 .player-end-actions[data-pair='true'] .player-end-play {
   gap: 10px;
-  /* Half the row each in larger text; as wide as the name at text scale 1. */
-  max-width: max(calc(50% - 12px), calc((1.125 - var(--text-scale)) * 100000px));
+  --flex-gap: after svg;
+  /* Share the column in larger text: the margin fallback makes the row one gap wider. */
+  max-width: max(
+    calc((var(--end-column-width) - var(--end-action-gap)) / 2),
+    calc((1.125 - var(--text-scale)) * 100000px)
+  );
   padding: 0 24px;
   font-size: var(--fs-card-title);
   line-height: 1;
@@ -1808,6 +1820,7 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   display: flex;
   flex: none;
   gap: 20px;
+  --flex-gap: before .player-end-switch-track;
   align-items: center;
   align-self: flex-start;
   height: var(--target);
@@ -2483,6 +2496,8 @@ html {
   display: flex;
   flex-wrap: wrap;
   gap: 48px;
+  /* The top margin collapses with the heading, so compensate below the tiles. */
+  --flex-gap: wrap-bottom;
   justify-content: center;
   margin: 48px 0 32px;
   padding: 0;

@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { distIndexUrl } from '../paths.ts';
 import { pressPlayKey, startFakeSilo, type FakeOptions } from '../fakeSilo.ts';
 
@@ -15,6 +15,31 @@ export async function openSettingsFromHome(page: Page, origin: string) {
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Einstellungen' })).toBeVisible();
+  // Which section is first depends on what the server knows.
+  await expect(page.getByTestId(/^settings-nav-/).first()).toBeFocused();
+}
+
+/**
+ * Presses `key` until `target` has the focus, at most `most` times. It first waits for the target:
+ * a part of a screen can arrive with an answer of its own (a section of the settings), and keys
+ * pressed before that walk past the place where it will stand. Every press has to move the focus.
+ */
+export async function pressUntilFocused(page: Page, key: string, target: Locator, most = 10) {
+  await expect(target).toBeVisible();
+  const goal = await target.getAttribute('data-focus-key');
+  const focused = () =>
+    page.evaluate<string | null>(`document.activeElement?.getAttribute('data-focus-key') ?? null`);
+  let at = await focused();
+  for (let presses = 0; at !== goal; presses += 1) {
+    const from = at;
+    expect(presses, `${key} towards ${goal}: the focus is on ${from}`).toBeLessThan(most);
+    await page.keyboard.press(key);
+    await expect
+      .poll(focused, `${key} towards ${goal}: the focus stopped on ${from}`)
+      .not.toBe(from);
+    at = await focused();
+  }
+  await expect(target).toBeFocused();
 }
 
 export async function openSeriesDetail(
@@ -95,25 +120,30 @@ export async function openHome(page: Page, options: FakeOptions) {
 
 /**
  * No media plays in the fake server: the video element gets a playhead of its own, which the test
- * moves, and the events the player listens to are sent by hand. Call it once per episode that
- * starts (every episode has a new element).
+ * moves, and the events the player listens to are sent by hand. Call it once per episode or stream
+ * that starts (each has a new element): it waits for an element that is not armed yet, because the
+ * new one is drawn only after the server's answer, and the one before may stand until then.
  */
 export async function armVideo(page: Page) {
-  await page.evaluate(`(() => {
-    const video = document.querySelector('video');
+  await page.locator('video:not([data-armed])').evaluate((video) => {
+    video.setAttribute('data-armed', '');
     let time = 0;
     Object.defineProperty(video, 'currentTime', {
       get: () => time,
-      set: (value) => { time = value; },
+      set: (value: number) => {
+        time = value;
+      },
       configurable: true,
     });
-    window.__moveTo = (seconds) => {
-      time = seconds;
-      video.dispatchEvent(new Event('timeupdate'));
-    };
-    window.__endVideo = () => video.dispatchEvent(new Event('ended'));
+    Object.assign(globalThis, {
+      __moveTo: (seconds: number) => {
+        time = seconds;
+        video.dispatchEvent(new Event('timeupdate'));
+      },
+      __endVideo: () => video.dispatchEvent(new Event('ended')),
+    });
     video.dispatchEvent(new Event('playing'));
-  })()`);
+  });
 }
 export const moveTo = (page: Page, seconds: number) => page.evaluate(`window.__moveTo(${seconds})`);
 

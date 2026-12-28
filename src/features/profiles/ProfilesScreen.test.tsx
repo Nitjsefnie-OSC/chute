@@ -36,7 +36,12 @@ function setup(options: { autoSelect?: boolean } = {}) {
   const onSelected = vi.fn();
   const session = signedIn();
   const view = renderWithSilo(
-    <ProfilesScreen autoSelect={options.autoSelect ?? true} onSelected={onSelected} />,
+    <ProfilesScreen
+      autoSelect={options.autoSelect ?? true}
+      skeletonTiles={3}
+      onTilesShown={vi.fn()}
+      onSelected={onSelected}
+    />,
     { session },
   );
   return { onSelected, ...view };
@@ -81,9 +86,9 @@ describe('ProfilesScreen', () => {
       }),
     );
     setup();
-    expect(screen.getByTestId('loading')).toHaveTextContent('Loading profiles');
+    const cue = screen.getByRole('status', { name: 'Loading profiles …' });
     expect(await screen.findByTestId('profile-list')).toBeInTheDocument();
-    expect(screen.queryByTestId('loading')).not.toBeInTheDocument();
+    expect(cue).not.toBeInTheDocument();
   });
 
   it('selects a single profile without a PIN automatically', async () => {

@@ -51,6 +51,8 @@ export default tseslint.config(
     ignores: [
       'dist/',
       'dist-perf/',
+      'wiki/.vitepress/dist/',
+      'wiki/.vitepress/cache/',
       'out/',
       'coverage/',
       'reports/',

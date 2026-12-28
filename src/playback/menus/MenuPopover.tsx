@@ -107,9 +107,14 @@ export interface MenuPopoverProps {
   testId: string;
   /**
    * The focus keys of the rows, top to bottom. A row of several buttons is a non-empty list of
-   * their keys, left to right: Left and Right walk it, Up and Down enter it on its first key.
+   * their keys, left to right: Left and Right walk it, Up and Down enter it on `entry` when that
+   * is one of them, else on its first key.
    */
   rows: readonly (string | readonly [string, ...string[]])[];
+  /** The button that says which rows show below it; another one shows its rows from the top. */
+  entry?: string;
+  /** What stands above the rows and stays there while they scroll. */
+  header?: ReactNode;
   /** The row that takes the focus when the menu opens fresh (the checked or current one). */
   fallback: string;
   /** The remembered focus: noted on every row focus, recalled after a reload of the stream. */
@@ -129,6 +134,8 @@ export function MenuPopover({
   label,
   testId,
   rows,
+  entry,
+  header,
   fallback,
   remember,
   recall,
@@ -173,7 +180,8 @@ export function MenuPopover({
     }
     const target = rows[at + (direction === 'down' ? 1 : -1)];
     if (at < 0 || target === undefined) return true;
-    return moveFocusTo(typeof target === 'string' ? target : target[0]);
+    if (typeof target === 'string') return moveFocusTo(target);
+    return moveFocusTo(target.find((key) => key === entry) ?? target[0]);
   };
 
   return (
@@ -190,7 +198,8 @@ export function MenuPopover({
           data-testid={`player-menu-${testId}`}
           onArrow={onArrow}
         >
-          <div className="player-menu-scroll" ref={box}>
+          {header}
+          <div key={entry} className="player-menu-scroll" ref={box}>
             {children}
           </div>
           <FocusOnMount recall={recall} fallback={fallback} onReady={markReady} />

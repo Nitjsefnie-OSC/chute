@@ -16,6 +16,7 @@ import { SEARCH_KEYBOARD_KEY } from '../../features/search/arrows';
 import { SearchScreen } from '../../features/search/SearchScreen';
 import { useSignOut, type CatalogItem } from '../../features/library/queries';
 import { useProfiles } from '../../features/profiles/queries';
+import { PlaybackFeaturesAhead } from '../../features/settings/learnedLimit';
 import {
   FocusGroup,
   FocusTrackerContext,
@@ -282,6 +283,7 @@ export function ShellScreen({
     <ShellBackContext.Provider value={registerContentBack}>
       <ShellBarContext.Provider value={barStore}>
         <FocusTrackerContext.Provider value={report}>
+          <PlaybackFeaturesAhead />
           <main className="shell" data-testid="shell">
             <TopBar
               tabs={tabs}

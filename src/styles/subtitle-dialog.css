@@ -92,6 +92,7 @@
   display: flex;
   align-items: center;
   gap: 24px;
+  --flex-gap: after .subtitle-row-label;
   box-sizing: border-box;
   width: 100%;
   min-height: var(--target);
@@ -230,6 +231,7 @@
   align-items: center;
   white-space: nowrap;
   gap: 12px;
+  --flex-gap: after svg;
   box-sizing: border-box;
   min-height: var(--target);
   padding: 0 32px;

@@ -9,8 +9,10 @@ type Moves = Record<string, Partial<Record<Arrow, string | null>>>;
 /** The entry of `Moves` for the keys pressed while nothing has the focus. */
 const NOTHING = 'nothing';
 
-const button = (id: string, label = id) =>
-  `<button id="${id}" data-focus-key="${id}">${label}</button>`;
+const button = (id: string, label = id, attributes = '') =>
+  `<button id="${id}" data-focus-key="${id}" ${attributes}>${label}</button>`;
+/** A button announced as unavailable; only `moves` decides whether it takes the focus. */
+const unavailable = (id: string) => button(id, id, 'aria-disabled="true"');
 const menu = (id: string, content: string) =>
   `<div id="${id}" role="menu" aria-label="${id}">${content}</div>`;
 const dialog = (id: string, buttons: string, style = '') =>
@@ -281,6 +283,36 @@ test('an interactive element no key reaches is unreached', async ({ page }) => {
     moves: { one: { ArrowRight: 'two' }, two: { ArrowLeft: 'one' } },
   });
   expect(result.unreached.map(describeItem)).toEqual(['button "island"']);
+});
+
+test('an unavailable element a key leads onto is a stop, and the walk goes on past it', async ({
+  page,
+}) => {
+  const result = await auditPage(page, {
+    html: menu('list', button('one') + unavailable('off') + button('three') + button('island')),
+    first: 'one',
+    moves: {
+      one: { ArrowDown: 'off' },
+      off: { ArrowUp: 'one', ArrowDown: 'three' },
+      three: { ArrowUp: 'off' },
+    },
+    scope: '#list',
+  });
+  expect([...result.reached].sort()).toEqual(['k:off', 'k:one', 'k:three']);
+  expect(result.unreached.map(describeItem)).toEqual(['button "island"']);
+  expect(result.left).toEqual([]);
+});
+
+test('an unavailable element the keys pass over is not expected to be reached', async ({
+  page,
+}) => {
+  const result = await auditPage(page, {
+    html: button('one') + unavailable('off') + button('three'),
+    first: 'one',
+    moves: { one: { ArrowDown: 'three' }, three: { ArrowUp: 'one' } },
+  });
+  expect(result.seen.map((item) => item.id).sort()).toEqual(['k:one', 'k:three']);
+  expect(result.unreached).toEqual([]);
 });
 
 test('a key that leaves nothing focused for good is a lost focus', async ({ page }) => {

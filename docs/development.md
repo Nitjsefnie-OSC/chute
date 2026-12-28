@@ -101,7 +101,7 @@ The rules for working with the test TV (never deploy over an open player, what m
 |---|---|
 | `npm run dev` | the Vite dev server in the browser |
 | `npm run build` | the production bundle in `dist/`: one classic script for webOS |
-| `npm run check:bundle` | checks `dist/` for webOS: ES2019 syntax, a classic script, relative paths, one JS file, matching versions, the splash picture |
+| `npm run check:bundle` | checks `dist/` for webOS: ES2019 syntax, the known CSS gaps of Chromium 79, a classic script, relative paths, one JS file, matching versions, the splash picture |
 | `npm run package` | builds the `.ipk` in `out/` |
 | `npm run tv:deploy` | builds, packages, installs and launches on the TV |
 | `npm run verify` | the full gate, see below |
@@ -125,7 +125,7 @@ The rules for working with the test TV (never deploy over an open player, what m
 3. **lint**: ESLint and the Prettier check
 4. **unit tests**: Vitest with React Testing Library and jsdom; the API is mocked with MSW, and fixtures are typed against the generated API types
 5. **build**
-6. **bundle check**: `es-check` for ES2019 (Chromium 79 on webOS 6), a classic script, relative paths, one JS file, matching versions, a 1920×1080 PNG as the splash picture
+6. **bundle check**: `es-check` for ES2019 (Chromium 79 on webOS 6), none of the CSS that Chromium 79 does not know and the build cannot lower (`aspect-ratio`, `inset` with a variable, `:where()`, `:focus-visible`, `:has()`, an `:is()` without its twin), a classic script, relative paths, one JS file, matching versions, a 1920×1080 PNG as the splash picture
 7. **e2e**: Playwright in Chromium at 1920×1080. It loads `dist/index.html` over `file://`, the way the TV loads the app, and drives it by keyboard only, like a remote. `e2e/flows/<area>.spec.ts` hold the flows of each part of the app, `e2e/boot.spec.ts` the start screen, and `e2e/reachability/<area>.spec.ts` walk every screen with the arrow keys alone, at 1920×1080 and 1280×720, and fail on an interactive element no key reaches, on a key that leaves nothing focused and on a key that moves the focus out of a modal dialog that stays open, or out of a menu that says it keeps the focus (`data-focus-trap` on its root; the player's menus, the sort list and the avatar menu carry it). After each walk it presses Back once in every dialog or menu that held the focus, and fails when the focus does not stay where that put it: when it is on another element, or on nothing visible, 400 ms later (the navigation library restores a lost focus after 300 ms), or when no arrow key moves it until it is set again (`AUDIT_DUMP=1` prints each walk's counts, among them `closed`, the overlays checked this way, and `unprobed`, the checks that could not be finished; `AUDIT_DUMP=all` every element it saw; its direction report is printed and never fails). They share the fake Silo server in `e2e/fakeSilo.ts`. `e2e/audit.selftest.spec.ts` checks the audit itself on small static pages, so that an audit that no longer reports a kind of failure fails the gate.
 8. **package**: `ares-package` as a packaging probe
 
@@ -147,12 +147,23 @@ Before a phase ends, its flows are also tested on a real TV, with direct play an
   - The files are split into 24 shards that run in parallel and are merged into one report. Results are cached, so a weekly run only re-tests code or tests that changed.
   - The first full run (2026-11-11) scored 79.3 % over 15,215 mutants. The workflow fails when the merged score drops below the baseline of 77 % (`MUTATION_BREAK`).
   - One pitfall: Stryker credits a mutant only to tests that run the code inside a test. A unit built once in a `describe` body leaves its mutants uncaught, even when the tests check its values.
-- **GitHub Pages** ([`.github/workflows/pages.yml`](../.github/workflows/pages.yml)) publishes the results after each CI run on `main` and each mutation run:
+- **GitHub Pages** ([`.github/workflows/pages.yml`](../.github/workflows/pages.yml)) publishes the site after each CI run on `main`, each mutation run and each push to `main` that changes the wiki:
+  - the [user guide](https://thazzr.github.io/chute/) at the site's root, built from `wiki/` (see *The user guide* below);
   - the [test results card](https://thazzr.github.io/chute/status/test-results-dark.svg) in the README, drawn from the latest CI run and the latest mutation run;
   - the [mutation report](https://thazzr.github.io/chute/mutation/);
-  - the badge data.
+  - the badge data;
+  - the [nightly build](https://thazzr.github.io/chute/contribute/nightly) under `/nightly/`: the `.ipk` of the newest push to `main` whose gate was green, with its checksum and `build.txt`.
 
   It is the only workflow that deploys the site. The others hand it their results as artifacts.
+
+### The user guide
+
+The site at <https://thazzr.github.io/chute/> is built with [VitePress](https://vitepress.dev) from the Markdown pages in `wiki/`. It has a package and a lock file of its own, so nothing of it reaches the app or the `.ipk`.
+
+- A page lies directly in `wiki/guide/`, `wiki/help/` or `wiki/contribute/` and carries `title` and `order` in its frontmatter. The sidebar is read from these; a page without them, or in another place, fails the build.
+- Pictures lie in `wiki/public/img/` as WebP and come from Silo's public demo server, like every picture of the running app in this repository.
+- Inside `wiki/`: `npm ci` once, `npm run dev` for a live preview (restart it after adding a page), `npm run build` to build and check every link, `npm test` for the sidebar's tests. Do not run the preview with `--host`: the development server is not made to be reachable from the network.
+- [`.github/workflows/wiki.yml`](../.github/workflows/wiki.yml) builds the wiki on every pull request that touches it. A merge to `main` publishes it through the Pages workflow.
 
 ## The Silo API client
 

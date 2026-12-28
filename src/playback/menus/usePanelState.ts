@@ -4,12 +4,13 @@ import { useCallback, useMemo, useRef, useState } from 'react';
  * The menu buttons of the overlay. `info` opens a column on the left; the others open a popover
  * above their button.
  */
-export type OsdMenu = 'audio' | 'chapters' | 'subtitles' | 'settings' | 'info';
+export type OsdMenu = 'episodes' | 'audio' | 'chapters' | 'subtitles' | 'settings' | 'info';
 /** The menus that are a popover above their button (every one but Info). */
 export type PopoverMenu = Exclude<OsdMenu, 'info'>;
 
 /** The menu buttons in the order of the row; a menu the playing file has nothing for is left out. */
 export const MENU_ORDER: readonly OsdMenu[] = [
+  'episodes',
   'audio',
   'chapters',
   'subtitles',

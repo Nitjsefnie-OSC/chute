@@ -1,7 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { distIndexUrl } from '../paths.ts';
 import { pressPlayKey, startFakeSilo, stopFakeServers } from '../fakeSilo.ts';
-import { armVideo, moveTo, openSettingsFromHome, playRewatchFromHome } from './support.ts';
+import {
+  armVideo,
+  moveTo,
+  openSettingsFromHome,
+  playRewatchFromHome,
+  pressUntilFocused,
+} from './support.ts';
 
 test.afterAll(stopFakeServers);
 
@@ -200,14 +206,7 @@ test('Settings: the Language & Subtitles section sets the subtitle language thro
   const dialog = page.getByRole('dialog', { name: 'Untertitelsprache' });
   await expect(dialog.getByRole('radio', { name: 'Keine', exact: true })).toBeFocused();
   const german = dialog.getByRole('radio', { name: 'Deutsch', exact: true });
-  for (
-    let i = 0;
-    i < 60 && !(await german.evaluate((el) => el.ownerDocument.activeElement === el));
-    i += 1
-  ) {
-    await page.keyboard.press('ArrowDown');
-  }
-  await expect(german).toBeFocused();
+  await pressUntilFocused(page, 'ArrowDown', german, 60);
   await page.keyboard.press('Enter');
   await expect(dialog).toHaveCount(0);
   await expect(subtitleLanguage).toBeFocused();
@@ -504,17 +503,7 @@ test('Settings: the Appearance section writes the title art for this TV, then fo
     titleArt: true,
     posters: true,
   });
-  await page.goto(`${distIndexUrl}?server=${origin}`);
-  await expect(page.getByLabel('Serveradresse')).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: /A Show/ })).toBeVisible({ timeout: 10_000 });
-  for (let i = 0; i < 7; i += 1) await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { level: 1, name: 'Einstellungen' })).toBeVisible();
+  await openSettingsFromHome(page, origin);
 
   const writes = () =>
     seen
@@ -531,9 +520,7 @@ test('Settings: the Appearance section writes the title art for this TV, then fo
       );
 
   // Down over Wiedergabe and Sprache & Untertitel to Darstellung; OK selects it, Right enters its first row.
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('button', { name: 'Darstellung' })).toBeFocused();
+  await pressUntilFocused(page, 'ArrowDown', page.getByRole('button', { name: 'Darstellung' }));
   await page.keyboard.press('Enter');
   await page.keyboard.press('ArrowRight');
   const titleArt = page.getByTestId('settings-title-art');
@@ -616,8 +603,7 @@ test("Settings: a text size chosen for this TV redraws the app around the focuse
     title.evaluate((el) => parseFloat(el.ownerDocument.defaultView!.getComputedStyle(el).fontSize));
   const standard = await titleSize();
 
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
+  await pressUntilFocused(page, 'ArrowDown', page.getByRole('button', { name: 'Darstellung' }));
   await page.keyboard.press('Enter');
   await page.keyboard.press('ArrowRight');
   const row = page.getByTestId('settings-text-size');
@@ -652,8 +638,7 @@ test('Settings: the Connection section measures the speed for 3 s of a 10 s down
   await openSettingsFromHome(page, origin);
 
   // Down over Wiedergabe, Sprache & Untertitel, Darstellung and Start & Mediatheken; OK selects.
-  for (let i = 0; i < 4; i += 1) await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('button', { name: 'Verbindung' })).toBeFocused();
+  await pressUntilFocused(page, 'ArrowDown', page.getByRole('button', { name: 'Verbindung' }));
   await page.keyboard.press('Enter');
   await page.keyboard.press('ArrowRight');
   const button = page.getByTestId('settings-speed-test');
@@ -713,8 +698,7 @@ test('Settings: Down over the sections changes nothing on the right, OK shows th
         { childList: true, subtree: true, attributes: true, characterData: true });
   `);
 
-  for (let i = 0; i < 3; i += 1) await page.keyboard.press('ArrowDown');
-  await expect(entry('Start & Mediatheken')).toBeFocused();
+  await pressUntilFocused(page, 'ArrowDown', entry('Start & Mediatheken'));
   await expect(entry('Wiedergabe')).toHaveAttribute('aria-current', 'page');
   await expect(entry('Start & Mediatheken')).not.toHaveAttribute('aria-current');
   await expect(heading('Wiedergabe')).toBeVisible();
@@ -751,8 +735,7 @@ test('Settings: a speed test the server refuses with 429 says when to try again,
   test.setTimeout(60_000);
   const { origin, seen } = await startFakeSilo({ series: true, seasons: 1, speedTest: 'limited' });
   await openSettingsFromHome(page, origin);
-  for (let i = 0; i < 4; i += 1) await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('button', { name: 'Verbindung' })).toBeFocused();
+  await pressUntilFocused(page, 'ArrowDown', page.getByRole('button', { name: 'Verbindung' }));
   await page.keyboard.press('Enter');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
@@ -767,17 +750,7 @@ test('Settings: the Home & Libraries section writes the Home preferences and goe
   page,
 }) => {
   const { origin, seen } = await startFakeSilo({ series: true, seasons: 1, homeLibraries: true });
-  await page.goto(`${distIndexUrl}?server=${origin}`);
-  await expect(page.getByLabel('Serveradresse')).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: /A Show/ })).toBeVisible({ timeout: 10_000 });
-  for (let i = 0; i < 7; i += 1) await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { level: 1, name: 'Einstellungen' })).toBeVisible();
+  await openSettingsFromHome(page, origin);
 
   const writes = () =>
     seen
@@ -797,8 +770,11 @@ test('Settings: the Home & Libraries section writes the Home preferences and goe
   const focusKey = () => page.locator(':focus').getAttribute('data-focus-key');
 
   // Down over Wiedergabe, Sprache & Untertitel and Darstellung to Start & Mediatheken; OK selects.
-  for (let i = 0; i < 3; i += 1) await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('button', { name: 'Start & Mediatheken' })).toBeFocused();
+  await pressUntilFocused(
+    page,
+    'ArrowDown',
+    page.getByRole('button', { name: 'Start & Mediatheken' }),
+  );
   await page.keyboard.press('Enter');
   await page.keyboard.press('ArrowRight');
   const mode = page.getByTestId('settings-next-up-mode');
@@ -930,18 +906,7 @@ test('Settings: the rows scroll with the focus and back up to the section headin
   page,
 }) => {
   const { origin } = await startFakeSilo({ rewatch: true, subtitles: true });
-  await page.goto(`${distIndexUrl}?server=${origin}`);
-  await expect(page.getByLabel('Serveradresse')).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: /A Show/ })).toBeVisible({ timeout: 10_000 });
-  for (let i = 0; i < 7; i += 1) await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Enter');
-  const title = page.getByRole('heading', { level: 1, name: 'Einstellungen' });
-  await expect(title).toBeVisible();
+  await openSettingsFromHome(page, origin);
   await page.setViewportSize({ width: 1920, height: 620 });
   const rowsTop = () =>
     page.evaluate<number>(`document.querySelector('.settings-rows').getBoundingClientRect().top`);
@@ -949,8 +914,7 @@ test('Settings: the rows scroll with the focus and back up to the section headin
     page.evaluate<number>(`document.querySelector('.settings-pane').getBoundingClientRect().top`);
 
   // Down to This TV, OK, and into its rows, down to the fourth: the rows have moved up.
-  for (let i = 0; i < 4; i += 1) await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('button', { name: 'Dieser TV' })).toBeFocused();
+  await pressUntilFocused(page, 'ArrowDown', page.getByRole('button', { name: 'Dieser TV' }));
   await page.keyboard.press('Enter');
   await page.keyboard.press('ArrowRight');
   for (let i = 0; i < 3; i += 1) await page.keyboard.press('ArrowDown');
@@ -979,21 +943,11 @@ test('Settings: Right on a section and the keys past the ends of the rows leave 
 }) => {
   const { origin } = await startFakeSilo({ rewatch: true, subtitles: true });
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto(`${distIndexUrl}?server=${origin}`);
-  await expect(page.getByLabel('Serveradresse')).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: /A Show/ })).toBeVisible({ timeout: 10_000 });
-  for (let i = 0; i < 7; i += 1) await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Enter');
+  await openSettingsFromHome(page, origin);
   await expect(page.getByRole('button', { name: 'Wiedergabe', exact: true })).toBeFocused();
 
   // Right on the selected section lands on its first row, and on no other element.
-  for (let i = 0; i < 4; i += 1) await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('button', { name: 'Dieser TV' })).toBeFocused();
+  await pressUntilFocused(page, 'ArrowDown', page.getByRole('button', { name: 'Dieser TV' }));
   await page.keyboard.press('Enter');
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('radio', { name: 'Jedes Mal' })).toBeFocused();

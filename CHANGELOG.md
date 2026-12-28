@@ -7,6 +7,55 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 generated automatically from the commit messages with [git-cliff](https://git-cliff.org) –
 **do not edit it by hand**.
 
+## [0.11.1] - 2026-12-28
+
+### Changed
+
+- **claude**: Proven fixes merge once green, a release's gate is its pull request's, and a package names every way to what it changes
+- **readme**: New screenshots of 0.11.0 from Silo's demo server, with the episode list and For You
+- **roadmap**: Plan Live TV for Phase 5
+- **changelog**: Leave out commits of a type the changelog has no section for
+
+### Fixed
+
+- **playback**: Prefer native HLS for compatible Dolby Vision 8.1 MKVs
+- **playback**: Keep MKV available when offering native Dolby Vision HLS
+- **playback**: Limit the Dolby Vision MKV workaround to LG C1 TVs on Chromium 79
+- **player**: A focused button of the player's bar is a light glass that can be seen
+- **playback**: Reanchor unbuffered Dolby Vision seeks on the LG C1
+- **settings**: Start on the first section once profile settings arrive
+
+## [0.11.0] - 2026-12-27
+
+### Added
+
+- **player**: The chapter list shows a picture for every chapter and names the one that plays
+- **player**: Episode list in the player, the normal case
+- **player**: The episode list's remaining states
+
+### Changed
+
+- **claude**: Mutation runs stay in CI, and the pull request's gate replaces local repeats
+- A feature that is open for others to build gets an issue (#43)
+- **roadmap**: The player's small additions, and what stays declined
+- **roadmap**: Issue numbers for what is open to others, the chapter list on the TV, Dolby Vision 8.1 on the test TV
+- **e2e**: The player bar's focus check reads the buttons once their transitions have ended
+- **roadmap**: The episode list's normal case is built and seen on the TV, the chapter list too
+- **claude**: Docs-only and test-only pull requests merge once green, and a package gets a branch of its own
+- **settings**: The date tests no longer depend on the process time zone
+- The speed test's retry check and the calendar's restart flow no longer race
+- The calendar's and two date tests no longer depend on the process time zone
+- **roadmap**: The episode list's remaining states are built and read out on the TV
+
+### Fixed
+
+- **ui**: Restore Flexbox spacing on older webOS TVs (#14)
+- **player**: OK on a chapter no longer reopens the Chapters menu
+- **ui**: The profile picker's and the library settings' loading skeletons have the shape of what follows
+- **profiles**: The picker's skeleton draws as many tiles as the picker showed last
+- **player**: A start that was overtaken no longer writes the quality and the subtitle choice
+- **profiles**: What one profile read is dropped whenever another one opens, on every way
+
 ## [0.10.0] - 2026-12-26
 
 ### Added
@@ -493,9 +542,5 @@ generated automatically from the commit messages with [git-cliff](https://git-cl
 - **sec-service**: Restrict the JS proxy service to this app and safe targets
 - **security**: Keep the access token in memory and out of HLS and subtitle URLs
 - **sec-ci**: Keep the release token away from third-party code
-
-### Merge
-
-- Bring the silo-tv rename from main into phase-1
 
 

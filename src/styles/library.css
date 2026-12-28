@@ -68,6 +68,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  /* prettier-ignore */
+  --flex-gap: after :not(:last-child);
   height: 75px;
 }
 
@@ -509,6 +511,8 @@
 /* A `library-head-row` too: Shuffle stands at its right end as in a library's header. */
 .collection-head {
   gap: 40px;
+  /* prettier-ignore */
+  --flex-gap: after :not(:last-child);
   align-items: flex-start;
   box-sizing: border-box;
   height: var(--collection-head);

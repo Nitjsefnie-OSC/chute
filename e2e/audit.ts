@@ -19,6 +19,10 @@
 // reload) only positions the walk and never counts: the walk's own keys decide what is reached, so
 // an element that only a script can focus is still reported.
 //
+// An element with `aria-disabled` counts from the moment it has the focus. Some are a stop that is
+// only announced as unavailable, others are passed over by the keys, and nothing in the page but the
+// focus tells them apart; so one the keys never stop at is not reported.
+//
 // With a `scope` the walk stays inside that element: a key that moves the focus out of it is
 // recorded as leaving (`AuditResult.left`) and not followed; the walk comes back with a focus() on
 // the node it needs.
@@ -189,7 +193,7 @@ const OBSERVE = `(async (args) => {
     const marked = el.hasAttribute('data-focus-key');
     if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
     if (rect.width === 0 || rect.height === 0) continue;
-    if (el.disabled || el.getAttribute('aria-disabled') === 'true') continue;
+    if (el.disabled || (el.getAttribute('aria-disabled') === 'true' && el !== active)) continue;
     // A control inside another one (the chips of a settings row) is a part of it, not a stop of its own.
     if (el.parentElement && el.parentElement.closest(SELECTOR)) continue;
     const left = Math.max(rect.left, 0);
