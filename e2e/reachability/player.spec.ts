@@ -151,7 +151,8 @@ async function playRewatch(page: Page) {
 
 screenTest(
   'player episodes menu',
-  { ...NEXT_EPISODE, seasons: 3, episodeCount: 5 },
+  // Episode 1.2 cannot play: its row stays a stop between the others.
+  { ...NEXT_EPISODE, seasons: 3, episodeCount: 5, unreadable: ['e12'] },
   async (page) => {
     await playRewatch(page);
     await showOverlay(page);
