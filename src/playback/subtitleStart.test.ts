@@ -322,6 +322,70 @@ describe('where the settings come from', () => {
   });
 });
 
+describe('before the first plan', () => {
+  /** The first start is on its way: the screen shows no plan yet. */
+  async function starting(options: Parameters<typeof make>[0] = {}) {
+    const ctx = make(options);
+    const begun = ctx.controller.begin();
+    await until(() => ctx.states.at(-1)?.kind === 'starting');
+    return { ...ctx, begun };
+  }
+
+  it('leaves the choice to the settings after a subtitle pick that came too early', async () => {
+    const { begun, controller, calls, ready } = await starting({
+      serve: { replan: [decision(2, 0, DE_FORCED), decision(3, 1, EN_FORCED)] },
+    });
+    expect(
+      await controller.trackChange({ audio: audioId(0), subtitle: subId(DE_FULL) }, 'subtitle'),
+    ).toEqual({ kind: 'busy' });
+    await begun;
+    expect(ready().plan.selected_tracks.subtitle?.id).toBe(DE_FORCED);
+    // The settings still follow the audio, as after any start.
+    await controller.trackChange({ audio: audioId(1), subtitle: subId(DE_FORCED) }, 'audio');
+    expect(sentTracks(calls.replan[1])).toEqual({ audio: audioId(1), subtitle: subId(EN_FORCED) });
+  });
+
+  it('starts like the first time when the session was stopped before a plan came', async () => {
+    const { begun, controller, calls, ready } = await starting({
+      serve: { replan: [decision(2, 0, DE_FORCED), decision(3, 1, EN_FORCED)] },
+    });
+    await controller.stop();
+    await controller.continueAt(0);
+    await begun;
+    expect(ready().plan.selected_tracks.subtitle?.id).toBe(DE_FORCED);
+    await controller.trackChange({ audio: audioId(1), subtitle: subId(DE_FORCED) }, 'audio');
+    expect(sentTracks(calls.replan[1])).toEqual({ audio: audioId(1), subtitle: subId(EN_FORCED) });
+  });
+
+  it('keeps the subtitle the start named when the session was stopped before a plan came', async () => {
+    const { begun, controller, calls } = await starting({
+      intent: { kind: 'beginning', subtitle: subId(DE_FULL) },
+      serve: { start: [decision(1, 0, DE_FULL)] },
+    });
+    await controller.stop();
+    await controller.continueAt(0);
+    await begun;
+    expect(calls.start.at(-1)?.body).toMatchObject({ subtitle_track_id: DE_FULL });
+    expect(calls.replan).toHaveLength(0);
+  });
+
+  it('keeps the tracks that played when a continue is stopped before its plan came', async () => {
+    const { controller, calls, states } = await started({
+      serve: { replan: [decision(2, 0, DE_FORCED), decision(3, 0)] },
+    });
+    // The viewer turns the subtitle off; the settings must not bring it back.
+    await controller.trackChange({ audio: audioId(0) }, 'subtitle');
+    await controller.stop();
+    const continued = controller.continueAt(0);
+    await until(() => states.at(-1)?.kind === 'starting');
+    await controller.stop();
+    await controller.continueAt(0);
+    await continued;
+    expect(calls.start.at(-1)?.body).not.toHaveProperty('subtitle_track_id');
+    expect(calls.replan).toHaveLength(2);
+  });
+});
+
 describe('an audio change', () => {
   /** German audio on the German forced track; then the answers for the audio changes. */
   const afterStart = (...replans: S['PlaybackDecision'][]) => ({
