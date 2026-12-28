@@ -36,15 +36,17 @@ async function expectReadableHero(page: Page) {
   const shade = await page
     .locator('.detail-shade')
     .evaluate((el) => el.ownerDocument.defaultView!.getComputedStyle(el).backgroundImage);
-  const [full, edge, low, foot] =
-    /90deg.*? rgba\(0, 0, 0, ([\d.]+)\) ([1-9]\d*)px, rgba\(0, 0, 0, ([\d.]+)\) (\d+)px/
-      .exec(shade)!
-      .slice(1)
-      .map(Number) as [number, number, number, number];
+  const stops = [...shade.split('90deg')[1]!.matchAll(/rgba\(0, 0, 0, ([\d.]+)\) (\d+)px/g)].map(
+    ([, alpha, at]) => ({ alpha: Number(alpha), at: Number(at) }),
+  );
+  /** The text column lies under at least 92 % black, so it ends where the shade falls below that. */
+  const edge = stops.filter(({ alpha }) => alpha >= 0.92).pop()!.at;
   /** A white picture under the shade at `x`. */
   const shaded = (x: number) => {
-    const fallen = Math.min(1, Math.max(0, (x - edge) / (foot - edge)));
-    return over(`rgba(0, 0, 0, ${full - (full - low) * fallen})`, WHITE);
+    const next = stops.findIndex(({ at }) => at >= x);
+    const [from, to] = [stops[next - 1]!, stops[next]!];
+    const alpha = from.alpha + ((to.alpha - from.alpha) * (x - from.at)) / (to.at - from.at);
+    return over(`rgba(0, 0, 0, ${alpha})`, WHITE);
   };
   const parts = await page.locator('.detail-hero').evaluate((hero) => {
     const { getComputedStyle } = hero.ownerDocument.defaultView!;
