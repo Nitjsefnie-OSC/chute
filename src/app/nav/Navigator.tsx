@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -67,11 +68,13 @@ export function useNavigator<S>(): NavApi<S> {
 export function useBackHandler(handler: (() => void) | undefined): void {
   const internals = useContext(NavInternalsContext);
   const latest = useRef(handler);
-  useEffect(() => {
+  // Layout effects, so that Back changes in the same step as the picture: a plain effect may run
+  // after the paint, and a key in between would still go to the dialog that has just closed.
+  useLayoutEffect(() => {
     latest.current = handler;
   });
   const active = handler !== undefined;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!internals || !active) return;
     return internals.addBackHandler(() => latest.current?.());
   }, [internals, active]);
