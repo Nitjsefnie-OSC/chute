@@ -608,9 +608,10 @@ export class PlaybackController {
 
   /** The session is gone on the server: forget it, but keep the tracks playing now. */
   private prepareRestart(): void {
-    // A session that starts anew is the same viewing: it carries the tracks that play now.
-    this.subtitleAuto = 'manual';
+    // A session that starts anew is the same viewing: it carries the tracks that play now. When no
+    // plan came yet, nothing played, and it starts like the one before.
     if (this.plan) {
+      this.subtitleAuto = 'manual';
       this.tracks = {
         audio: this.plan.selected_tracks.audio,
         subtitle: this.plan.selected_tracks.subtitle,
@@ -841,16 +842,17 @@ export class PlaybackController {
 
   /**
    * Switches the audio and subtitle (an omitted subtitle means off); `kind` is what the viewer
-   * picked. A subtitle pick, even a refused one, ends the settings' choice for this session. An
-   * audio pick, while the subtitle is still the one the settings chose, chooses again for the new
-   * audio and sends the result with the audio change, as Silo's web player does.
+   * picked. A subtitle pick, even a refused one, ends the settings' choice for this session; one
+   * that comes before a plan is dropped and changes nothing. An audio pick, while the subtitle is
+   * still the one the settings chose, chooses again for the new audio and sends the result with the
+   * audio change, as Silo's web player does.
    */
   trackChange(selected: SelectedTracks, kind: 'audio' | 'subtitle'): Promise<ReplanResult> {
+    const plan = this.plan;
     if (kind === 'subtitle') {
-      this.subtitleAuto = 'manual';
+      if (plan) this.subtitleAuto = 'manual';
       this.subtitlePicks += 1;
     }
-    const plan = this.plan;
     if (this.subtitleAuto !== 'following' || !plan) return this.replanner.trackChange(selected);
     const wanted = this.resolveSubtitle(plan, selected.audio?.index);
     return this.automaticTrackChange(

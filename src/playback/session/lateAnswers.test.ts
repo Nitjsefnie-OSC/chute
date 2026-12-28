@@ -377,6 +377,9 @@ describe('a start that waits for the profile', () => {
       await t.wait(0);
       t.qualities[1]?.('720p');
       await t.wait(0);
+      // No plan came yet, so the settings decide the subtitle of this start too.
+      t.defaults[1]!(always('en'));
+      await t.wait(0);
       expect(t.starts.map((call) => call.body.quality_preference)).toEqual(['720p']);
     },
   );
