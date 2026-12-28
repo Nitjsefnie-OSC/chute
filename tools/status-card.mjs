@@ -3,11 +3,10 @@
 //
 //   node tools/status-card.mjs collect --out status/ci-status.json
 //   node tools/status-card.mjs render --ci <ci-status.json> --mutation <mutation-status.json> --out <dir>
-//   node tools/status-card.mjs index --out <index.html> [--mutation]
 //
-// `collect` runs in the CI job and never fails: a missing file leaves its part null. `render` and
-// `index` run in the Pages workflow (.github/workflows/pages.yml), which is the only deployer of the
-// site; either input of `render` may be missing, and the card then says "no recent run" for it.
+// `collect` runs in the CI job and never fails: a missing file leaves its part null. `render` runs in
+// the Pages workflow (.github/workflows/pages.yml), which is the only deployer of the site; either of
+// its inputs may be missing, and the card then says "no recent run" for it.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -326,31 +325,6 @@ export function renderFiles(ci, mutation, dir) {
   }
 }
 
-/** The landing page of the Pages site: the card, the mutation report (when there is one) and the CI runs. */
-export function renderIndex({ repository, hasMutation }) {
-  const runs = repository ? `https://github.com/${repository}/actions/workflows/ci.yml` : null;
-  const links = [
-    hasMutation ? '<li><a href="mutation/">Mutation testing report</a></li>' : null,
-    runs ? `<li><a href="${escapeXml(runs)}">CI runs</a></li>` : null,
-  ].filter(Boolean);
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chute status</title>
-</head>
-<body>
-<h1>Chute status</h1>
-<p><img src="status/${CARD_FILES.light}" alt="Latest test results" width="880" height="300"></p>
-<ul>
-${links.join('\n')}
-</ul>
-</body>
-</html>
-`;
-}
-
 // ---------------------------------------------------------------------------------------------
 // command line
 
@@ -374,16 +348,7 @@ export function main(argv = process.argv.slice(2), env = process.env, now = new 
     renderFiles(readJson(option(argv, '--ci')), readJson(option(argv, '--mutation')), out);
     return 0;
   }
-  if (command === 'index') {
-    if (!out) return usage('index needs --out <file>');
-    mkdirSync(dirname(out), { recursive: true });
-    writeFileSync(
-      out,
-      renderIndex({ repository: env.GITHUB_REPOSITORY, hasMutation: argv.includes('--mutation') }),
-    );
-    return 0;
-  }
-  return usage('the command is collect, render or index');
+  return usage('the command is collect or render');
 }
 
 function usage(message) {

@@ -2,6 +2,7 @@
 node_modules/
 dist/
 .vite/
+wiki/.vitepress/cache/
 coverage/
 npm-debug.log*
 
