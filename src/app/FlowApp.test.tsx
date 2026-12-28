@@ -1698,6 +1698,48 @@ describe('FlowApp several servers', () => {
     expect(registry.current()?.origin).toBe(OTHER);
   });
 
+  it.each([
+    ['chosen in the list', () => fireEvent.click(serverRow(OTHER))],
+    [
+      'just added',
+      async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Add server' }));
+        await userEvent.type(await screen.findByLabelText('Server address'), OTHER);
+        fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+      },
+    ],
+  ])(
+    'Back from the unfinished sign-in of a server %s leads to the server that was open, with its profile',
+    async (_way, open) => {
+      const seen = serveData();
+      serveData(OTHER, [profile({ id: 'p9' })], { password: true });
+      server.use(http.get(`${OTHER}/api/v2/system/info`, () => HttpResponse.json(systemInfo)));
+      registry.add(OTHER);
+      const session = signedIn(BASE_URL, 'p1');
+      flow();
+      await screen.findByTestId('server-list');
+      fireEvent.click(serverRow(BASE_URL));
+      await screen.findByRole('button', { name: new RegExp(`Title of ${BASE_URL}`) });
+      fireEvent.click(screen.getByRole('button', { name: /Profile menu for/ }));
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Switch server' }));
+      await screen.findByTestId('server-list');
+      await open();
+      // As far as the password, and all the way back.
+      fireEvent.click(await screen.findByRole('button', { name: 'Sign in with password' }));
+      await screen.findByLabelText('Username');
+      while (!screen.queryByRole('button', { name: /Profile menu for/ })) {
+        expect(screen.queryByTestId('exit-dialog')).toBeNull();
+        await pressKey(461);
+      }
+      expect(
+        await screen.findByRole('button', { name: new RegExp(`Title of ${BASE_URL}`) }),
+      ).toBeInTheDocument();
+      expect(session.get()?.profileId).toBe('p1');
+      expect(new Set(seen.catalog)).toEqual(new Set(['Bearer a']));
+      expect(registry.current()?.origin).toBe(BASE_URL);
+    },
+  );
+
   it('removing the active server returns to the list with the other server, not to the removed one', async () => {
     serveData();
     serveData(OTHER, [profile({ id: 'p9' })], { name: 'Other Server' });
