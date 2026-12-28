@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { pressPlayKey, type FakeOptions } from '../fakeSilo.ts';
+import { armVideo } from '../flows/support.ts';
 import {
   activate,
   byKey,
@@ -20,8 +21,7 @@ async function openSearch(page: Page) {
     .focus();
   await pressPlayKey(page);
   await expect(page.getByTestId('player')).toBeVisible();
-  // No media plays in the fake server: the first frame is announced by hand.
-  await page.evaluate("document.querySelector('video').dispatchEvent(new Event('playing'))");
+  await armVideo(page);
   await expect(page.getByTestId('player-cue')).toHaveCount(0);
   await page.keyboard.press('ArrowUp');
   await page.getByRole('button', { name: 'Untertitel', exact: true }).click();
