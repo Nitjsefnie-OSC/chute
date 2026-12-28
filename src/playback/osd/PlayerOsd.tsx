@@ -7,6 +7,7 @@ import {
   AudioLines,
   Captions,
   CaptionsOff,
+  GalleryVerticalEnd,
   Info,
   ListVideo,
   Pause,
@@ -61,6 +62,8 @@ const GLYPH = 28;
 /** What a menu button looks like; the Subtitles glyph is crossed out while no subtitle plays. */
 function menuLook(menu: OsdMenu, subtitlesOn: boolean): { label: MessageKey; icon: ReactNode } {
   switch (menu) {
+    case 'episodes':
+      return { label: 'episodeList.title', icon: <GalleryVerticalEnd size={GLYPH} /> };
     case 'audio':
       return { label: 'player.menu.audio', icon: <AudioLines size={GLYPH} /> };
     case 'subtitles':
@@ -252,7 +255,7 @@ export function PlayerOsd(props: PlayerOsdProps) {
     const open = openMenu === menu;
     const choice = props.choices[menu];
     return (
-      <div key={menu} className="player-menu-anchor">
+      <div key={menu} className="player-menu-anchor" data-menu={menu}>
         {open && props.popover ? <div className="player-popover">{props.popover}</div> : null}
         {button(
           menu,

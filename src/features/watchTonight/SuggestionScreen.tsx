@@ -221,7 +221,9 @@ export function SuggestionScreen({
               onClick={() => playCard(card, targets)}
             >
               <Play size={28} fill="currentColor" aria-hidden="true" />
-              {t(resumes ? 'watchTonight.resume' : 'watchTonight.play')}
+              <span className="detail-play-label">
+                {t(resumes ? 'watchTonight.resume' : 'watchTonight.play')}
+              </span>
             </Button>
             <Button
               focusKey="suggestion-another"

@@ -57,6 +57,7 @@ import { getCurrentFocusKey, setFocus } from './nav';
 import { memoryStorage, newQueryClient, renderApp, testDevice } from '../test/renderFlow';
 import { AppRoot } from './AppRoot';
 import { FlowApp } from './FlowApp';
+import { createQueryClient } from './queryClient';
 import { ServerRegistry } from './servers';
 
 const server = setupServer();
@@ -244,6 +245,31 @@ describe('FlowApp', () => {
     );
     expect(await screen.findByTestId('signin-unavailable')).toBeInTheDocument();
     expect(session.get()).toBeNull();
+  });
+
+  it('loads the profile list with as many tiles as that server showed last, three at first', async () => {
+    const household = ['p1', 'p2', 'p3', 'p4'].map((id) =>
+      profile({ id, is_primary: id === 'p1' }),
+    );
+    /** Starts the app on a server; the tiles drawn while its profiles load, then once they are there. */
+    const start = async (origin: string, items: typeof household) => {
+      serveData(origin, items);
+      signedIn(origin);
+      const view = flow();
+      // With a second server saved, the app asks which one first.
+      if (registry.list().length > 1) fireEvent.click(serverRow(origin));
+      const cue = await screen.findByRole('status', { name: 'Loading profiles …' });
+      const loading = cue.children.length;
+      const loaded = (await screen.findByTestId('profile-list')).children.length;
+      view.unmount();
+      return { loading, loaded };
+    };
+    const three = household.slice(0, 3);
+    expect(await start(BASE_URL, three)).toEqual({ loading: 3, loaded: 4 });
+    // A profile was added since: this start still draws the old number, the next one the new.
+    expect(await start(BASE_URL, household)).toEqual({ loading: 4, loaded: 5 });
+    expect(await start(BASE_URL, household)).toEqual({ loading: 5, loaded: 5 });
+    expect(await start(OTHER, three)).toEqual({ loading: 3, loaded: 4 });
   });
 
   it('returns to sign-in when the session ends elsewhere (refused refresh, sign out)', async () => {
@@ -1095,7 +1121,7 @@ describe('FlowApp', () => {
     }
   }, 30_000);
 
-  it('drops every read of the old profile when the profile is switched, and keeps those of the server', async () => {
+  it('drops every read of the old profile when another one is opened, and keeps those of the server', async () => {
     serveData(BASE_URL, [profile({ id: 'p1' }), profile({ id: 'p2', name: 'Sam' })]);
     signedIn(BASE_URL, 'p1');
     // Default cache times: inactive queries would otherwise be dropped by the test client itself.
@@ -1125,7 +1151,8 @@ describe('FlowApp', () => {
     expect(ofProfile().length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: /Profile menu for/ }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Switch profile' }));
-    expect(await screen.findByTestId('profile-list')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /Sam/ }));
+    await screen.findByRole('button', { name: /Title of/ });
     expect(queryClient.getQueryData(['some-new-feature', BASE_URL])).toBeUndefined();
     expect(ofProfile()).toEqual([]);
     expect(queryClient.getQueryData(['branding', OTHER])).toEqual(branding());
@@ -1165,7 +1192,7 @@ describe('FlowApp', () => {
     ],
     ['is locked by the server', async (session: Session) => act(() => session.lockProfile())],
   ])(
-    'drops the settings the old profile read when the profile %s, once nothing on screen uses them',
+    'drops the settings the old profile read when the profile %s and another one is opened, once nothing on screen uses them',
     async (_, leave) => {
       serveData(BASE_URL, [profile({ id: 'p1' }), profile({ id: 'p2', name: 'Sam' })]);
       serveSettings(server);
@@ -1188,7 +1215,7 @@ describe('FlowApp', () => {
         queryClient
           .getQueryCache()
           .getAll()
-          .filter((q) => q.queryKey[0] === 'settings');
+          .filter((q) => q.queryKey[0] === 'settings' && q.queryKey.includes('p1'));
       const read = () =>
         queryClient
           .getQueriesData({ queryKey: ['settings', 'effective', BASE_URL, 'p1'] })
@@ -1203,7 +1230,8 @@ describe('FlowApp', () => {
         }
       });
       await leave(session);
-      expect(await screen.findByTestId('profile-list')).toBeInTheDocument();
+      fireEvent.click(await screen.findByRole('button', { name: /Sam/ }));
+      await screen.findByRole('button', { name: /Title of/ });
       expect(settingsQueries()).toHaveLength(0);
       expect(usersAtDrop.length).toBeGreaterThan(0);
       expect(usersAtDrop.filter((users) => users > 0)).toEqual([]);
@@ -1494,6 +1522,94 @@ describe('FlowApp several servers', () => {
     fireEvent.keyDown(window, { keyCode: 461 });
     expect(await screen.findByRole('button', { name: /Title of/ })).toBeInTheDocument();
     expect(session.get()?.profileId).toBe('p1');
+  });
+
+  describe("the open profile's reads on the way over the server list", () => {
+    /** OK on a server of the list, and on a profile when its picker shows. */
+    async function choose(origin: string, name?: string) {
+      await screen.findByTestId('server-list');
+      fireEvent.click(serverRow(origin));
+      if (!name) return;
+      const picker = within(await screen.findByTestId('profile-list'));
+      fireEvent.click(picker.getByRole('button', { name: new RegExp(name) }));
+    }
+
+    async function openList() {
+      fireEvent.click(screen.getByRole('button', { name: /Profile menu for/ }));
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Switch server' }));
+      await screen.findByTestId('server-list');
+    }
+
+    /**
+     * Alex's Home was read once and the server list is open; his later reads wait for `release`.
+     * The other server reopens its profile by itself, which has the same id as Alex.
+     */
+    async function leaveAlex(alex?: 'Alex') {
+      serveData(OTHER);
+      signedIn(OTHER, 'p1');
+      serveData(BASE_URL, [profile({ id: 'p1' }), profile({ id: 'p2', name: 'Sam' })]);
+      signedIn(BASE_URL, alex ? undefined : 'p1');
+      let reads = 0;
+      let release = () => undefined as void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      server.use(
+        http.get(`${BASE_URL}/api/v2/home/sections`, async ({ request }) => {
+          // Sam's answer is the one of `serveData`.
+          if (request.headers.get('X-Profile-Id') !== 'p1') return undefined;
+          reads += 1;
+          const title = `Home read ${reads}`;
+          if (reads > 1) await gate;
+          return HttpResponse.json({
+            sections: [
+              homeSection('recent', 0, { items: [catalogItem({ title })], total_count: 1 }),
+            ],
+          });
+        }),
+      );
+      render(
+        // The app's cache times: the test client would drop what no screen shows by itself.
+        <QueryClientProvider client={createQueryClient()}>
+          <I18nProvider lang="en">
+            <FlowApp
+              launch={{ probe: false, transport: null, server: '' }}
+              registry={registry}
+              device={testDevice}
+              storage={storage}
+            />
+          </I18nProvider>
+        </QueryClientProvider>,
+      );
+      await choose(BASE_URL, alex);
+      await screen.findByRole('button', { name: /Home read 1/ });
+      await openList();
+      return release;
+    }
+
+    it.each([
+      ['another profile was picked', 'Alex', BASE_URL, 'Sam'],
+      ['another server reopened its profile', undefined, OTHER, undefined],
+    ] as const)('are gone once %s', async (_way, alex, origin, name) => {
+      const release = await leaveAlex(alex);
+      await choose(origin, name);
+      await screen.findByRole('button', { name: new RegExp(`Title of ${origin}`) });
+      // Alex again: his Home waits for its own answer instead of showing the first one.
+      await openList();
+      await choose(BASE_URL, alex);
+      await screen.findByRole('button', { name: 'Home' });
+      expect(screen.queryByRole('button', { name: /Home read 1/ })).toBeNull();
+      release();
+      expect(await screen.findByRole('button', { name: /Home read 2/ })).toBeInTheDocument();
+    });
+
+    it.each([
+      ['Back', () => fireEvent.keyDown(window, { keyCode: 461 })],
+      ['a server that reopens the same profile', () => fireEvent.click(serverRow(BASE_URL))],
+    ])('are still shown after %s', async (_way, leave) => {
+      const release = await leaveAlex();
+      leave();
+      expect(await screen.findByRole('button', { name: /Home read 1/ })).toBeInTheDocument();
+      release();
+    });
   });
 
   it('adds a second server from the list: its own sign-in, and both stay in the list', async () => {
@@ -2258,7 +2374,7 @@ describe('FlowApp boot view', () => {
     signedIn(BASE_URL, 'p1');
     const open = holdProfiles([alex, mia]);
     bootFlow();
-    expect(await screen.findByText('Loading profiles …')).toBeInTheDocument();
+    expect(await screen.findByRole('status', { name: 'Loading profiles …' })).toBeInTheDocument();
     expect(bootNow()).toBe(boot);
     open();
     expect(await screen.findByRole('button', { name: /Title of/ })).toBeInTheDocument();
@@ -2283,7 +2399,7 @@ describe('FlowApp boot view', () => {
     const profileAtRemoval = watchRemoval();
     const open = holdProfiles([alex]);
     bootFlow();
-    expect(await screen.findByText('Loading profiles …')).toBeInTheDocument();
+    expect(await screen.findByRole('status', { name: 'Loading profiles …' })).toBeInTheDocument();
     expect(bootNow()).toBe(boot);
     open();
     expect(await screen.findByRole('button', { name: /Title of/ })).toBeInTheDocument();
@@ -2361,7 +2477,7 @@ describe('FlowApp boot view', () => {
     signedIn(BASE_URL, 'p1');
     const open = holdProfiles([alex, mia]);
     bootFlow();
-    expect(await screen.findByText('Loading profiles …')).toBeInTheDocument();
+    expect(await screen.findByRole('status', { name: 'Loading profiles …' })).toBeInTheDocument();
     expect(bootNow()).toBe(boot);
     // Back on the root asks to exit; the question must not open out of sight.
     const seen: (HTMLElement | null)[] = [];
@@ -2377,7 +2493,7 @@ describe('FlowApp boot view', () => {
     signedIn(BASE_URL, 'p1');
     const open = holdProfiles([alex, mia]);
     bootFlow();
-    expect(await screen.findByText('Loading profiles …')).toBeInTheDocument();
+    expect(await screen.findByRole('status', { name: 'Loading profiles …' })).toBeInTheDocument();
     // A bubbling listener below the window stands for the screen's own key handling.
     const seen: (HTMLElement | null)[] = [];
     const onKey = () => seen.push(bootNow());
@@ -2395,7 +2511,7 @@ describe('FlowApp boot view', () => {
     const added = vi.spyOn(window, 'addEventListener');
     const removed = vi.spyOn(window, 'removeEventListener');
     bootFlow();
-    expect(await screen.findByText('Loading profiles …')).toBeInTheDocument();
+    expect(await screen.findByRole('status', { name: 'Loading profiles …' })).toBeInTheDocument();
     const keyCalls = (spy: typeof added) => spy.mock.calls.filter(([type]) => type === 'keydown');
     const listener = keyCalls(added).find(([, , capture]) => capture === true)![1];
     fireEvent.keyDown(window, { keyCode: 39 });

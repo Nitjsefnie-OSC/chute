@@ -3,6 +3,7 @@ import deCalendar from './de/calendar.json';
 import deCard from './de/card.json';
 import deCommon from './de/common.json';
 import deDetail from './de/detail.json';
+import deEpisodeList from './de/episodeList.json';
 import deExit from './de/exit.json';
 import deExtras from './de/extras.json';
 import deFailure from './de/failure.json';
@@ -35,6 +36,7 @@ import enCalendar from './en/calendar.json';
 import enCard from './en/card.json';
 import enCommon from './en/common.json';
 import enDetail from './en/detail.json';
+import enEpisodeList from './en/episodeList.json';
 import enExit from './en/exit.json';
 import enExtras from './en/extras.json';
 import enFailure from './en/failure.json';
@@ -75,6 +77,7 @@ export const de = {
   ...deCard,
   ...deCommon,
   ...deDetail,
+  ...deEpisodeList,
   ...deExit,
   ...deExtras,
   ...deFailure,
@@ -110,6 +113,7 @@ export const en = {
   ...enCard,
   ...enCommon,
   ...enDetail,
+  ...enEpisodeList,
   ...enExit,
   ...enExtras,
   ...enFailure,

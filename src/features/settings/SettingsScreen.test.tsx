@@ -1087,7 +1087,7 @@ describe('SettingsScreen playback section (auto-play next)', () => {
     await waitFor(() => expect(row.getByRole('radio', { name: '1080p' })).toHaveFocus());
   });
 
-  it('does not take the focus when the other sections appear after the screen opened', async () => {
+  it('starts on the first section once the profile settings arrive after a cold start', async () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => (release = resolve));
     serveSettings(server, { gate });
@@ -1099,9 +1099,9 @@ describe('SettingsScreen playback section (auto-play next)', () => {
     release();
     await screen.findByRole('button', { name: 'Playback' });
     await screen.findByRole('button', { name: 'Language & Subtitles' });
-    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 150)));
-    expect(sectionButton('This TV')).toHaveFocus();
-    expect(shownSection()).toEqual(['This TV']);
+    await waitFor(() => expect(sectionButton('Playback')).toHaveFocus());
+    expect(shownSection()).toEqual(['Playback']);
+    expect(screen.getByTestId('settings-pane-playback')).toBeInTheDocument();
   });
 
   it('keeps the focus in the rows where the viewer moved when the sections appear', async () => {
@@ -1116,6 +1116,7 @@ describe('SettingsScreen playback section (auto-play next)', () => {
     await screen.findByRole('button', { name: 'Playback' });
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 150)));
     expect(pill('Every time')).toHaveFocus();
+    expect(shownSection()).toEqual(['This TV']);
   });
 
   /** Shows Playback, optionally enters its row, then the server stops knowing the setting. */

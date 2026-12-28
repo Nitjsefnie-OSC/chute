@@ -5,7 +5,7 @@ export { moveFocusTo, stackArrows } from './arrows';
 export type { ArrowDirection, ArrowHandler } from './arrows';
 export { HELD_STEP_MS, whenNavIdle } from './arrowPace';
 export { HOLD_OK_MS, KeepOkRepeats } from './hold';
-export { NAV_RECT_ATTR, TRANSFORM_SCROLLED_ATTR } from './adapter';
+export { EDGE_MARGIN, NAV_RECT_ATTR, TRANSFORM_SCROLLED_ATTR } from './adapter';
 export { focusFromPointer } from './origin';
 export { usePointed } from './pointed';
 export {

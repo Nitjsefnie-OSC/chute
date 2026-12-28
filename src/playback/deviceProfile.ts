@@ -29,7 +29,8 @@ export interface ProfileProbe {
   appVersion: string;
   /** webOS platform version, e.g. "24.0.0"; used for diagnostics on the server only. */
   osVersion?: string | null;
-  /** `Hls.isSupported()`: HLS plays through hls.js over MSE, whatever the native player does. */
+  isC1Chromium79?: boolean;
+  /** HLS plays through hls.js over MSE unless a native playlist is negotiated. */
   hlsJs?: boolean;
   /** The TV exposes a native audio track list and a writable selection. */
   nativeAudio?: boolean;
@@ -261,8 +262,27 @@ function hlsSupported(probe: ProfileProbe): boolean {
   return containerOk(probe, 'hls-apple') || containerOk(probe, 'hls-x');
 }
 
-export function buildPlaybackContext(probe: ProfileProbe): PlaybackContext {
-  const caps = buildClientCapabilities(probe);
+/**
+ * Direct MKV fell back to HDR10 on the LG C1 (webOS 6.5.3). On the newer test TV (Chromium 132),
+ * both direct MKV and hls.js played Dolby Vision (upstream #60). The native player needs literal
+ * HLS URLs and can only use codecs it accepted itself.
+ */
+export function nativeDolbyVisionProbe(probe: ProfileProbe): ProfileProbe | null {
+  if (
+    probe.siloPlatform !== 'webos' ||
+    !probe.isC1Chromium79 ||
+    !probe.hdr.dolbyVision ||
+    row(probe, 'dv-dvh1-08')?.canPlayType !== 'probably'
+  )
+    return null;
+  const native = { ...probe, hlsJs: false, media: probe.media.map((r) => ({ ...r, mse: false })) };
+  return hlsSupported(native) && videoCodecs(native).includes('hevc') ? native : null;
+}
+
+export function buildPlaybackContext(
+  probe: ProfileProbe,
+  caps = buildClientCapabilities(probe),
+): PlaybackContext {
   const hdr = caps.hdr_details ?? hdrDetails(probe);
   const viaHlsJs = probe.hlsJs === true;
   const hls = viaHlsJs || hlsSupported(probe);

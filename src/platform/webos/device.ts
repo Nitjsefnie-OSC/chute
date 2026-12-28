@@ -110,6 +110,11 @@ export function readPanelSize(): { width: number; height: number } | null {
   return width > 0 && height > 0 ? { width, height } : null;
 }
 
+export function readModelName(): string | null {
+  const model = parseDeviceInfo()?.modelName;
+  return typeof model === 'string' ? model : null;
+}
+
 /** The webOS platform version from the launch-time device info, when present. */
 export function readPlatformVersion(): string | null {
   const reported = parseDeviceInfo()?.platformVersion;

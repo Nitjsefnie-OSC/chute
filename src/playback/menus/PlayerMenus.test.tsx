@@ -16,11 +16,14 @@ import { KEY, pressKey } from '../../test/keys';
 import {
   ACCESS_TOKEN,
   SESSION_ID,
+  TRICKPLAY_FEATURES,
   allStopped,
   playableDecision,
   playbackCapabilities,
   playbackPlan,
   servePlayback,
+  serveTrickplay,
+  trickplayManifest,
   until,
   watchDetail,
   watchVersion,
@@ -1104,14 +1107,17 @@ describe('chapters', () => {
     expect(screen.getByRole('button', { name: 'Chapters' })).toBeInTheDocument();
   });
 
-  it('lists one row per chapter with its start, an untitled one by its place, the playing one marked', async () => {
+  it('lists one row per chapter with its number, title and start, and names the one that plays', async () => {
     await mount({ watch: withChapters() });
     await openMenu('chapters');
+    expect(
+      screen.getByTestId('player-menu-chapters').querySelector('.player-menu-heading'),
+    ).toHaveTextContent('Chapters');
     const rows = screen.getAllByRole('menuitem');
     expect(rows.map((row) => row.textContent)).toEqual([
-      'Opening0:00',
-      'Chapter 21:40',
-      'Finale3:20',
+      '1Opening0:00 · Now playing',
+      '2Chapter 21:40',
+      '3Finale3:20',
     ]);
     // The playhead is at the start: the first chapter plays, and the focus starts on it.
     expect(rows.map((row) => row.getAttribute('data-current'))).toEqual(['true', 'false', 'false']);
@@ -1124,12 +1130,18 @@ describe('chapters', () => {
     state.currentTime = 150;
     fireEvent.timeUpdate(video());
     await openMenu('chapters');
-    expect(screen.getAllByRole('menuitem').map((row) => row.getAttribute('data-current'))).toEqual([
-      'false',
-      'true',
-      'false',
-    ]);
+    const rows = screen.getAllByRole('menuitem');
+    expect(rows.map((row) => row.getAttribute('data-current'))).toEqual(['false', 'true', 'false']);
+    expect(screen.getAllByText(/Now playing/)).toHaveLength(1);
+    expect(rows[1]).toHaveTextContent('1:40 · Now playing');
     await focusOn('player-menu-chapter-1');
+  });
+
+  it('names no chapter while the playhead is before the first one', async () => {
+    const late = CHAPTERS.slice(1);
+    await mount({ watch: watchDetail({ versions: [watchVersion({ chapters: late })] }) });
+    await openMenu('chapters');
+    expect(screen.queryByText(/Now playing/)).toBeNull();
   });
 
   it('seeks to the chapter start on OK and closes the menu: focus on its button, the overlay stays', async () => {
@@ -1152,22 +1164,30 @@ describe('the chapter thumbnails', () => {
       index: 0,
       title: 'Opening',
       start_seconds: 0,
-      end_seconds: 100,
+      end_seconds: 130,
       source: 'embedded',
       thumbnail_url: '/api/v2/artwork/chapter/0.jpg?sig=a',
     },
-    { index: 1, title: 'Middle', start_seconds: 100, end_seconds: 200, source: 'embedded' },
+    { index: 1, title: 'Middle', start_seconds: 130, end_seconds: 1350, source: 'embedded' },
     {
       index: 2,
       title: 'Finale',
-      start_seconds: 200,
-      end_seconds: 300,
+      start_seconds: 1350,
+      end_seconds: 2100,
       source: 'embedded',
       thumbnail_url: 'https://cdn.example.test/c/2.jpg?sig=b',
     },
+    { index: 3, title: 'Credits', start_seconds: 2100, end_seconds: 2700, source: 'embedded' },
   ];
-  const open = async () => {
-    await mount({ watch: watchDetail({ versions: [watchVersion({ chapters: PICTURED })] }) });
+  const open = async (trickplay = false) => {
+    await mount({
+      watch: watchDetail({
+        versions: [watchVersion({ chapters: PICTURED, trickplay_available: trickplay })],
+      }),
+      ...(trickplay
+        ? { capabilities: playbackCapabilities({ features: TRICKPLAY_FEATURES }) }
+        : {}),
+    });
     await openMenu('chapters');
   };
   const thumb = (n: number) =>
@@ -1187,42 +1207,43 @@ describe('the chapter thumbnails', () => {
     );
   });
 
-  it('shows a placeholder with a film glyph for a chapter without a picture', async () => {
-    await open();
-    expect(thumb(1)).toHaveClass('player-chapter-placeholder');
-    expect(thumb(1).querySelector('img')).toBeNull();
-    expect(thumb(1).querySelector('svg')).not.toBeNull();
-    expect(thumb(0)).not.toHaveClass('player-chapter-placeholder');
-  });
+  it('shows the scrub-preview frame of the start where the picture is missing or fails', async () => {
+    // Sheets of 1000 s each; the one for the last chapter is not there.
+    const sheets = ['/t/0.jpg?sig=0', '/t/1.jpg?sig=1'].map((url, index) => ({ index, url }));
+    serveTrickplay(server, trickplayManifest({ sheets }));
+    await open(true);
+    const frame = (n: number) => within(thumb(n)).queryByTestId('chapter-frame');
 
-  it('falls back to the placeholder when the picture fails to load, for that chapter only', async () => {
-    await open();
-    fireEvent.error(thumb(0).querySelector('img')!);
-    expect(thumb(0)).toHaveClass('player-chapter-placeholder');
-    expect(thumb(0).querySelector('img')).toBeNull();
-    expect(thumb(2).querySelector('img')).not.toBeNull();
-  });
-
-  it('draws the picture 128 by 77 px with a small radius', () => {
-    const css = readFileSync('src/styles/player-menus.css', 'utf-8');
-    const rule = /\.player-chapter-thumb \{([^}]*)\}/.exec(css)?.[1] ?? '';
-    expect(rule).toContain('width: 128px');
-    expect(rule).toContain('height: 77px');
-    expect(rule).toMatch(/border-radius: \d+px/);
-  });
-
-  it('has the heading "Chapters" and the lighter row on the chapter that plays, with no check', async () => {
-    await open();
-    expect(
-      screen.getByTestId('player-menu-chapters').querySelector('.player-menu-heading'),
-    ).toHaveTextContent('Chapters');
-    const rows = screen.getAllByRole('menuitem');
-    expect(rows.map((row) => row.getAttribute('data-current'))).toEqual(['true', 'false', 'false']);
-    expect(screen.queryByRole('menuitemradio')).toBeNull();
-    const css = readFileSync('src/styles/player-menus.css', 'utf-8');
-    expect(css).toMatch(
-      /\.player-menu-chapter\[data-current='true'\] \{\s*color: #fff;\s*background: rgba\(255, 255, 255, 0\.14\)/,
+    // 130 s: thumbnail 13, column 3 of row 1. At 77 px high it is 183.33 px wide and fills the box.
+    await waitFor(() =>
+      expect(frame(1)).toHaveStyle({
+        width: '183.33333333333334px',
+        height: '77px',
+        backgroundImage: `url("${BASE_URL}/t/0.jpg?sig=0")`,
+        backgroundPosition: '-550px -77px',
+      }),
     );
+    expect(frame(3)).toBeNull();
+    expect(thumb(3)).toHaveTextContent('4');
+
+    // 1350 s: thumbnail 135, on the second sheet. A chapter with a picture shows only that.
+    expect(frame(2)).toBeNull();
+    fireEvent.error(thumb(2).querySelector('img')!);
+    expect(thumb(2).querySelector('img')).toBeNull();
+    expect(frame(2)).toHaveStyle({
+      backgroundImage: `url("${BASE_URL}/t/1.jpg?sig=1")`,
+      backgroundPosition: '-916.67px -231px',
+    });
+    expect(thumb(0).querySelector('img')).not.toBeNull();
+    expect(frame(0)).toBeNull();
+  });
+
+  it('shows the number when the picture fails and the title has no sheets', async () => {
+    await open();
+    fireEvent.error(thumb(2).querySelector('img')!);
+    expect(thumb(2).querySelector('img')).toBeNull();
+    expect(thumb(2)).toHaveTextContent('3');
+    expect(thumb(0).querySelector('img')).not.toBeNull();
   });
 });
 

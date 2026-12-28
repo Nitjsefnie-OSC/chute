@@ -111,15 +111,20 @@ function SectionRows({
  * only move the highlight. Right from any section enters the rows of the selected one (on the row
  * that last had the focus in it), Left from a row's left edge and Back return to its entry.
  *
- * The screen's frame gives the focus to the first entry that mounts and does not move it when a
- * section appears later, so the shell sets no opening focus of its own.
+ * The screen's frame gives the focus to the first entry that mounts. Once `ready` holds, a section
+ * that appears later does not take the focus; while `ready` is false (sections still arriving on a
+ * cold start), the first section takes over as soon as it exists unless the viewer already chose or
+ * entered one.
  */
 export function SettingsShell({
   sections,
+  ready = true,
   onLeave,
   onShown,
 }: {
   sections: readonly SettingsSectionData[];
+  /** False while the opening sections have not arrived yet. */
+  ready?: boolean;
   /** Back from the section list: leaves the screen. */
   onLeave: () => void;
   /** Told the id of the section on show, for a section whose data is read only once it is shown. */
@@ -129,11 +134,12 @@ export function SettingsShell({
   const visible = sections.filter((section) => section.rows.length > 0);
   // A screen always has a section to show (This TV is always there).
   const first = visible[0]!;
-  const [shownId, setShownId] = useState(first.id);
-  const selected = visible.find((section) => section.id === shownId);
-  // The selected section vanished: the first one takes its place, also when the other comes back.
-  if (!selected) setShownId(first.id);
+  const [shownId, setShownId] = useState<string | null>(() => (ready ? first.id : null));
+  const selected = shownId === null ? undefined : visible.find((section) => section.id === shownId);
+  // Once ready, commit the opening section or replace one that vanished (also when it comes back).
+  if (ready && !selected) setShownId(first.id);
   const shown = selected ?? first;
+  const prevShownId = useRef(shown.id);
   const memory = useRef(new Map<string, string>());
   useEffect(() => onShown(shown.id), [onShown, shown.id]);
 
@@ -151,16 +157,26 @@ export function SettingsShell({
     return moveFocusTo(row.focusKey);
   };
 
-  // The rows the focus was in are gone when another section is shown (theirs vanished): the focus
-  // goes to the selected entry. Focus in the list or outside the shell stays.
+  // Move focus to the shown entry when the rows it was in vanished, or when the opening section
+  // arrived while focus still sat on the provisional entry. Focus elsewhere in the list or outside
+  // the shell stays.
   useLayoutEffect(() => {
-    if (isInside(getCurrentFocusKey(), ROWS_KEY)) void setFocus(sectionKey(shown.id));
+    const previous = prevShownId.current;
+    prevShownId.current = shown.id;
+    const current = getCurrentFocusKey();
+    if (
+      isInside(current, ROWS_KEY) ||
+      (previous !== shown.id && current === sectionKey(previous))
+    ) {
+      void setFocus(sectionKey(shown.id));
+    }
   }, [shown.id]);
 
-  const rememberRow = useCallback(
-    (sectionId: string, rowKey: string) => void memory.current.set(sectionId, rowKey),
-    [],
-  );
+  const rememberRow = useCallback((sectionId: string, rowKey: string) => {
+    memory.current.set(sectionId, rowKey);
+    // Entering a section's rows before ready commits that section so arriving ones keep it on show.
+    setShownId((current) => current ?? sectionId);
+  }, []);
 
   const listArrow: ArrowHandler = (direction) => direction === 'right' && enterRows();
   const rowArrow: ArrowHandler = (direction, fromKey) => {

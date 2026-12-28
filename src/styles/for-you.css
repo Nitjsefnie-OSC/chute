@@ -49,6 +49,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
+  --flex-gap: after svg;
   margin: 0;
 }
 
@@ -125,6 +126,7 @@
   /* At the largest text the heading and the button fit on one line without the button's icon. */
   .for-you-title .btn {
     gap: max(0px, min(14px, calc((1.2 - var(--text-scale)) * 1000px)));
+    --flex-gap: after svg;
     padding: 0 calc(104px - 72px * var(--text-scale));
     white-space: nowrap;
   }

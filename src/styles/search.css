@@ -85,6 +85,7 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
+  --flex-gap: after svg;
   min-width: 0;
   height: 75px;
   margin: 0;

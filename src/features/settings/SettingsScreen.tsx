@@ -603,7 +603,7 @@ export function SettingsScreen({
     : libraries.query.isPending
       ? [1, 2, 3].map((n) => ({
           focusKey: `settings-libraries-skeleton-${n}`,
-          element: <LibraryRowSkeleton />,
+          element: <LibraryRowSkeleton all={n === 1} />,
         }))
       : libraries.ordered.length === 0
         ? [{ focusKey: 'settings-libraries-none', element: <LibrariesNone /> }]
@@ -722,7 +722,12 @@ export function SettingsScreen({
 
   return (
     <Screen title={t('settings.title')} testId="settings-screen">
-      <SettingsShell sections={sections} onLeave={onBack} onShown={setShownSection} />
+      <SettingsShell
+        sections={sections}
+        ready={settled}
+        onLeave={onBack}
+        onShown={setShownSection}
+      />
       {appearanceOpen ? (
         <SubtitleAppearanceDialog onClose={() => setAppearanceOpen(false)} />
       ) : null}

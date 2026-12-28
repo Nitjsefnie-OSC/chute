@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { translate, type Language } from '../../i18n';
 import { episodeOf, fileVersion, itemDetail, rollup, seasonOf } from '../../test/detailFixtures';
+import { liveIn } from '../../test/timeZone';
 import {
   defaultSeason,
   detailChips,
@@ -28,6 +29,8 @@ import {
   type ItemDetail,
 } from './info';
 import { selectedVersion } from './versions';
+
+afterEach(() => vi.restoreAllMocks());
 
 const tFor =
   (lang: Language) =>
@@ -813,20 +816,9 @@ describe('an episode card caption', () => {
   });
 
   it('keeps the calendar day west of UTC, where local midnight is the day before', () => {
-    const before = process.env.TZ;
-    process.env.TZ = 'America/Los_Angeles';
-    try {
-      const line = episodeMetaLine(
-        ep(1, 1, { air_date: '2008-01-20', runtime: 0 }),
-        'en',
-        'auto',
-        t,
-      );
-      expect(line).toBe('Jan 20, 2008');
-    } finally {
-      if (before === undefined) delete process.env.TZ;
-      else process.env.TZ = before;
-    }
+    liveIn('America/Los_Angeles', -8);
+    const episode = ep(1, 1, { air_date: '2008-01-20', runtime: 0 });
+    expect(episodeMetaLine(episode, 'en', 'auto', t)).toBe('Jan 20, 2008');
   });
 
   it('trims a date text it cannot read before showing it', () => {

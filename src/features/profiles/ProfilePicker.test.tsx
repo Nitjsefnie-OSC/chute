@@ -34,6 +34,8 @@ function setup(options: { initialFocusId?: string | null } = {}) {
     <ProfilesScreen
       autoSelect={false}
       initialFocusId={options.initialFocusId}
+      skeletonTiles={3}
+      onTilesShown={vi.fn()}
       onSelected={onSelected}
     />,
     { session },

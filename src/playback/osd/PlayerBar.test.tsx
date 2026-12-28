@@ -268,6 +268,7 @@ describe('the transport row and the menu buttons', () => {
     key(KEY.up);
     expect(keysOf('.player-osd-transport')).toEqual(['skipBack', 'playPause', 'skipForward']);
     expect(spacers()).toHaveLength(0);
+    expect(keysOf('.player-osd-menus')).not.toContain('episodes');
   });
 
   it('puts the episode buttons around them for an episode: previous, back, play, forward, next', async () => {
@@ -288,11 +289,12 @@ describe('the transport row and the menu buttons', () => {
     }
   });
 
-  it('has the five menu buttons on the right, in the web order, and nothing the TV leaves out', async () => {
+  it('has the six menu buttons on the right, Episodes before the ones of the web, and nothing the TV leaves out', async () => {
     serveSeries();
     await mount({ start: [playableDecision(plan(false))], watch: episodeWatch(1, 2) });
     key(KEY.up);
     expect(keysOf('.player-osd-menus')).toEqual([
+      'episodes',
       'audio',
       'chapters',
       'subtitles',
@@ -316,12 +318,13 @@ describe('the transport row and the menu buttons', () => {
     expect(glyph('subtitles')).toHaveClass('lucide-captions-off');
   });
 
-  it('says the choice in effect beside each glyph but Info, under the names of the menus', async () => {
+  it('says the choice in effect beside each glyph but Episodes and Info, under the names of the menus', async () => {
     serveSeries();
     await mount({ lang: 'de', watch: episodeWatch(1, 2) });
     key(KEY.up);
     const menus = [...document.querySelectorAll('.player-osd-menus button')];
     expect(menus.map((el) => [el.getAttribute('aria-label'), el.textContent])).toEqual([
+      ['Folgen', ''],
       ['Ton', 'Englisch Stereo'],
       ['Kapitel', 'Kapitel'],
       ['Untertitel', 'Aus'],
@@ -348,6 +351,7 @@ describe('the transport row and the menu buttons', () => {
     await mount({ watch: episodeWatch(1, 2) });
     key(KEY.up);
     key(KEY.down);
+    key(KEY.right);
     key(KEY.right);
     key(KEY.right);
     expect(focused()).toEqual(['audio']);
@@ -496,7 +500,7 @@ describe('the episode slots', () => {
     key(KEY.right);
     expect(focused()).toEqual(['nextEpisode']);
     key(KEY.right);
-    expect(focused()).toEqual(['audio']);
+    expect(focused()).toEqual(['episodes']);
     key(KEY.left);
     expect(focused()).toEqual(['nextEpisode']);
   });
@@ -510,7 +514,7 @@ describe('the episode slots', () => {
     key(KEY.right);
     expect(focused()).toEqual(['skipForward']);
     key(KEY.right);
-    expect(focused()).toEqual(['audio']);
+    expect(focused()).toEqual(['episodes']);
   });
 
   it('moves from an open popover on the first menu button to Next when it is there, else to forward', async () => {
@@ -522,9 +526,9 @@ describe('the episode slots', () => {
     key(KEY.right);
     key(KEY.right);
     key(KEY.right);
-    expect(focused()).toEqual(['audio']);
+    expect(focused()).toEqual(['episodes']);
     key(KEY.enter);
-    await screen.findByTestId('player-menu-audio');
+    await screen.findByTestId('player-menu-episodes');
     await waitFor(() =>
       expect(document.activeElement?.getAttribute('data-focus-key')).toMatch(/^player-menu-/),
     );
@@ -538,9 +542,9 @@ describe('the episode slots', () => {
     key(KEY.down);
     key(KEY.right);
     key(KEY.right);
-    expect(focused()).toEqual(['audio']);
+    expect(focused()).toEqual(['episodes']);
     key(KEY.enter);
-    await screen.findByTestId('player-menu-audio');
+    await screen.findByTestId('player-menu-episodes');
     await waitFor(() =>
       expect(document.activeElement?.getAttribute('data-focus-key')).toMatch(/^player-menu-/),
     );
