@@ -659,13 +659,15 @@ describe('ShellScreen avatar menu', () => {
     expect(calls.logout).toEqual(['Bearer a']);
   });
 
-  it('a click outside the menu closes it', async () => {
+  it('a click outside the menu closes it onto the avatar', async () => {
     serve();
     setup();
     await ready();
     await openMenu();
     fireEvent.click(document.querySelector('.menu-backdrop')!);
     expect(screen.queryByTestId('avatar-menu')).not.toBeInTheDocument();
+    await restoreDelayPassed();
+    expect(avatar()).toHaveFocus();
   });
 });
 
@@ -1186,6 +1188,41 @@ describe('ShellScreen without a page on the server', () => {
       expect(entries.getAllByRole('menuitem').map((e) => e.textContent)).toEqual([left]);
     },
   );
+
+  it('hands the focus of an open menu to the entry that is left, and with the last one closes onto the selected tab', async () => {
+    serve();
+    serveForYou(server);
+    const missing = (path: string) => {
+      let answer = () => undefined as void;
+      const answered = new Promise<void>((resolve) => (answer = resolve));
+      server.use(
+        http.get(`${BASE_URL}/api/v2/${path}`, async () => {
+          await answered;
+          return problemResponse('not_found', 404);
+        }),
+      );
+      return () => act(async () => answer());
+    };
+    const dropForYou = missing('recommendations/discover');
+    const dropCalendar = missing('calendar');
+    const memory = new ShellMemory();
+    memory.selectTab('movies');
+    setup({ memory });
+    await waitFor(() => expect(tab('Movies')).toHaveFocus());
+    fireEvent.click(tab('Discover'));
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'For You' })).toHaveFocus());
+    await dropForYou();
+    await waitFor(() => expect(screen.queryByRole('menuitem', { name: 'For You' })).toBeNull());
+    await restoreDelayPassed();
+    expect(screen.getByRole('menuitem', { name: 'Calendar' })).toHaveFocus();
+    await dropCalendar();
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    await restoreDelayPassed();
+    expect(tab('Movies')).toHaveFocus();
+    // The menu is really closed: Back is the bar's again.
+    await pressKey(KEY.back);
+    await waitFor(() => expect(tab('Home')).toHaveFocus());
+  });
 
   it('shows no tab whose menu would be empty', async () => {
     serve();

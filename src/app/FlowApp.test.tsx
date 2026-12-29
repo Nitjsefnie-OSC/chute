@@ -1253,7 +1253,7 @@ describe('FlowApp', () => {
     },
   );
 
-  it("keeps a profile's own lists, and the view it had open, from the next profile", async () => {
+  it("keeps a profile's own lists, and the one it had open, from the next profile", async () => {
     serveData(BASE_URL, [profile({ id: 'p1' }), profile({ id: 'p2', name: 'Sam' })]);
     const lists = serveLists(server, { favorites: [listed('a')], history: [listed('h')] });
     lists.saved = {
@@ -1282,15 +1282,12 @@ describe('FlowApp', () => {
     const sources = () => lists.reads.map(({ source }) => source);
     await pickFromGroup('Your Stuff');
     expect(await screen.findByRole('button', { name: 'Sort · Title' })).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole('tab', { name: 'History' }));
+    await pickFromGroup('Your Stuff', 'History');
     await screen.findByRole('button', { name: /Title h/ });
-    // Another tab and back: the view is still the history.
+    // Another tab and back: the page is still the history.
     await pickFromGroup('Discover', 'Calendar');
     await pickFromGroup('Your Stuff');
-    expect(await screen.findByRole('tab', { name: 'History' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    expect(await screen.findByRole('heading', { name: 'History' })).toBeInTheDocument();
     await waitFor(() => expect(sources()).toEqual(['favorites', 'history', 'history']));
     expect(cached().length).toBeGreaterThan(0);
 
@@ -1298,11 +1295,8 @@ describe('FlowApp', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Switch profile' }));
     fireEvent.click(await screen.findByRole('button', { name: /Sam/ }));
     await pickFromGroup('Your Stuff');
-    // The next profile starts at the first view, and nothing of the last one is left.
-    expect(await screen.findByRole('tab', { name: 'Favorites' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    // The next profile starts at the first list, and nothing of the last one is left.
+    expect(await screen.findByRole('heading', { name: 'Favorites' })).toBeInTheDocument();
     await screen.findByRole('button', { name: /Title a/ });
     expect(screen.getByRole('button', { name: 'Sort · Runtime' })).toBeInTheDocument();
     expect(cached().map((q) => q.queryKey[4])).toEqual(['p2']);

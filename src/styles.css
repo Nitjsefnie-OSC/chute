@@ -1978,7 +1978,7 @@ html {
   will-change: transform, opacity;
 }
 
-/* Over the shade of a tab's menu, which lies over the library header (z-index 6). */
+/* Over the shade of its menus, which lies over the library header (z-index 6). */
 .topbar[data-menu-open='true'] {
   z-index: 8;
 }
@@ -2309,7 +2309,7 @@ html {
   font-weight: var(--fw-semibold);
 }
 
-/* Dims the page behind a tab's menu, but not the bar. */
+/* Dims the page behind a menu of the bar, but not the bar. */
 .menu-shade {
   position: fixed;
   inset: 0;

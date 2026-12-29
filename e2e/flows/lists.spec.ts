@@ -19,7 +19,8 @@ test('Your Stuff: the three lists, a title and back onto its card, one off the w
   const press = async (...keys: string[]) => {
     for (const key of keys) await page.keyboard.press(key);
   };
-  const view = (name: string) => page.getByRole('tab', { name, exact: true });
+  const stuff = page.getByRole('button', { name: 'Deine Inhalte', exact: true });
+  const heading = page.getByRole('heading', { level: 1 });
   const card = (name: RegExp) => page.getByTestId('browse').getByRole('button', { name });
   const count = page.getByTestId('browse-count');
   /** The types the app can open, which "Alle Medien" asks for. */
@@ -53,7 +54,7 @@ test('Your Stuff: the three lists, a title and back onto its card, one off the w
 
   // The last tab; its menu opens on the favourites.
   for (let i = 0; i < 4; i += 1) await press('ArrowRight');
-  await expect(page.getByRole('button', { name: 'Deine Inhalte', exact: true })).toBeFocused();
+  await expect(stuff).toBeFocused();
   await press('Enter');
   await expect(page.getByRole('menuitem', { name: 'Favoriten' })).toBeFocused();
   await press('Enter');
@@ -61,8 +62,7 @@ test('Your Stuff: the three lists, a title and back onto its card, one off the w
   expect(lastRead()).toEqual({ source: 'favorites', limit: 40, groups: [openable] });
 
   // A title of the favourites and back onto its card.
-  await press('ArrowDown');
-  await expect(view('Favoriten')).toBeFocused();
+  await expect(heading).toHaveText('Favoriten');
   await press('ArrowDown', 'ArrowRight', 'ArrowRight');
   await expect(card(/A Show/)).toBeFocused();
   await press('Enter');
@@ -74,11 +74,11 @@ test('Your Stuff: the three lists, a title and back onto its card, one off the w
 
   // The watchlist by title: the first one leaves, and the next has the focus.
   await press('Escape');
-  await expect(view('Favoriten')).toBeFocused();
-  await press('ArrowRight', 'Enter');
-  await expect(view('Merkliste')).toHaveAttribute('aria-selected', 'true');
-  await expect(count).toHaveText('3 Ergebnisse');
-  await press('ArrowRight', 'ArrowRight');
+  await expect(stuff).toBeFocused();
+  await pickEntry(page, 'Merkliste');
+  await expect(heading).toHaveText('Merkliste');
+  await expect(card(/A Show/)).toBeVisible();
+  await press('ArrowDown', 'ArrowUp');
   await expect(page.getByRole('button', { name: /^Sortierung/ })).toBeFocused();
   await press('Enter', 'ArrowDown', 'Enter');
   await expect(page.getByRole('button', { name: 'Sortierung · Titel' })).toBeFocused();
@@ -97,8 +97,10 @@ test('Your Stuff: the three lists, a title and back onto its card, one off the w
   expect(seen.some((e) => e.method === 'DELETE' && e.path === '/api/v2/watchlist/s1')).toBe(true);
 
   // The history asks first; Back keeps the title, the second button takes it off.
-  await press('Escape', 'ArrowRight', 'Enter');
-  await expect(view('Verlauf')).toHaveAttribute('aria-selected', 'true');
+  await press('Escape');
+  await expect(stuff).toBeFocused();
+  await pickEntry(page, 'Verlauf');
+  await expect(heading).toHaveText('Verlauf');
   await expect(count).toHaveText('3 Ergebnisse');
   await press('ArrowDown');
   await expect(card(/A Show/)).toBeFocused();
@@ -138,7 +140,6 @@ test('Your Stuff: a sort of the watchlist is saved on the server and found on th
     for (const key of keys) await page.keyboard.press(key);
   };
   const tab = (name: string) => page.getByRole('button', { name, exact: true });
-  const watchlist = page.getByRole('tab', { name: 'Merkliste', exact: true });
   const sort = page.getByRole('button', { name: /^Sortierung/ });
   const cards = page.getByTestId('browse').locator('.card');
   const shows = async (name: string, titles: RegExp[]) => {
@@ -149,17 +150,15 @@ test('Your Stuff: a sort of the watchlist is saved on the server and found on th
     seen
       .filter((entry) => entry.path === '/api/v2/collections/sort-preference')
       .map(({ method, profileId, body }) => [method, profileId, JSON.parse(body!)]);
-  /** Goes from the watchlist's segment to the Sort button and opens its list. */
+  /** Goes from the tab over the first card to the Sort button and opens its list. */
   const openSort = async () => {
-    await press('ArrowRight', 'ArrowRight');
+    await press('ArrowDown', 'ArrowUp');
     await expect(sort).toBeFocused();
     await press('Enter');
     await expect(page.getByTestId('sort-list')).toBeVisible();
   };
-  /** From the Sort button to the calendar and back to the watchlist, which is still the view. */
+  /** From the Sort button to the calendar and back to the watchlist, on which the menu opens. */
   const comeBack = async () => {
-    await press('Escape');
-    await expect(watchlist).toBeFocused();
     await press('Escape');
     await expect(tab('Deine Inhalte')).toBeFocused();
     await press('ArrowLeft');
@@ -168,15 +167,13 @@ test('Your Stuff: a sort of the watchlist is saved on the server and found on th
     await press('ArrowRight', 'Enter');
     await expect(page.getByRole('menuitem', { name: 'Merkliste' })).toBeFocused();
     await press('Enter');
-    await expect(watchlist).toHaveAttribute('aria-selected', 'true');
+    await expect(tab('Deine Inhalte')).toBeFocused();
   };
   const own = [/Third Title/, /A Show/, /First Title/];
   const byTitle = [/A Show/, /First Title/, /Third Title/];
 
   for (let i = 0; i < 4; i += 1) await press('ArrowRight');
-  await pickEntry(page, 'Favoriten');
-  await press('ArrowDown', 'ArrowRight', 'Enter');
-  await expect(watchlist).toHaveAttribute('aria-selected', 'true');
+  await pickEntry(page, 'Merkliste');
   await shows('Listenreihenfolge', own);
 
   await openSort();
@@ -187,8 +184,6 @@ test('Your Stuff: a sort of the watchlist is saved on the server and found on th
   await comeBack();
   await shows('Titel', byTitle);
 
-  await press('ArrowDown');
-  await expect(watchlist).toBeFocused();
   await openSort();
   await press('ArrowUp', 'Enter');
   await shows('Listenreihenfolge', own);

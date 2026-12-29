@@ -11,7 +11,7 @@
 //  - the week buttons and the day buttons of the calendar ("calendar-week", "calendar-days") form a
 //    row each;
 //  - the pills of a library tab (class "lib-pills") form a row, and its Browse tools stand at the
-//    right end of the last one, and the letters of the alphabet rail (class "alpha-rail") stand in
+//    right end of the last one (without pills, in a row of their own), and the letters of the alphabet rail (class "alpha-rail") stand in
 //    a column far to the right, level with the first poster of the grid;
 //  - a group (no focus key of its own) spans the focusable elements below it, like a real box.
 import type { NavigationOptions } from '../app/nav';
@@ -49,9 +49,10 @@ function measure(node: HTMLElement): ReturnType<typeof rect> {
   }
   const tools = node.closest<HTMLElement>('.browse-tools');
   if (tools) {
-    // The tools stand at the right end of the last row of pills, as in the header row.
-    const pills = Array.from(document.querySelectorAll<HTMLElement>('.lib-pills')).pop();
-    const level = pills ? all.indexOf(all.find((el) => pills.contains(el))!) : 0;
+    // The tools stand at the right end of the last row of pills, as in the header row, or in a row
+    // of their own.
+    const row = Array.from(document.querySelectorAll<HTMLElement>('.lib-pills')).pop() ?? tools;
+    const level = all.findIndex((el) => row.contains(el));
     const cells = all.filter((el) => tools.contains(el));
     return rect(2000 + cells.indexOf(node) * 120, level * 1000, 100, 100);
   }

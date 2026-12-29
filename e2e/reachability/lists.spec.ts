@@ -4,13 +4,10 @@ import { activate, holdCard, RICH, screenTest, setUpAudits } from './harness.ts'
 
 setUpAudits();
 
-/** Opens a view of the viewer's own lists and waits for its cards, or for the line that says there are none. */
+/** Opens one of the viewer's own lists and waits for its cards, or for the line that says there are none. */
 async function openList(page: Page, view: string, filled = true) {
   await openFromBar(page, 'Deine Inhalte', view);
-  await expect(page.getByRole('tab', { name: view, exact: true })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
+  await expect(page.getByRole('heading', { name: view, exact: true })).toBeVisible();
   await expect(
     filled ? page.getByTestId('browse').locator('.card') : page.getByTestId('browse-empty'),
   ).toHaveCount(filled ? 3 : 1);

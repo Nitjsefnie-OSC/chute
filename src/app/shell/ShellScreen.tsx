@@ -31,7 +31,7 @@ import { useSilo } from '../SiloContext';
 import type { LaunchMode } from '../../features/profiles/launchPrefs';
 import { AvatarMenu, type MenuView } from './AvatarMenu';
 import { SignOutDialog } from '../../features/profiles/SignOutDialog';
-import { GroupMenu } from './GroupMenu';
+import { GROUP_MENU_KEY, GroupMenu } from './GroupMenu';
 import { LaunchOfferDialog } from './LaunchOfferDialog';
 import { useMissingPages } from './missingPages';
 import { ShellBackContext, type ContentBack } from './ShellBack';
@@ -197,8 +197,6 @@ export function ShellScreen({
   const selectedRef = useRef<TabId>(memory.tab);
   // The open menu of the bar: a part of the avatar's, or a group's below its tab.
   const [menu, setMenu] = useState<MenuView | { group: GroupId; left: number } | null>(null);
-  // Counts the lists opened from the menu: each opens the page of the lists anew.
-  const [listsOpened, setListsOpened] = useState(0);
   // "Sign out of {server}?" over the open menu.
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [rendered, setRendered] = useState(false);
@@ -227,10 +225,7 @@ export function ShellScreen({
   );
 
   const openEntry = ({ page, list }: GroupEntry) => {
-    if (list && list !== memory.lists.view) {
-      memory.openList(list);
-      setListsOpened((count) => count + 1);
-    }
+    if (list) memory.lists.show(list);
     select(page);
     setMenu(null);
   };
@@ -246,10 +241,15 @@ export function ShellScreen({
     void setFocus(tabKey('home'));
   }, [select]);
 
-  // The server turned out to lack a page: its entry goes, and what stood on it moves on. A shell
-  // that opens without it leaves the focus to the screen, which has yet to place it.
+  // The server turned out to lack a page: its entry goes, and what stood on it moves on, inside the
+  // menu while that is open. A shell that opens without it leaves the focus to the screen, which has
+  // yet to place it.
   const missing = useMissingPages();
   const [missingAtFirst] = useState(missing);
+  // With its last page the menu goes too, before it could be drawn empty.
+  if (menu && typeof menu === 'object' && entriesOf(menu.group, missing).length === 0) {
+    setMenu(null);
+  }
   useEffect(() => {
     const shown = selectedRef.current;
     const gone = missing.includes(shown);
@@ -258,7 +258,11 @@ export function ShellScreen({
       !doesFocusableExist(focused) ||
       (gone && (focused === tabKey(shown) || isInside(focused, contentKey(shown))));
     if (gone) select('home');
-    if (missing.length > missingAtFirst.length && lost) void setFocus(tabKey(selectedRef.current));
+    if (missing.length > missingAtFirst.length && lost) {
+      void setFocus(
+        doesFocusableExist(GROUP_MENU_KEY) ? GROUP_MENU_KEY : tabKey(selectedRef.current),
+      );
+    }
   }, [missing, missingAtFirst, select]);
 
   useBackHandler(() => {
@@ -310,7 +314,7 @@ export function ShellScreen({
           />
           {/* Keyed by tab: the content of another tab is a new group that starts at its memory. */}
           <FocusGroup
-            key={`${selected}-${listsOpened}`}
+            key={selected}
             focusKey={contentKey(selected)}
             enterable
             className={contentClass(selected)}

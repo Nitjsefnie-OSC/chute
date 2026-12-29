@@ -820,22 +820,17 @@ test('the menus of the bar: Discover to the calendar, Back out of an open menu, 
   await expect(entry('Favoriten')).toBeFocused();
   await press('Enter');
   await expect(page.getByTestId('browse-count')).toHaveText('3 Ergebnisse');
-  await press('ArrowDown', 'ArrowDown');
+  await press('ArrowDown');
   await expect(page.getByTestId('browse').locator('.card').first()).toBeFocused();
-  await press('Escape', 'Escape');
+  await press('Escape');
   await expect(stuff).toBeFocused();
   await press('Enter', 'ArrowDown', 'ArrowDown');
   await expect(entry('Verlauf')).toBeFocused();
   await press('Enter');
   await expect(stuff).toBeFocused();
-  const history = page.getByRole('tab', { name: 'Verlauf' });
-  await expect(history).toHaveAttribute('aria-selected', 'true');
-  await press('ArrowDown');
-  await expect(history).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Verlauf');
 
-  // A list chosen on the page is where the menu opens next.
-  await press('ArrowLeft', 'Enter', 'ArrowUp');
-  await expect(stuff).toBeFocused();
+  // The menu opens on the shown list next.
   await press('Enter');
-  await expect(entry('Merkliste')).toBeFocused();
+  await expect(entry('Verlauf')).toBeFocused();
 });

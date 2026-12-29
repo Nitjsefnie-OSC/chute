@@ -97,7 +97,7 @@ export class ShellMemory {
   readonly calendar = new CalendarMemory();
   /** The library, sub-view, Browse choices and focus of the Movies and Series tabs. */
   readonly library = new LibraryMemory();
-  /** The view, sorts, types and focused cards of the viewer's own lists. */
+  /** The shown list, the sorts, types and focused cards of the viewer's own lists. */
   readonly lists = new ListsMemory();
   /** The text, segment and focused cards of the search. */
   readonly search = new SearchMemory();
@@ -121,12 +121,6 @@ export class ShellMemory {
     this.tab = tab;
     const group = groupOf(tab);
     if (group) this.lastPages[group] = tab;
-  }
-
-  /** Shows another of the viewer's lists; the focus of the one before means nothing there. */
-  openList(list: PersonalList): void {
-    this.lists.show(list);
-    delete this.focus.yourStuff;
   }
 
   /** The entry a group's menu opens on: the one that was shown last, else the first. */
