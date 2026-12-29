@@ -8,6 +8,10 @@ on:
         description: '40-character commit SHA'
         required: true
         type: string
+      probe:
+        description: 'Print the widths of the badges first'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -28,5 +32,22 @@ jobs:
       run: |
         printf 'checked-out SHA: %s\n' "$(git rev-parse HEAD)"
         npm run build
+    - name: Print the widths
+      if: ${{ inputs.probe }}
+      run: |
+        cat > /tmp/ins.txt <<'X'
+          console.log('PROBE ' + JSON.stringify(await card.evaluate((c) => {
+            const f = (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width].map((n) => +n.toFixed(3)); };
+            const art = c.querySelector('.card-art') ?? c;
+            return { scale: getComputedStyle(document.documentElement).getPropertyValue('--text-scale'), dpr: devicePixelRatio, art: f(art), artOffset: (art as HTMLElement).offsetWidth,
+              stacks: [...c.querySelectorAll('.badge-stack')].map((s) => [s.className, ...f(s)]),
+              badges: [...c.querySelectorAll('.badge')].map((b) => { const t = b.querySelector('.badge-text') as HTMLElement; const g = document.createRange(); g.selectNodeContents(t); const cs = getComputedStyle(t);
+                return { badge: f(b), body: f(b.querySelector('.badge-body')!), pic: f(b.querySelector('.badge-picture')!), text: f(t), range: +g.getBoundingClientRect().width.toFixed(3), sw: t.scrollWidth, cw: t.clientWidth, font: cs.fontFamily.slice(0, 40), size: cs.fontSize, ls: cs.letterSpacing }; }) };
+          })));
+        X
+        n=$(grep -n 'for (const { body, picture, score, whole } of rows)' e2e/flows/cards.spec.ts | cut -d: -f1)
+        sed -i "$((n-1))r /tmp/ins.txt" e2e/flows/cards.spec.ts
+        npx playwright test e2e/flows/cards.spec.ts -g 'picture of a rating stays' --repeat-each=3 --workers=1 --reporter=line || true
+        git checkout e2e/flows/cards.spec.ts
     - name: Repeat
       run: npx playwright test e2e/flows/cards.spec.ts -g picture --repeat-each=25 --reporter=line
