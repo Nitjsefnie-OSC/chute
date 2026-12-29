@@ -24,6 +24,9 @@
 # part and the site is still deployed. Without a mutation-site artifact there is no mutation/ and no
 # badge.json until the next mutation run, and without a package no nightly/. A wiki that
 # does not build stops the deploy, and the site stays as it was.
+#
+# There are two deploy steps because GitHub at times does not find the artifact uploaded seconds before,
+# and re-running the job would upload a second one, which the action refuses (issue #136).
 name: Pages
 
 on:
@@ -63,7 +66,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.second-deployment.outputs.page_url || steps.deployment.outputs.page_url }}
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
@@ -148,4 +151,14 @@ jobs:
 
       - name: Deploy to GitHub Pages
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+      - name: Wait before the second deploy
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+
+      - name: Deploy to GitHub Pages again
+        id: second-deployment
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
