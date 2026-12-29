@@ -97,6 +97,19 @@ describe('browserPlatform', () => {
     expect(browserPlatform.readChromeMajor()).toBeNull();
   });
 
+  it('claims no native playback route, not even on the engine and model of a C1', () => {
+    window.webOSSystem = { deviceInfo: '{"modelName":"OLED65C1PUB"}' };
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Chrome/79.0.3945.79');
+    expect(browserPlatform.nativeDolbyVisionHls()).toBe(false);
+    expect(browserPlatform.nativeAudioSelection).toBe(false);
+    expect(
+      browserPlatform.canOmitTrueHd({
+        canPlayType: (mime) => (mime === 'audio/mp4; codecs="ac-3"' ? 'probably' : ''),
+      }),
+    ).toBe(false);
+    delete window.webOSSystem;
+  });
+
   it('maps Back from Escape, Backspace and 461', () => {
     for (const keyCode of [27, 8, 461]) {
       expect(browserPlatform.mapKey(new KeyboardEvent('keydown', { keyCode }))).toBe('back');

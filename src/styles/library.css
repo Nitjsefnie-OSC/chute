@@ -80,6 +80,17 @@
   margin-left: auto;
 }
 
+/* The name of a list, in the place of a library's switch. */
+.lists-title {
+  flex: none;
+  margin: 0;
+  /* With the row's gap as far from the count as the count is from Sort. */
+  padding-right: 18px;
+  font-size: var(--fs-section-title);
+  font-weight: var(--fw-bold);
+  line-height: 1.2;
+}
+
 /* Skeletons and grids fill the body; the grid scrolls inside it with a transform. The viewport
    reaches up to the window's top edge and the track starts that much lower, so every card keeps its
    place and only the region in which scrolled rows stay visible grows upwards. */
@@ -315,9 +326,10 @@
   text-overflow: ellipsis;
 }
 
-/* A 1280 px window has no room for the count and Shuffle's name beside the views and the buttons. */
+/* A 1280 px window has no room for the count and Shuffle's name beside the views and the buttons;
+   the count stays beside a list's name, which is shorter than the views. */
 @media (max-width: 1600px) {
-  .browse-count,
+  .lib-switch ~ .library-tools .browse-count,
   .library-shuffle-name {
     display: none;
   }

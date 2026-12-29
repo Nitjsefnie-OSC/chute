@@ -23,6 +23,8 @@ export type BrowseOverlay = 'sort' | 'filter' | null;
 export const SORT_PILL_KEY = 'browse-sort';
 export const FILTER_PILL_KEY = 'browse-filter';
 const TOOLS_KEY = 'browse-tools';
+/** What stands under the header: the grid, or the retry button. Takes no focus while there is neither. */
+export const BROWSE_KEY = 'browse-main';
 
 /** What the screen gives a Browse grid: the place of its tools, and the list or panel over it. */
 export interface BrowseTools {
@@ -201,7 +203,7 @@ export function BrowseFrame({
   return (
     <div className="browse" data-testid="browse">
       <FocusGroup
-        focusKey="browse-main"
+        focusKey={BROWSE_KEY}
         enterable={hasFocusables}
         saveLastFocusedChild={false}
         // Up from the grid's first row (the grid hands it on) lands on the tools.

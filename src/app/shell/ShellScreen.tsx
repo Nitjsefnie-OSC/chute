@@ -31,18 +31,21 @@ import { useSilo } from '../SiloContext';
 import type { LaunchMode } from '../../features/profiles/launchPrefs';
 import { AvatarMenu, type MenuView } from './AvatarMenu';
 import { SignOutDialog } from '../../features/profiles/SignOutDialog';
+import { GROUP_MENU_KEY, GroupMenu } from './GroupMenu';
 import { LaunchOfferDialog } from './LaunchOfferDialog';
+import { useMissingPages } from './missingPages';
 import { ShellBackContext, type ContentBack } from './ShellBack';
 import { BarAwayStore, ShellBarContext } from './ShellBar';
-import { useOfferedTabs } from './offeredTabs';
 import { TopBar } from './TopBar';
 import {
   AVATAR_KEY,
   BAR_HEIGHT,
-  MENU_KEY_PREFIX,
   ShellMemory,
+  entriesOf,
+  isTabKey,
   tabKey,
-  tabOfKey,
+  type GroupEntry,
+  type GroupId,
   type TabId,
 } from './tabs';
 
@@ -56,7 +59,7 @@ export interface ShellScreenProps {
   onExploreSection: (section: ExploreTarget) => void;
   /** Opens Watch Tonight, one suggestion at a time (For You). */
   onWatchTonight: () => void;
-  /** Opens a collection of a library as a screen of its own. */
+  /** Opens a collection as a screen of its own. */
   onOpenCollection: (target: CollectionTarget) => void;
   /** Opens the page of a person (a search result). */
   onOpenPerson: (target: PersonTarget) => void;
@@ -108,6 +111,7 @@ function TabContent({
           onPlay={onPlay}
           onOpenDetail={onOpenDetail}
           onExploreSection={onExploreSection}
+          onOpenCollection={onOpenCollection}
         />
       );
     case 'movies':
@@ -150,9 +154,9 @@ function TabContent({
 }
 
 /**
- * The frame after a profile is chosen: a top bar with the tabs, the magnifier of the search and the
- * avatar menu, and the content of the selected tab below it. The search is a tab like the others
- * here; only the bar draws it as a symbol.
+ * The frame after a profile is chosen: a top bar with the tabs (some with a menu of pages), the
+ * magnifier of the search and the avatar menu, and the content of the selected tab below it. The
+ * search is a tab like the others here; only the bar draws it as a symbol.
  *
  * Focus rules: Down enters the content, Up from its first row returns to the selected tab. A tab
  * shows its content only when it is activated (OK or a click); focus and hover only move the
@@ -191,8 +195,8 @@ export function ShellScreen({
   }, [memory]);
   const [selected, setSelected] = useState<TabId>(memory.tab);
   const selectedRef = useRef<TabId>(memory.tab);
-  // Which part of the avatar menu is open; null while it is closed.
-  const [menu, setMenu] = useState<MenuView | null>(null);
+  // The open menu of the bar: a part of the avatar's, or a group's below its tab.
+  const [menu, setMenu] = useState<MenuView | { group: GroupId; left: number } | null>(null);
   // "Sign out of {server}?" over the open menu.
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [rendered, setRendered] = useState(false);
@@ -220,13 +224,15 @@ export function ShellScreen({
     [memory],
   );
 
-  // Every focusable below the shell reports here; only the content matters for the memory.
+  const openEntry = ({ page, list }: GroupEntry) => {
+    if (list) memory.lists.show(list);
+    select(page);
+    setMenu(null);
+  };
+
+  // Every focusable of the content reports here.
   const report = useCallback(
-    (focusKey: string) => {
-      if (tabOfKey(focusKey) !== null || focusKey === AVATAR_KEY) return;
-      if (focusKey.startsWith(MENU_KEY_PREFIX)) return;
-      memory.rememberFocus(selectedRef.current, focusKey);
-    },
+    (focusKey: string) => memory.rememberFocus(selectedRef.current, focusKey),
     [memory],
   );
 
@@ -235,18 +241,29 @@ export function ShellScreen({
     void setFocus(tabKey('home'));
   }, [select]);
 
-  // The server turned out to lack a tab's page: the tab goes, and what stood on it moves on. A shell
-  // that opens without the tab leaves the focus to the screen, which has yet to place it.
-  const tabs = useOfferedTabs();
-  const [tabsAtFirst] = useState(tabs);
+  // The server turned out to lack a page: its entry goes, and what stood on it moves on, inside the
+  // menu while that is open. A shell that opens without it leaves the focus to the screen, which has
+  // yet to place it.
+  const missing = useMissingPages();
+  const [missingAtFirst] = useState(missing);
+  // With its last page the menu goes too, before it could be drawn empty.
+  if (menu && typeof menu === 'object' && entriesOf(menu.group, missing).length === 0) {
+    setMenu(null);
+  }
   useEffect(() => {
     const shown = selectedRef.current;
-    const gone = shown !== 'search' && !tabs.includes(shown);
+    const gone = missing.includes(shown);
     const focused = getCurrentFocusKey();
-    const lost = !doesFocusableExist(focused) || (gone && isInside(focused, contentKey(shown)));
+    const lost =
+      !doesFocusableExist(focused) ||
+      (gone && (focused === tabKey(shown) || isInside(focused, contentKey(shown))));
     if (gone) select('home');
-    if (tabs.length < tabsAtFirst.length && lost) void setFocus(tabKey(selectedRef.current));
-  }, [tabs, tabsAtFirst, select]);
+    if (missing.length > missingAtFirst.length && lost) {
+      void setFocus(
+        doesFocusableExist(GROUP_MENU_KEY) ? GROUP_MENU_KEY : tabKey(selectedRef.current),
+      );
+    }
+  }, [missing, missingAtFirst, select]);
 
   useBackHandler(() => {
     if (offer) {
@@ -264,7 +281,7 @@ export function ShellScreen({
     }
     if (contentBack.current?.()) return;
     const focused = getCurrentFocusKey();
-    const onBar = (focused !== null && tabOfKey(focused) !== null) || focused === AVATAR_KEY;
+    const onBar = isTabKey(focused) || focused === AVATAR_KEY;
     if (!onBar) {
       void setFocus(tabKey(selectedRef.current));
     } else if (focused === tabKey('home') && selectedRef.current === 'home') {
@@ -282,39 +299,41 @@ export function ShellScreen({
   return (
     <ShellBackContext.Provider value={registerContentBack}>
       <ShellBarContext.Provider value={barStore}>
-        <FocusTrackerContext.Provider value={report}>
-          <PlaybackFeaturesAhead />
-          <main className="shell" data-testid="shell">
-            <TopBar
-              tabs={tabs}
-              selected={selected}
-              initialTab={initialTab}
-              focusAvatar={avatarFirst}
-              profileName={profileName}
-              onTabPick={select}
-              onAvatar={() => setMenu('main')}
-            />
-            {/* Keyed by tab: the content of another tab is a new group that starts at its memory. */}
-            <FocusGroup
-              key={selected}
-              focusKey={contentKey(selected)}
-              enterable
-              className={contentClass(selected)}
-              // A group with nothing focusable in it (still loading) takes no focus: the bar keeps it.
-              onFocusSelf={() => void setFocus(tabKey(selectedRef.current))}
-              // Search always opens on its keyboard (it remembers its last key itself); the others
-              // reopen where the focus was.
-              saveLastFocusedChild={selected !== 'search'}
-              // Home clips its content; focus must not scroll that box (the rows scroll by transform).
-              onScroll={keepAtOrigin}
-              data-transform-scrolled="page"
-              // The bar floats over the top of this group: the navigation measures it from below the bar.
-              data-nav-inset-top={BAR_HEIGHT}
-              preferredChildFocusKey={
-                selected === 'search' ? SEARCH_KEYBOARD_KEY : memory.focusOf(selected)
-              }
-              data-testid={`tab-${selected}`}
-            >
+        <PlaybackFeaturesAhead />
+        <main className="shell" data-testid="shell">
+          <TopBar
+            missing={missing}
+            selected={selected}
+            initialTab={initialTab}
+            focusAvatar={avatarFirst}
+            profileName={profileName}
+            openMenu={typeof menu === 'string' ? 'avatar' : (menu?.group ?? null)}
+            onTabPick={select}
+            onGroup={(group, left) => setMenu({ group, left })}
+            onAvatar={() => setMenu('main')}
+          />
+          {/* Keyed by tab: the content of another tab is a new group that starts at its memory. */}
+          <FocusGroup
+            key={selected}
+            focusKey={contentKey(selected)}
+            enterable
+            className={contentClass(selected)}
+            // A group with nothing focusable in it (still loading) takes no focus: the bar keeps it.
+            onFocusSelf={() => void setFocus(tabKey(selectedRef.current))}
+            // Search always opens on its keyboard (it remembers its last key itself); the others
+            // reopen where the focus was.
+            saveLastFocusedChild={selected !== 'search'}
+            // Home clips its content; focus must not scroll that box (the rows scroll by transform).
+            onScroll={keepAtOrigin}
+            data-transform-scrolled="page"
+            // The bar floats over the top of this group: the navigation measures it from below the bar.
+            data-nav-inset-top={BAR_HEIGHT}
+            preferredChildFocusKey={
+              selected === 'search' ? SEARCH_KEYBOARD_KEY : memory.focusOf(selected)
+            }
+            data-testid={`tab-${selected}`}
+          >
+            <FocusTrackerContext.Provider value={report}>
               <TabContent
                 tab={selected}
                 memory={memory}
@@ -326,47 +345,57 @@ export function ShellScreen({
                 onOpenPerson={onOpenPerson}
                 onOpenBoxSet={onOpenBoxSet}
               />
-            </FocusGroup>
-            {menu ? (
-              <AvatarMenu
-                view={menu}
-                profileName={profileName}
-                serverName={branding.serverName}
-                restricted={restricted}
-                launchMode={launchMode}
-                signingOut={signOut.isPending}
-                onClose={() => setMenu(null)}
-                onSwitchProfile={onSwitchProfile}
-                onSwitchServer={onSwitchServer}
-                onSignOut={() => setSignOutOpen(true)}
-                onOpenLaunch={() => setMenu('launch')}
-                onOpenSettings={() => {
-                  memory.expectAvatarReturn();
-                  onOpenSettings();
-                }}
-                onChooseLaunch={(mode) => {
-                  onLaunchMode(mode);
-                  setMenu('main');
-                }}
-              />
-            ) : null}
-            {signOutOpen ? (
-              <SignOutDialog
-                server={branding.serverName}
-                busy={signOut.isPending}
-                onCancel={() => setSignOutOpen(false)}
-                onConfirm={() => signOut.mutate()}
-              />
-            ) : null}
-            {offer && rendered ? (
-              <LaunchOfferDialog
-                name={offer.name}
-                fallbackFocusKey={tabKey(selected)}
-                onAnswer={offer.onAnswer}
-              />
-            ) : null}
-          </main>
-        </FocusTrackerContext.Provider>
+            </FocusTrackerContext.Provider>
+          </FocusGroup>
+          {menu && typeof menu === 'object' ? (
+            <GroupMenu
+              group={menu.group}
+              left={menu.left}
+              entries={entriesOf(menu.group, missing)}
+              first={memory.lastEntry(menu.group, entriesOf(menu.group, missing))}
+              onPick={openEntry}
+              onClose={() => setMenu(null)}
+            />
+          ) : null}
+          {typeof menu === 'string' ? (
+            <AvatarMenu
+              view={menu}
+              profileName={profileName}
+              serverName={branding.serverName}
+              restricted={restricted}
+              launchMode={launchMode}
+              signingOut={signOut.isPending}
+              onClose={() => setMenu(null)}
+              onSwitchProfile={onSwitchProfile}
+              onSwitchServer={onSwitchServer}
+              onSignOut={() => setSignOutOpen(true)}
+              onOpenLaunch={() => setMenu('launch')}
+              onOpenSettings={() => {
+                memory.expectAvatarReturn();
+                onOpenSettings();
+              }}
+              onChooseLaunch={(mode) => {
+                onLaunchMode(mode);
+                setMenu('main');
+              }}
+            />
+          ) : null}
+          {signOutOpen ? (
+            <SignOutDialog
+              server={branding.serverName}
+              busy={signOut.isPending}
+              onCancel={() => setSignOutOpen(false)}
+              onConfirm={() => signOut.mutate()}
+            />
+          ) : null}
+          {offer && rendered ? (
+            <LaunchOfferDialog
+              name={offer.name}
+              fallbackFocusKey={tabKey(selected)}
+              onAnswer={offer.onAnswer}
+            />
+          ) : null}
+        </main>
       </ShellBarContext.Provider>
     </ShellBackContext.Provider>
   );

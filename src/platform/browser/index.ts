@@ -1,4 +1,4 @@
-import { readBasicDeviceInfo, readChromeMajor } from '../shared/deviceBasics';
+import { drawsGlass, readBasicDeviceInfo, readChromeMajor } from '../shared/deviceBasics';
 import { mapKey } from '../shared/keys';
 import { queryParams } from '../shared/launchParams';
 import { probeDecodingInfo, probeDisplay, probeMedia } from '../shared/mediaProbe';
@@ -20,6 +20,10 @@ export const browserPlatform: Platform = {
   readChromeMajor,
   readPlatformVersion: () => null,
   readPanelSize: () => null,
+  nativeDolbyVisionHls: () => false,
+  nativeAudioSelection: false,
+  canOmitTrueHd: () => false,
+  drawsGlass,
   readNetworkTransport: () => Promise.resolve('other'),
   readLaunchParams: queryParams,
   // A browser tab is never launched again with new parameters.

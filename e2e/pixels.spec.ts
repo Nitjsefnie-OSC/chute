@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openFromBar } from './bar.ts';
 import { distIndexUrl } from './paths.ts';
 import { startFakeSilo, stopFakeServers, type FakeOptions } from './fakeSilo.ts';
 
@@ -507,8 +508,7 @@ for (const size of [
       'shell-tab-home',
       'shell-tab-movies',
       'shell-tab-series',
-      'shell-tab-forYou',
-      'shell-tab-calendar',
+      'shell-tab-discover',
       'shell-tab-yourStuff',
       'topbar-clock',
       'shell-avatar',
@@ -688,7 +688,7 @@ for (const size of [
   { width: 1920, height: 1080 },
   { width: 1280, height: 720 },
 ]) {
-  test(`Your Stuff: the views and the tools with their longest texts share one row inside the safe area, at ${size.width} px`, async ({
+  test(`Your Stuff: the list's name, the count and the tools with their longest texts share one row inside the safe area, at ${size.width} px`, async ({
     page,
   }) => {
     await page.setViewportSize(size);
@@ -704,13 +704,14 @@ for (const size of [
       await target.focus();
       await page.keyboard.press('Enter');
     };
-    await activate(page.getByRole('button', { name: 'Deine Inhalte', exact: true }));
+    await openFromBar(page, 'Deine Inhalte', 'Favoriten');
     // The sort with the longest name; it brings the type of the episodes with it.
     await activate(page.getByRole('button', { name: /^Sortierung/ }));
     await activate(page.getByRole('menuitemradio', { name: 'Ausstrahlung der neuesten Folge' }));
     const sort = page.getByRole('button', { name: /^Sortierung/ });
     await expect(sort).toHaveText('Sortierung · Ausstrahlung der neuesten Folge');
-    await expect(page.getByTestId('browse-count')).toHaveCount(1);
+    const count = page.getByTestId('browse-count');
+    await expect(count).toBeVisible();
     const box = (target: Locator) =>
       target.evaluate((el) => {
         const { left, right, height } = el.getBoundingClientRect();
@@ -718,15 +719,17 @@ for (const size of [
       });
     // Neither button keeps the size of the focus.
     await page.keyboard.press('ArrowDown');
-    await page.getByRole('tab', { name: 'Favoriten' }).focus();
+    await page.getByRole('button', { name: 'Deine Inhalte', exact: true }).focus();
     const type = page.getByRole('button', { name: 'Folgen', exact: true });
     await expect.poll(async () => (await box(sort)).height).toBe(75);
-    const [views, sortBox, typeBox] = [
-      await box(page.getByTestId('view-pills')),
+    const [name, countBox, sortBox, typeBox] = [
+      await box(page.getByRole('heading', { name: 'Favoriten' })),
+      await box(count),
       await box(sort),
       await box(type),
     ];
-    expect(sortBox.left).toBeGreaterThanOrEqual(views.right + 10);
+    expect(countBox.left).toBeGreaterThanOrEqual(name.right + 10);
+    expect(sortBox.left).toBe(countBox.right + 28);
     expect(typeBox.left).toBe(sortBox.right + 12);
     expect(typeBox.right).toBe(size.width - 80);
     expect(typeBox.height).toBe(75);
@@ -735,7 +738,6 @@ for (const size of [
       .locator('.lib-tool-name')
       .evaluate((el) => el.scrollWidth > el.clientWidth);
     expect(cut).toBe(size.width === 1280);
-    await expect(page.getByTestId('browse-count')).toBeVisible({ visible: size.width === 1920 });
   });
 }
 

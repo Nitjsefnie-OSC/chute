@@ -63,6 +63,26 @@ describe('platform adapter guard', () => {
     ]);
   });
 
+  const DEVICE = [
+    ['the engine version', 'export const v = getPlatform().readChromeMajor() === 79;\n'],
+    ['the TV model', 'export const v = platform.readModelName?.();\n'],
+    ['the platform id', "export const v = getPlatform().id === 'webos';\n"],
+    ['the id of a platform variable', "export const v = platform.id === 'webos';\n"],
+    ['a destructured platform id', 'export const { id } = getPlatform();\n'],
+  ] as const;
+
+  it.each(DEVICE)(
+    'allows %s only in the platform layer and the diagnostics',
+    async (_name, code) => {
+      for (const file of ['src/features/screen.ts', 'src/api/transport/service.ts']) {
+        expect(await rulesFired(file, code)).toEqual(['no-restricted-syntax']);
+      }
+      for (const file of ['src/platform/index.ts', 'src/probe/runProbe.ts', 'src/test/fake.ts']) {
+        expect(await rulesFired(file, code)).toEqual([]);
+      }
+    },
+  );
+
   it.each([
     ["import { x } from '../platform/webos/luna';\n", 'src/features/screen.ts'],
     ["import { x } from '../../platform/webos';\n", 'src/api/session.ts'],

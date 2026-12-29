@@ -5,10 +5,14 @@ import { gridCardKey, type CatalogItem } from '../../ui/media';
 import { useT } from '../../i18n';
 import type { DetailTarget } from '../detail/detailMemory';
 import { useItemOpener } from '../home/useItemOpener';
-import { BrowseFrame, type BrowseTools, type CountLabels } from '../library/BrowseFrame';
+import {
+  BrowseFrame,
+  SORT_PILL_KEY,
+  type BrowseTools,
+  type CountLabels,
+} from '../library/BrowseFrame';
 import { PanelList } from '../library/PanelList';
 import { SortList } from '../library/SortList';
-import { viewPillKey } from '../library/ViewsFrame';
 import {
   appliedOrder,
   chooseSort,
@@ -55,7 +59,7 @@ export function ListView({
   const items = useMemo(() => pages.data?.pages.flatMap((page) => page.items) ?? [], [pages.data]);
 
   // Back from a title that has left the list meanwhile (its page can take it off): the card in its
-  // place, or the switch once the list is empty.
+  // place, or Sort once the list is empty.
   const loaded = pages.isSuccess;
   useReturnStandIn(
     useCallback(
@@ -64,9 +68,9 @@ export function ListView({
         if (!loaded || !left.startsWith(gridCardKey(gridId, ''))) return undefined;
         const index = Math.min(memory.indices.get(gridId) ?? 0, items.length - 1);
         const item = items[index];
-        return item ? gridCardKey(gridId, item.content_id) : viewPillKey(list);
+        return item ? gridCardKey(gridId, item.content_id) : SORT_PILL_KEY;
       },
-      [loaded, items, gridId, memory, list],
+      [loaded, items, gridId, memory],
     ),
   );
 

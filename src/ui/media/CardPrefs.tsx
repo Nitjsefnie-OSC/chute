@@ -1,6 +1,8 @@
 // The profile's preferences that every card reads: the badges it draws (the profile's
-// `ui.card_overlays` and `ui.card_overlays_enabled` over the server's defaults,
-// `GET /api/v2/settings/overlay-config`) and the spoiler protection. They are read once, by the
+// `ui.card_overlays` and `ui.card_overlays_enabled` over the server's defaults, and its
+// `ui.custom_card_overlays` over the badges the server defines itself, both from
+// `GET /api/v2/settings/overlay-config`), the spoiler protection and how an episode is named (its
+// air date follows the profile's date format). They are read once, by the
 // provider above the screens, and handed down by context: a card that subscribed to the settings
 // and a query itself would cost every card of every row that mounts a handful of observers.
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
@@ -9,6 +11,8 @@ import { toApiError } from '../../api/client';
 import { useSilo } from '../../app/SiloContext';
 import { useProfileSettings } from '../../features/settings/profileSettings';
 import { resolveBadgePrefs, type BadgePrefs } from './badges';
+import { useEpisodeNaming, type NameEpisode } from './episodeName';
+import { resolveServerBadges } from './serverBadges';
 import type { SpoilerSettings } from './spoilers';
 
 const ONE_MINUTE = 60 * 1000;
@@ -16,6 +20,7 @@ const ONE_MINUTE = 60 * 1000;
 interface CardPrefs {
   badges: BadgePrefs | null;
   spoilers: SpoilerSettings;
+  nameEpisode: NameEpisode;
 }
 
 const CardPrefsContext = createContext<CardPrefs | null>(null);
@@ -53,24 +58,25 @@ function useCardPrefsValue(): CardPrefs {
   const enabled = values['ui.card_overlays_enabled'];
   const defaults = config.data?.defaults;
   const serverEnabled = config.data?.enabled;
+  const definitions = config.data?.custom_overlays;
+  const choices = values['ui.custom_card_overlays'];
   const images = values['catalog.hide_unwatched_episode_images'];
   const overviews = values['catalog.hide_unwatched_episode_overviews'];
-  const badges = useMemo(
-    () =>
-      settled
-        ? resolveBadgePrefs({
-            profileDocument: document,
-            profileEnabled: enabled,
-            serverDefaults: defaults,
-            serverEnabled,
-          })
-        : null,
-    [settled, document, enabled, defaults, serverEnabled],
-  );
+  const badges = useMemo(() => {
+    if (!settled) return null;
+    const prefs = resolveBadgePrefs({
+      profileDocument: document,
+      profileEnabled: enabled,
+      serverDefaults: defaults,
+      serverEnabled,
+    });
+    return prefs && { ...prefs, server: resolveServerBadges(definitions, choices) };
+  }, [settled, document, enabled, defaults, serverEnabled, definitions, choices]);
   // Apart from the badges: a card's art and prefetch follow this object, and the badges' defaults
   // arriving must not make them start over.
   const spoilers = useMemo(() => ({ images, overviews }), [images, overviews]);
-  return useMemo(() => ({ badges, spoilers }), [badges, spoilers]);
+  const nameEpisode = useEpisodeNaming();
+  return useMemo(() => ({ badges, spoilers, nameEpisode }), [badges, spoilers, nameEpisode]);
 }
 
 /** Reads the preferences once for everything below it; it needs the Silo and Query providers. */
@@ -94,4 +100,9 @@ export function useCardBadgePrefs(): BadgePrefs | null {
 /** Both spoiler settings, live. */
 export function useSpoilerSettings(): SpoilerSettings {
   return useCardPrefs().spoilers;
+}
+
+/** The rule that names an episode, for everything below the provider. */
+export function useNameEpisode(): NameEpisode {
+  return useCardPrefs().nameEpisode;
 }

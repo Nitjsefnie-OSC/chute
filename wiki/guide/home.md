@@ -14,11 +14,11 @@ Home shows what your server puts on its home page: a featured title at the top, 
 The bar at the top holds, from left to right:
 
 - the magnifier, which opens [Search](search.md);
-- the tabs **Home**, **Movies**, **Series**, **For You**, **Calendar** and **Your Stuff**;
+- the tabs **Home**, **Movies**, **Series**, **Discover** and **Your Stuff**;
 - the time of day;
 - your avatar, which opens the profile menu.
 
-**For You** and **Calendar** show only when your server offers them.
+**OK** on a tab with a small arrow opens a menu. **Discover** holds **For You** and **Calendar**, as far as your server offers them. **Your Stuff** holds your **Favorites**, your **Watchlist** and your **History**.
 
 The bar steps aside while you browse down the page. Press **Up** until you are back at the top, or press **Back**, to reach it again.
 

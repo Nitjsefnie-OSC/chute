@@ -1,6 +1,6 @@
 # Contributing to Chute
 
-Thank you for helping. Reports from TVs and webOS versions other than the test TV's are especially useful: the app is tested on webOS 24 and 26 so far, and it targets webOS 6 and newer.
+Thank you for helping. Reports from TVs and webOS versions other than the test TV's are especially useful: the app is tested on webOS 24 and 26, and by a contributor on webOS 6 (an LG C1). It targets webOS 6 and newer, and nobody has reported on 22 and 23 yet.
 
 ## Reporting a bug or an idea
 
@@ -37,6 +37,8 @@ Thank you for helping. Reports from TVs and webOS versions other than the test T
 - Sign off every commit (`git commit -s`) to confirm the [Developer Certificate of Origin](https://developercertificate.org/). There is no contributor license agreement.
 - Contributions are made under the project's license, the [MPL-2.0](LICENSE).
 - Do not edit `CHANGELOG.md`: it is generated from the commits.
+- Do not edit `docs/roadmap.md` either: pull requests that are open side by side would meet there. Say in the description what it should say about your change, and it is added after the merge.
+- Tried it on a TV? Say which model and webOS version, what you did and what you saw, and add a picture or a video that shows no server address and no account name. For a fix of how something is drawn, worded or laid out, that is the proof it needs, and it does not wait for the maintainer's own TV.
 - AI-assisted contributions are welcome; this project is itself built with Claude Code. You remain responsible for what you submit, as with any other contribution.
 
 Who merges what, when a release is made and how someone becomes a maintainer is in [`MAINTAINERS.md`](MAINTAINERS.md).

@@ -159,7 +159,7 @@ describe('PlayerScreen loading view', () => {
   });
 });
 
-describe('native audio selection on webOS', () => {
+describe('native audio selection', () => {
   const claim = 'client_selected_audio_track_v1';
   const claimsPath = 'client_playback_context.deliveries.original_http.validated_claims';
   const full = ['eng', 'eng', 'de', 'fr'];
@@ -217,27 +217,18 @@ describe('native audio selection on webOS', () => {
     });
   }
 
-  function native(
-    mode = 'writable',
-    model: string | null = 'OLED55C1PUB',
-    chrome = 79,
-    mediaRows = tvRows,
-  ) {
+  function native(mode = 'writable', allowOmission = true) {
     server.use(
       http.get(
         `${BASE_URL}/api/v2/subtitles/providers/status`,
         () => new HttpResponse(null, { status: 404 }),
       ),
     );
-    const tv = mode !== 'browser';
     setPlatformForTests({
       ...getPlatform(),
-      id: tv ? 'webos' : 'browser',
-      siloPlatformId: tv ? 'webos' : 'web',
-      isTv: tv,
-      readChromeMajor: () => chrome,
-      readModelName: () => model,
-      probeMedia: () => mediaRows,
+      nativeAudioSelection: mode !== 'browser',
+      canOmitTrueHd: () => allowOmission,
+      probeMedia: () => tvRows,
     });
     const write = vi.fn();
     class Track {
@@ -333,13 +324,10 @@ describe('native audio selection on webOS', () => {
     expect(calls.replan).toHaveLength(0);
   });
 
-  it.each([
-    { active: [0], chrome: 87 },
-    { active: [0, 1], ids: ['2', '3', '4', '5'] },
-  ])(
+  it.each([{ active: [0] }, { active: [0, 1], ids: ['2', '3', '4', '5'] }])(
     'plays only the second English track on the effective file with $active initially enabled',
-    async ({ active, ids, chrome }) => {
-      const { metadata } = native('writable', null, chrome);
+    async ({ active, ids }) => {
+      const { metadata } = native('writable', false);
       const { currentVideo, calls } = render(
         { watch: watch(), start: [playableDecision(direct(audio(1)))] },
         ACCESS_TOKEN,
@@ -368,21 +356,15 @@ describe('native audio selection on webOS', () => {
     expect(enabled()).toEqual([true]);
   });
 
-  it('plays Auto on the first AC-3 track when the C1 omits TrueHD from an all-English MKV', async () => {
-    const { probeMedia } = getPlatform();
+  it('plays Auto on the first AC-3 track when the player omits TrueHD from an all-English MKV', async () => {
     const { metadata } = native();
-    vi.spyOn(getPlatform(), 'probeMedia').mockImplementation((env, ids) =>
-      ids ? probeMedia(env, ids) : tvRows,
-    );
     const english = fileTracks.map((track) => ({ ...track, language: 'en' }));
     const { video, calls } = await playing(
       { watch: watch(english), start: [playableDecision(direct(audio(1)))] },
       false,
     );
     expect(calls.start[0]!.body).not.toHaveProperty('audio_track_index');
-    vi.spyOn(video, 'canPlayType').mockImplementation((mime) =>
-      mime === 'audio/mp4; codecs="ac-3"' ? 'probably' : '',
-    );
+    vi.spyOn(getPlatform(), 'canOmitTrueHd').mockImplementation((env) => env === video);
     const enabled = metadata(video, ['eng', 'eng', 'eng'], [2], omitted.ids);
     expect(enabled()).toEqual([true, false, false]);
     fireEvent.playing(video);
@@ -654,27 +636,16 @@ describe('native audio selection on webOS', () => {
     expect(fakeVideo(fallback).seeks).toEqual([]);
   });
 
-  const probe = (codec: string, canPlayType: 'maybe' | 'probably') =>
-    tvRows.map((row) => (row.id === codec ? { ...row, canPlayType } : row));
-
   const mismatches: {
     mode: string;
     languages?: string[];
     ids?: string[];
-    model?: string | null;
-    chrome?: number;
-    rows?: typeof tvRows;
+    allowOmission?: boolean;
     container?: string;
     tracks?: typeof fileTracks;
     track?: ReturnType<typeof audio>;
   }[] = [
-    { mode: 'unknown model', ...omitted, model: null },
-    { mode: 'non-C1 model', ...omitted, model: 'OLED55C2PUB' },
-    { mode: 'later Chromium', ...omitted, chrome: 87 },
-    { mode: 'uncertain AC-3', ...omitted, rows: probe('ac3', 'maybe') },
-    { mode: 'uncertain TrueHD', ...omitted, rows: probe('truehd', 'maybe') },
-    { mode: 'supported TrueHD', ...omitted, rows: probe('truehd', 'probably') },
-    { mode: 'missing TrueHD probe', ...omitted, rows: tvRows.filter((r) => r.id !== 'truehd') },
+    { mode: 'platform rules out a TrueHD omission', ...omitted, allowOmission: false },
     { mode: 'non-MKV file', ...omitted, container: 'mp4' },
     { mode: 'non-default TrueHD', ...omitted, tracks: withTrack(0, { default: false }) },
     { mode: 'omitted DTS', ...omitted, tracks: withTrack(0, { codec: 'dts' }) },
@@ -701,8 +672,8 @@ describe('native audio selection on webOS', () => {
   ];
   it.each(mismatches)(
     'stops wrong audio and withdraws the claim: $mode',
-    async ({ mode, languages, ids, model, chrome, rows, container, tracks, track = audio(2) }) => {
-      const { metadata, write } = native(mode, model, chrome, rows);
+    async ({ mode, languages, ids, allowOmission, container, tracks, track = audio(2) }) => {
+      const { metadata, write } = native(mode, allowOmission);
       const { calls, video, state } = await playing(
         {
           watch: watch(tracks, container),
@@ -730,7 +701,7 @@ describe('native audio selection on webOS', () => {
   );
 
   it('ends after one mismatch recovery even if Silo returns a fresh direct plan key', async () => {
-    const { metadata } = native('writable', null);
+    const { metadata } = native('writable', false);
     const { calls, video, currentVideo } = await playing(
       {
         watch: watch(),

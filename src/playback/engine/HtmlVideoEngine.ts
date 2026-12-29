@@ -17,18 +17,13 @@ type AudioVideo = HTMLVideoElement & {
   audioTracks?: EventTarget & ArrayLike<{ language: string; enabled: boolean }>;
 };
 
-/** The C1 can drop the leading TrueHD track. Silo's codec list omits TrueHD by policy,
- * so only the native decoder's answers can corroborate that omission. */
-function canOmitTrueHd(video: HTMLVideoElement, file: AudioInventory): boolean {
+function canSkipFirstTrack(video: HTMLVideoElement, file: AudioInventory): boolean {
   const first = file.audioTracks[0];
-  if (file.container !== 'mkv' || first?.codec !== 'truehd' || first.default !== true) return false;
-  const platform = getPlatform();
-  if (platform.id !== 'webos' || !platform.isTv || platform.readChromeMajor() !== 79) return false;
-  if (!/^OLED\d\dC1/.test(platform.readModelName?.() ?? '')) return false;
-  const rows = platform.probeMedia(video, ['ac3', 'truehd']);
   return (
-    rows.find((row) => row.id === 'ac3')?.canPlayType === 'probably' &&
-    rows.find((row) => row.id === 'truehd')?.canPlayType === ''
+    file.container === 'mkv' &&
+    first?.codec === 'truehd' &&
+    first.default === true &&
+    getPlatform().canOmitTrueHd(video)
   );
 }
 
@@ -158,7 +153,7 @@ export class HtmlVideoEngine implements PlayerEngine {
       const list = (this.el as AudioVideo).audioTracks;
       if (!(list instanceof EventTarget)) return false;
       const missing = file.audioTracks.length - list.length;
-      if (missing !== 0 && (missing !== 1 || !canOmitTrueHd(this.el, file))) return false;
+      if (missing !== 0 && (missing !== 1 || !canSkipFirstTrack(this.el, file))) return false;
       const index = fileIndex - missing;
       const tracks = Array.from(list);
       const target = tracks[index];
@@ -167,7 +162,7 @@ export class HtmlVideoEngine implements PlayerEngine {
         const source = file.audioTracks[i + missing]!;
         const expected = canonicalLanguageTag(source.language ?? '');
         if (canonicalLanguageTag(track.language) !== expected) return false;
-        // Native ids are the same with or without TrueHD on the C1.
+        // Native ids alone cannot tell which track was omitted.
         if (missing && (source.codec !== 'ac3' || !knownLanguageName(expected, 'en'))) return false;
       }
       // Some decoders disable the other tracks themselves when the target is enabled.

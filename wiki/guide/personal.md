@@ -9,9 +9,9 @@ Everything here belongs to your profile. Another profile on the same account has
 
 ## Your Stuff
 
-The **Your Stuff** tab has three views:
+**OK** on the **Your Stuff** tab opens a menu with three lists:
 
-| View | What it holds |
+| List | What it holds |
 |---|---|
 | **Favorites** | titles you marked with the heart |
 | **Watchlist** | titles you saved for later |
@@ -19,6 +19,7 @@ The **Your Stuff** tab has three views:
 
 ![Your Stuff with the Favorites, Watchlist and History views and a grid of titles](/img/your-stuff.webp)
 
+- **Down** goes to the title you were on last, **Back** to the tab.
 - **Sort** changes the order. **List order** is the list's own order. The history can be sorted by **Date viewed**. The sort of the favorites and the watchlist is saved for your profile, where the server supports it.
 - The type filter shows **All Media**, **Movies & Series** or **Episodes**.
 - An empty list says **No items found.**
@@ -31,13 +32,13 @@ The **Your Stuff** tab has three views:
 
 ## For You
 
-The **For You** tab shows your server's recommendations: rows such as **Recommended for You**, **Because You Watched …** or **Highly Rated in Your Library**. It also shows **Your Taste Profile** with your top genres and favorite directors, once the server knows enough.
+**For You** is in the menu of the **Discover** tab. It shows your server's recommendations: rows such as **Recommended for You**, **Because You Watched …** or **Highly Rated in Your Library**. It also shows **Your Taste Profile** with your top genres and favorite directors, once the server knows enough.
 
 ![For You with the Watch Tonight button and rows of recommended titles](/img/for-you.webp)
 
 A new profile sees highly rated and recently added titles. Watch and rate titles to make the page personal.
 
-The tab shows only when your server offers recommendations.
+It is in the menu only when your server offers recommendations.
 
 ## Watch Tonight
 
@@ -53,15 +54,14 @@ When the suggestions run out, the app says **That's all for now** and offers **S
 
 ## Calendar
 
-The **Calendar** tab shows one week of releases and episodes.
-
+**Calendar** is in the menu of the **Discover** tab. It shows one week of releases and episodes.
 
 - **Following**, **Trending** and **All** choose what is listed.
 - **Library** narrows it to one library, or **All Libraries**.
 - **Previous week** and **Next week** move through time. **Today** jumps back.
 - Small badges mark a **Premiere**, a **New Season** or a **Finale**.
 
-The tab shows only when your server offers a calendar.
+It is in the menu only when your server offers a calendar.
 
 ## Shuffle
 

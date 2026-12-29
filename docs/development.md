@@ -41,6 +41,7 @@ Launch parameters work as query strings in the browser:
 | Parameter | Effect |
 |---|---|
 | `?server=<address>` | pre-fills the server address |
+| `?title=<id>` | opens the page of the title with this id in Silo, once a profile is open; Back goes to Home |
 | `?probe` | opens the diagnostics probe instead of the app |
 | `?transport=direct` or `?transport=service` | how the app talks to Silo (default `direct`; `service` uses the bundled JS service as a proxy) |
 
@@ -71,7 +72,15 @@ The app is not in the LG Content Store yet. To install a release without a comma
 - `PROBE=1` opens the diagnostics probe instead of the app.
 - `TRANSPORT=direct|service` chooses how the app talks to Silo (default `direct`).
 
-**A released `.ipk`:** each [release](https://github.com/Thazzr/chute/releases) carries the package with its SHA-256 and the license notices of the bundled third-party packages. With the TV connected as above (steps 1 and 2), install it with:
+To open a title, also in the app that runs already:
+
+```bash
+npx ares-launch --device tv --params '{"title":"<id>"}' io.github.thazzr.chute
+```
+
+An id the server doesn't know opens the message that the title is no longer available, and Back goes to Home from there too.
+
+**A released `.ipk`:** each [release](https://github.com/Thazzr/chute/releases) carries the package with its SHA-256, the manifest for the webOS Homebrew Channel and the license notices of the bundled third-party packages. With the TV connected as above (steps 1 and 2), install it with:
 
 ```bash
 npx ares-install --device tv io.github.thazzr.chute_<version>_all.ipk
@@ -183,6 +192,10 @@ npm run generate:api
 
 ## Project layout
 
+![How Chute is built, from top to bottom: the Silo server; the app with its screens, navigation, playback logic and Silo client, written once for every TV; two fixed interfaces, Platform and PlayerEngine; below them the parts per TV brand. The LG side with the webOS adapter and the web player works today. The Samsung side, a Tizen adapter as a first draft and a planned AVPlay player, does not run yet.](architecture.webp)
+
+Whatever depends on the TV goes below the two interfaces. The app asks what the TV can do, never which TV it is.
+
 | Path | What is there |
 |---|---|
 | `src/api/` | the generated client, the transport layer (direct or through the JS service), sign-in tokens and refresh |
@@ -211,7 +224,7 @@ npm run generate:api
   4. Bring the commit to `main` as the last commit of a push, or as the last commit of a pull request merged with a merge commit or a rebase. A squash merge changes the subject, and nothing is released.
   - The run sets the annotated tag `v0.X.0` on the pushed commit (the merge commit, when there is one) with the summary as its message, after its gate is green. A release commit without the summary line, or for a version that is tagged on another commit, fails the run.
   - The tag can still be set locally instead: `git tag -a v0.X.0 -m "<short description>"` on the last commit, then `git push --atomic origin main v0.X.0`.
-  - The run's `Plan` job finds the tag and checks that it and the versions agree (`scripts/release-tag.mjs`, `scripts/release-check.mjs`); the gate runs on the tag, or on the commit the tag will be on; `Release assets` takes the `.ipk` the gate built and writes its SHA-256 and the notes (the tag's message and that version's changelog section); `Publish the release` creates the GitHub release with the `.ipk`, the checksum and `THIRD_PARTY_NOTICES.txt`. Only that last job holds a token that can write (it also sets the tag), and it runs no code from the repository or from npm.
+  - The run's `Plan` job finds the tag and checks that it and the versions agree (`scripts/release-tag.mjs`, `scripts/release-check.mjs`); the gate runs on the tag, or on the commit the tag will be on; `Release assets` takes the `.ipk` the gate built and writes its SHA-256, the Homebrew manifest (`scripts/homebrew-manifest.mjs`: id, version and title from `appinfo.json`, the description from `package.json`) and the notes (the tag's message and that version's changelog section); `Publish the release` creates the GitHub release with the `.ipk`, the checksum and `THIRD_PARTY_NOTICES.txt`. Only that last job holds a token that can write (it also sets the tag), and it runs no code from the repository or from npm.
   - A tag with a SemVer pre-release suffix (`v0.4.0-rc.1`) becomes a pre-release; every other tag becomes a normal release, marked as the latest.
   - By hand: run the CI workflow with the tag as its input `tag`. A tag that does not exist yet also needs the input `summary` and a run on `main`, and is set on that run's commit after the gate. If the release itself fails after the tag was set, run all jobs again, not only the failed ones. For a tag that exists, e.g. one that reached GitHub without its commit's run, it runs the gate for that tag first, marks the release as the latest only when no higher version exists, and works for tags from v0.8.0 on (older trees lack the gate's jobs).
 - The build writes `THIRD_PARTY_NOTICES.txt` into the bundle (`scripts/third-party-notices.mjs`). It fails when a bundled package has a license that is not compatible with the MPL-2.0.

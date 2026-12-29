@@ -48,6 +48,44 @@ describe('webosPlatform', () => {
     expect(webosPlatform.readModelName?.()).toBe(model);
   });
 
+  it.each([
+    ['OLED65C1PUB', 79, true],
+    ['OLED55C1AUB', 79, true],
+    ['OLED65C2PUB', 79, false],
+    [undefined, 79, false],
+    ['OLED65C1PUB', 87, false],
+    ['OLED65C1PUB', 132, false],
+  ])('model %s with Chromium %s plays native Dolby Vision HLS: %s', (modelName, major, plays) => {
+    window.webOSSystem = { deviceInfo: JSON.stringify({ modelName }) };
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(`Chrome/${major}.0.0.0`);
+    expect(webosPlatform.nativeDolbyVisionHls()).toBe(plays);
+  });
+
+  it.each([
+    ['OLED55C1PUB', 79, 'probably', '', true],
+    ['OLED65C1PUB', 79, 'probably', '', true],
+    ['OLED55C2PUB', 79, 'probably', '', false],
+    [undefined, 79, 'probably', '', false],
+    ['OLED55C1PUB', 87, 'probably', '', false],
+    ['OLED55C1PUB', 79, 'maybe', '', false],
+    ['OLED55C1PUB', 79, 'unknown', '', false],
+    ['OLED55C1PUB', 79, '', '', false],
+    ['OLED55C1PUB', 79, 'probably', 'maybe', false],
+    ['OLED55C1PUB', 79, 'probably', 'probably', false],
+    ['OLED55C1PUB', 79, 'probably', 'unknown', false],
+  ] as const)(
+    '%s on Chromium %s with AC-3 "%s" and TrueHD "%s" can omit TrueHD: %s',
+    (modelName, major, ac3, truehd, omits) => {
+      window.webOSSystem = { deviceInfo: JSON.stringify({ modelName }) };
+      vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(`Chrome/${major}.0.0.0`);
+      const ac3Mime = 'audio/mp4; codecs="ac-3"';
+      const truehdMime = 'audio/mp4; codecs="mlpa"';
+      const canPlayType = vi.fn((mime: string) => (mime === ac3Mime ? ac3 : truehd));
+      expect(webosPlatform.canOmitTrueHd({ canPlayType })).toBe(omits);
+      if (omits) expect([...canPlayType.mock.calls].sort()).toEqual([[ac3Mime], [truehdMime]]);
+    },
+  );
+
   it('sends proxyFetch and proxyPing to the JS service through Luna', async () => {
     installFakeBridge();
     fake.responders.set(`luna://${SERVICE_ID}/fetch`, () =>
@@ -79,6 +117,7 @@ describe('webosPlatform', () => {
   it('names itself for Silo as an LG webOS TV, with the model when known', () => {
     expect(webosPlatform.siloPlatformId).toBe('webos');
     expect(webosPlatform.isTv).toBe(true);
+    expect(webosPlatform.nativeAudioSelection).toBe(true);
     expect(webosPlatform.manufacturer).toBe('LG');
     expect(webosPlatform.deviceLabel()).toBe('LG webOS TV');
     expect(webosPlatform.deviceLabel('  ')).toBe('LG webOS TV');
