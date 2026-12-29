@@ -23,7 +23,7 @@ import {
   parseGateSteps,
   renderCard,
 } from './status-card.mjs';
-import { jobText, stepScript } from './workflow-text';
+import { jobText, stepScript, stepText } from './workflow-text';
 
 const ROOT = resolve(import.meta.dirname, '..');
 
@@ -525,6 +525,31 @@ describe('the workflows', () => {
     expect(pages).toContain('actions/upload-pages-artifact@');
     expect(pages).toContain(
       "github.ref == format('refs/heads/{0}', github.event.repository.default_branch)",
+    );
+  });
+
+  it('pages.yml follows a failed first deploy with a second one, and fails only when both fail', () => {
+    const publish = jobText(pages, 'publish');
+    const steps = [...publish.matchAll(/- name: (.*)/g)].map((match) => match[1] ?? '');
+    const [upload, first, wait, second] = steps.slice(-4).map((name) => stepText(publish, name));
+    expect(upload).toContain('uses: actions/upload-pages-artifact@');
+    expect(publish.match(/upload-pages-artifact@/g)).toHaveLength(1);
+
+    const deploy = /uses: actions\/deploy-pages@.*/;
+    expect(first).toContain('id: deployment\n');
+    expect(first).toContain('continue-on-error: true\n');
+    expect(first).not.toContain('if: ');
+    // `conclusion` would read "success" here, because of continue-on-error.
+    const onFailure = "if: steps.deployment.outcome == 'failure'\n";
+    expect(wait).toContain(onFailure);
+    expect(wait).toContain('run: sleep 30\n');
+    expect(second).toContain('id: second-deployment\n');
+    expect(second).toContain(onFailure);
+    expect(second).not.toContain('continue-on-error');
+    expect(deploy.exec(second ?? '')?.[0]).toBe(deploy.exec(first ?? '')?.[0]);
+
+    expect(publish).toContain(
+      'url: ${{ steps.second-deployment.outputs.page_url || steps.deployment.outputs.page_url }}\n',
     );
   });
 

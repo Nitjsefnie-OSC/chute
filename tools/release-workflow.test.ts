@@ -1,8 +1,16 @@
 // The release part of the CI workflow (ci.yml), read as text.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   expressionsInScripts,
@@ -189,9 +197,9 @@ describe('assets and publish', () => {
     expect(publish.indexOf('name: Create the release')).toBeGreaterThan(publish.indexOf(step));
   });
 
-  it('hand over the same artifact: the .ipk, its checksum, the notices and the notes', () => {
+  it('hand over the same artifact: the .ipk, its checksum, the Homebrew manifest, the notices and the notes', () => {
     expect(job('assets')).toMatch(
-      /name: release-assets\n {10}path: \|\n {12}out\/\*\.ipk\n {12}out\/\*\.ipk\.sha256\n {12}dist\/THIRD_PARTY_NOTICES\.txt\n {12}notes\.md\n {10}retention-days: 7\n {10}if-no-files-found: error\n/,
+      /name: release-assets\n {10}path: \|\n {12}out\/\*\.ipk\n {12}out\/\*\.ipk\.sha256\n {12}out\/\*\.manifest\.json\n {12}dist\/THIRD_PARTY_NOTICES\.txt\n {12}notes\.md\n {10}retention-days: 7\n {10}if-no-files-found: error\n/,
     );
     expect(job('publish')).toMatch(/name: release-assets\n {10}path: release\n/);
   });
@@ -209,12 +217,14 @@ describe('assets and publish', () => {
     expect(step).toContain('git-cliff -c cliff.toml --current --strip header');
   });
 
-  it('verify the tag and attach the notes, one .ipk, its checksum and the third-party notices', () => {
+  it('verify the tag and attach the notes, one .ipk, its checksum, the Homebrew manifest and the third-party notices', () => {
     const step = stepText(read(), 'Create the release');
     expect(step).toContain('Expected exactly one .ipk, found $count');
     expect(step).toMatch(/gh release create "\$TAG" --verify-tag [^\n]*--notes-file notes\.md/);
     expect(step).toMatch(/gh release create [^\n]*"\$\{channel\[@\]\}"/);
-    expect(step).toContain('out/*.ipk out/*.ipk.sha256 dist/THIRD_PARTY_NOTICES.txt');
+    expect(step).toContain(
+      'out/*.ipk out/*.ipk.sha256 out/*.manifest.json dist/THIRD_PARTY_NOTICES.txt',
+    );
   });
 
   // The "Create the release" script, with gh replaced by an echo, run for one tag.
@@ -319,6 +329,7 @@ describe('the scripts of assets and publish, run', () => {
       writeFileSync(join(dir, out, `app${i}.ipk`), 'package');
       writeFileSync(join(dir, out, `app${i}.ipk.sha256`), 'sum');
     }
+    writeFileSync(join(dir, out, 'app.manifest.json'), '{}');
     const { status } = spawnSync('bash', ['-e', '-c', stepScript(read(), step)], {
       cwd: dir,
       env: {
@@ -343,17 +354,40 @@ describe('the scripts of assets and publish, run', () => {
     );
   });
 
+  it("assets writes the manifest of the one package under the app's id, and fails when it cannot", () => {
+    const repo = resolve(import.meta.dirname, '..');
+    const appinfo = readFileSync(join(repo, 'public/appinfo.json'), 'utf-8');
+    const { id, version } = JSON.parse(appinfo) as { id: string; version: string };
+    for (const name of ['out', 'public', 'scripts']) mkdirSync(join(dir, name));
+    const script = 'scripts/homebrew-manifest.mjs';
+    copyFileSync(join(repo, script), join(dir, script));
+    writeFileSync(join(dir, 'public/appinfo.json'), appinfo);
+    writeFileSync(join(dir, 'package.json'), '{"description":"An example"}');
+    const step = stepText(job('assets'), 'Write the Homebrew manifest');
+    const command = /\n {8}run: (.*)\n/.exec(step)?.[1] ?? '';
+    const write = () => spawnSync('bash', ['-e', '-c', command], { cwd: dir }).status;
+
+    expect(write()).toBe(1);
+    const ipk = `${id}_${version}_all.ipk`;
+    writeFileSync(join(dir, 'out', ipk), 'package');
+    expect(write()).toBe(0);
+    expect(
+      JSON.parse(readFileSync(join(dir, 'out', `${id}.manifest.json`), 'utf-8')),
+    ).toMatchObject({ id, version, ipkUrl: ipk });
+  });
+
   it.each([0, 2])('publish fails with %i packages and creates no release', (count) => {
     expect(run('Create the release', 'release/out', count)).toEqual({ status: 1, gh: [] });
   });
 
-  it('publish creates one release of the tag with the three files', () => {
+  it('publish creates one release of the tag with the four files', () => {
     expect(run('Create the release', 'release/out', 1)).toEqual({
       status: 0,
       gh: [
         ...['release', 'create', 'v0.8.0', '--verify-tag', '--title', 'Chute 0.8.0'],
         ...['--notes-file', 'notes.md', '--latest=true'],
-        ...['out/app1.ipk', 'out/app1.ipk.sha256', 'dist/THIRD_PARTY_NOTICES.txt'],
+        ...['out/app1.ipk', 'out/app1.ipk.sha256', 'out/app.manifest.json'],
+        'dist/THIRD_PARTY_NOTICES.txt',
       ],
     });
   });
