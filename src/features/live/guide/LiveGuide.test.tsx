@@ -219,6 +219,57 @@ describe('Live TV guide', () => {
       );
     },
   );
+  it('restores the same channel when the next window is already cached', async () => {
+    const { render, start } = setup();
+    const next = start + SPAN;
+    server.use(
+      http.get(base + 'guide', ({ request }) => {
+        const requested = Date.parse(new URL(request.url).searchParams.get('start')!);
+        const data = guide(requested, 2);
+        data.server_time = iso(start + HALF_HOUR / 2);
+        const item = data.items[1]?.cells[0]?.program;
+        if (item) item.title = requested === next ? 'Later on channel 2' : 'Now on channel 2';
+        return HttpResponse.json(data);
+      }),
+    );
+    render();
+    await screen.findByRole('button', { name: /^Now on channel 2/ });
+    await focus('live-later');
+    await pressKey(KEY.enter);
+    await screen.findByRole('button', { name: /^Later on channel 2/ });
+    await focus('live-earlier');
+    await pressKey(KEY.enter);
+    await screen.findByRole('button', { name: /^Now on channel 2/ });
+    await focus('live:2:1');
+    await pressKey(KEY.right);
+    await focused('live:2:0');
+    expect(screen.getByRole('button', { name: /^Later on channel 2/ })).toHaveFocus();
+  });
+
+  it('finds the same channel on a later page of the next window', async () => {
+    const { render, start } = setup();
+    server.use(
+      http.get(base + 'guide', ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        const requested = Date.parse(params.get('start')!);
+        if (requested === start) return HttpResponse.json(guide(start, 2));
+        const data = guide(requested, 15);
+        if (params.get('cursor')) data.items = data.items.slice(1, 2);
+        else {
+          data.items = data.items.slice(2);
+          data.page = { has_more: true, next_cursor: 'following-page' };
+        }
+        return HttpResponse.json(data);
+      }),
+    );
+    render();
+    await screen.findByText('Channel 2');
+    await focus('live:2:1');
+    await pressKey(KEY.right);
+    await focused('live:2:0');
+    expect(screen.getByText('Channel 2')).toBeInTheDocument();
+  });
+
   it('shows the current and next program, signed art, progress', async () => {
     const { render, requests } = setup();
     const { container } = render();
