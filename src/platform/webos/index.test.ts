@@ -49,6 +49,18 @@ describe('webosPlatform', () => {
   });
 
   it.each([
+    ['OLED65C1PUB', 'Chrome/79.0.3945.79', true],
+    ['OLED65C2PUB', 'Chrome/79.0.3945.79', false],
+    [undefined, 'Chrome/79.0.3945.79', false],
+    ['OLED65C1PUB', 'Chrome/87.0.0.0', false],
+    ['OLED65C1PUB', 'Firefox/132.0', false],
+  ])('model %s with %s draws glass: %s', (modelName, agent, glass) => {
+    window.webOSSystem = { deviceInfo: JSON.stringify({ modelName }) };
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(agent);
+    expect(webosPlatform.drawsGlass()).toBe(glass);
+  });
+
+  it.each([
     ['OLED65C1PUB', 79, true],
     ['OLED55C1AUB', 79, true],
     ['OLED65C2PUB', 79, false],
@@ -65,6 +77,7 @@ describe('webosPlatform', () => {
     ['OLED55C1PUB', 79, 'probably', '', true],
     ['OLED65C1PUB', 79, 'probably', '', true],
     ['OLED55C2PUB', 79, 'probably', '', false],
+    ['OLED55G1PUA', 79, 'probably', '', false],
     [undefined, 79, 'probably', '', false],
     ['OLED55C1PUB', 87, 'probably', '', false],
     ['OLED55C1PUB', 79, 'maybe', '', false],
