@@ -5,7 +5,7 @@ order: 2
 
 # Testing on your TV
 
-Chute is tested on one TV: a 2024 LG with webOS 24 and 26. Every other model is new ground, above all TVs from 2021 to 2023 (webOS 6, 22 and 23). An hour with your TV tells the project things no other test can.
+Chute is tested on two TVs: a 2024 LG with webOS 24 and 26, and a contributor's LG C1 with webOS 6. Every other model is new ground, above all TVs with webOS 22 and 23. An hour with your TV tells the project things no other test can.
 
 ## You need
 
@@ -29,6 +29,8 @@ Follow the [install guide](https://github.com/Thazzr/chute/blob/main/docs/instal
 3. Download the `.ipk` from the [latest release](https://github.com/Thazzr/chute/releases/latest) and install it.
 
 Note the version in the file's name. You need it for the report.
+
+To try what comes after the latest release, install the [nightly build](nightly.md) instead.
 
 ### With LG's command line
 

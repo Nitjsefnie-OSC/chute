@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -27,7 +28,7 @@ export interface NavApi<S> {
    * Back reaches it, in place of what was focused when it was left; null keeps that.
    */
   replace(screen: S, restoreBelow?: (below: S) => string | null): void;
-  /** Drops the whole stack; the screen becomes the root entry. */
+  /** Drops the whole stack and closes the exit popup; the screen becomes the root entry. */
   reset(screen: S): void;
   /** Opens the exit popup; for a screen that handles Back itself and still is the entry page. */
   askExit(): void;
@@ -67,11 +68,13 @@ export function useNavigator<S>(): NavApi<S> {
 export function useBackHandler(handler: (() => void) | undefined): void {
   const internals = useContext(NavInternalsContext);
   const latest = useRef(handler);
-  useEffect(() => {
+  // Layout effects, so that Back changes in the same step as the picture: a plain effect may run
+  // after the paint, and a key in between would still go to the dialog that has just closed.
+  useLayoutEffect(() => {
     latest.current = handler;
   });
   const active = handler !== undefined;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!internals || !active) return;
     return internals.addBackHandler(() => latest.current?.());
   }, [internals, active]);
@@ -147,15 +150,19 @@ export function Navigator<S>({ initial, renderScreen, children }: NavigatorProps
     },
     [commit],
   );
-  const reset = useCallback(
-    (screen: S) => commit([{ id: nextId.current++, screen, lastFocus: null }]),
-    [commit],
-  );
-
   const setExit = useCallback((open: boolean) => {
     exitOpenRef.current = open;
     setExitOpen(open);
   }, []);
+
+  const reset = useCallback(
+    (screen: S) => {
+      // The exit popup asked over the page that is gone.
+      setExit(false);
+      commit([{ id: nextId.current++, screen, lastFocus: null }]);
+    },
+    [commit, setExit],
+  );
 
   const top = stack[stack.length - 1]!;
   /** Mounts the top screen anew: as an entry of a new id, it gets the focus as on any visit. */

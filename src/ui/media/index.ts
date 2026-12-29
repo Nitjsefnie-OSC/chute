@@ -13,13 +13,13 @@ export {
   PosterCard,
 } from './Cards';
 export type { CardProps, FrameProps } from './Cards';
-export { WatchStatus } from './CardBadges';
+export { CardBadges, WatchStatus } from './CardBadges';
 export { primaryRatingText } from './badges';
 export {
   boxSetCaption,
   cardSubtitle,
   filmCountText,
-  episodeLabel,
+  episodeNumbers,
   cardTitle,
   BACKDROP_WIDTH,
   CARD_BACKDROP_WIDTH,
@@ -34,11 +34,12 @@ export {
   requestedWidth,
   rowImageQuery,
   slotWidth,
+  titleCountText,
   watchedFraction,
   wideCaption,
   yearsText,
 } from './cardInfo';
-export type { CatalogBoxSet, CatalogItem } from './cardInfo';
+export type { CatalogBoxSet, CatalogItem, SectionCollection } from './cardInfo';
 export { Grid, gridCardKey, gridFocusKey, gridWindow, LOAD_AHEAD_CARDS } from './Grid';
 export type { GridCardContext, GridProps, GridWindow } from './Grid';
 export * from './layout';
@@ -56,7 +57,9 @@ export {
   protectsEpisodeStill,
   useArtUrl,
 } from './spoilers';
-export { CardPrefsProvider, useSpoilerSettings } from './CardPrefs';
+export { CardPrefsProvider, useNameEpisode, useSpoilerSettings } from './CardPrefs';
+export { useEpisodeNaming } from './episodeName';
+export type { NameEpisode, NamedEpisode } from './episodeName';
 export type { SpoilerSettings } from './spoilers';
 export { thumbhashColor, thumbhashPreview } from './thumbhash';
 export { useMediaUrl } from './useMediaUrl';

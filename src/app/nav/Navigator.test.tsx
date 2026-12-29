@@ -542,6 +542,42 @@ describe('Navigator Back', () => {
     expect(screen.queryByTestId('exit-dialog')).not.toBeInTheDocument();
   });
 
+  it('goes by what is on the screen when a dialog opens or closes by itself (an answer arrived)', async () => {
+    const screenBack = vi.fn();
+    const dialogBack = vi.fn();
+    function Host() {
+      const [open, setOpen] = useState(false);
+      useBackHandler(screenBack);
+      useBackHandler(open ? dialogBack : undefined);
+      return (
+        <main>
+          <button onClick={() => setTimeout(() => setOpen(!open), 0)}>answer</button>
+          {open ? <div data-testid="dialog" /> : null}
+        </main>
+      );
+    }
+    render(
+      <I18nProvider lang="en">
+        <Navigator<TestScreen> initial={{ name: 'home' }} renderScreen={() => <Host />} />
+      </I18nProvider>,
+    );
+    // `waitFor` looks as soon as the document changes, so the key comes right after the change,
+    // before React has run what it leaves for after the paint.
+    const backOnceDialogs = (count: number) =>
+      waitFor(() => {
+        expect(screen.queryAllByTestId('dialog')).toHaveLength(count);
+        fireEvent.keyDown(window, { keyCode: KEY.back });
+      });
+    fireEvent.click(screen.getByText('answer'));
+    await backOnceDialogs(1);
+    expect(dialogBack).toHaveBeenCalledTimes(1);
+    expect(screenBack).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('answer'));
+    await backOnceDialogs(0);
+    expect(dialogBack).toHaveBeenCalledTimes(1);
+    expect(screenBack).toHaveBeenCalledTimes(1);
+  });
+
   it('takes off the handler that unmounts, not the newest one', () => {
     const screenBack = vi.fn();
     const first = vi.fn();
@@ -593,6 +629,16 @@ describe('Navigator Back', () => {
     // Back closes it again.
     fireEvent.keyDown(window, { keyCode: KEY.back });
     expect(screen.queryByTestId('exit-dialog')).not.toBeInTheDocument();
+  });
+
+  it('closes the exit popup when the stack is reset under it', () => {
+    setup();
+    act(() => nav().askExit());
+    act(() => nav().reset({ name: 'list' }));
+    expect(screen.queryByTestId('exit-dialog')).not.toBeInTheDocument();
+    // Back asks again.
+    fireEvent.keyDown(window, { keyCode: KEY.back });
+    expect(screen.getByTestId('exit-dialog')).toBeInTheDocument();
   });
 
   it('prevents the default action of Back', () => {

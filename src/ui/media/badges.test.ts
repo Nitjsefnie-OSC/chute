@@ -404,7 +404,7 @@ describe("the web's value formats", () => {
     expect(status('Ended')).toEqual(['Beendet']);
     expect(status('Cancelled')).toEqual(['Abgesetzt']);
     expect(status('Canceled')).toEqual(['Abgesetzt']);
-    expect(status('Returning Series')).toEqual(['Wird fortgesetzt']);
+    expect(status('Returning Series')).toEqual(['Läuft']);
     expect(status('Upcoming')).toEqual(['Demnächst']);
     expect(status('Ended', en)).toEqual(['Ended']);
     expect(status('Canceled', en)).toEqual(['Cancelled']);
@@ -571,6 +571,42 @@ describe('badge glyphs', () => {
     });
     const combined = catalogItem({ overlay_summary: { resolution: '1080p', hdr: 'DV' } });
     expect(glyphsOf(combined, { resolution_hdr: on })).toEqual({ resolution_hdr: null });
+  });
+});
+
+describe('the availability badge', () => {
+  const having = (have: number, total: number) =>
+    catalogItem({ type: 'series', availability: { have, total } });
+  const badge = (item: CatalogItem, setting = {}, context: Parameters<typeof cardBadges>[2] = en) =>
+    cardBadges(item, only({ availability: setting }), context)['top-left'];
+
+  it('is green and says "Complete" when nothing is missing, with a check where glyphs are drawn', () => {
+    expect(badge(having(3, 3))).toEqual([
+      { id: 'availability', text: 'Complete', accent: '#21c452' },
+    ]);
+    expect(badge(having(3, 3), {}, de)[0]!.text).toBe('Komplett');
+    expect(badge(having(3, 3), { showIcon: true })[0]!.glyph).toBe('check');
+    // More than the server counted: an episode came before its season was read again.
+    expect(badge(having(4, 3))[0]!.text).toBe('Complete');
+  });
+
+  it('is amber and a fraction when something is missing, without a glyph', () => {
+    expect(badge(having(2, 3), { showIcon: true })).toEqual([
+      { id: 'availability', text: '2/3', accent: '#f59e0b' },
+    ]);
+    expect(badge(having(0, 8))[0]!.text).toBe('0/8');
+  });
+
+  it('is absent without data, and off unless the profile turns it on', () => {
+    expect(badge(catalogItem({ type: 'series' }))).toEqual([]);
+    expect(badge(having(0, 0))).toEqual([]);
+    expect(texts(having(2, 3), defaultBadgePrefs(), 'top-left')).toEqual([]);
+  });
+
+  it('takes the colour the profile picked for it instead of its own two', () => {
+    for (const item of [having(2, 3), having(3, 3)]) {
+      expect(badge(item, { accentColor: '#112233' })[0]!.accent).toBe('#112233');
+    }
   });
 });
 

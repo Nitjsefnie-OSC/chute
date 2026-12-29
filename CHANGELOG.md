@@ -7,6 +7,84 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 generated automatically from the commit messages with [git-cliff](https://git-cliff.org) –
 **do not edit it by hand**.
 
+## [0.13.0] - 2026-12-29
+
+### Added
+
+- **cards**: Draw the badges a server defines itself
+- **shell**: Discover and Your Stuff open a menu in the top bar
+- **lists**: The bar's menu alone picks the list under Your Stuff
+
+### Changed
+
+- **roadmap**: Bring the open items up to date and name their issues
+- **readme**: Say what runs where, where the data goes and who writes the code
+- **development**: A picture of the app's layers
+- **lists**: A red history test names what read the list once too often
+- **roadmap**: Leave the roadmap to the maintainer
+- **roadmap**: Missing episodes and files that hold several
+- **roadmap**: Server badges, badge pictures and the first file
+- The bar's menus and the lists without a switch
+- **readme**: The lists are picked in the bar's menu
+- **shell**: Hold the rules of the bar's menus
+- The grouped top bar in the user guide and the roadmap
+
+### Fixed
+
+- **lists**: A removed title stays out of the list while the server is still answering
+- **player**: Find the previous and next episode of a file that holds several
+- **player**: Start a title within the profile's preferred quality
+
+## [0.12.0] - 2026-12-29
+
+### Added
+
+- **playback**: Select verified embedded audio tracks on webOS
+- **cards**: Show the availability badge on series and seasons
+- **app**: Open a title from the launch parameters
+- **home**: Show rows of collections on Home and in a library
+- **cards**: Label episodes by air date where the series asks for it
+
+### Changed
+
+- **e2e**: ArmVideo waits for the video it arms
+- **wiki**: A documentation site on GitHub Pages, built from wiki/
+- **wiki**: The first pages, with pictures from Silo's demo server
+- Point to the user guide and say how it is built
+- **pages**: Publish the latest green build of main as a nightly download
+- **gate**: The bundle check fails on CSS that Chromium 79 does not know
+- **api**: Generate the Silo Live TV viewer operations
+- **roadmap**: Plan a hint for plain HTTP servers and the phone app over an encrypted connection
+- **roadmap**: Plan the Samsung player as four packages behind the engine seam
+- **roadmap**: A mixed library's shuffle plays both kinds, as in the web app
+- **e2e**: Every test arms the video through the one helper
+- **e2e**: Walk past an element that is only announced as unavailable
+- **e2e**: The settings flows wait for the section they walk to
+- Say when a release is made and how the project is maintained
+- **rules**: Bring the project's goal and state up to date
+- **rules**: Four decisions of 2026-12-28
+- **release**: Publish a manifest for the webOS Homebrew Channel
+- **release**: Describe the app in package.json for the Homebrew manifest
+- **playback**: Hold the start response for early subtitle actions
+- **e2e**: Wait for the removal to finish before the two-servers flow presses Back
+- Let a contributor's TV prove a fix of what is shown, and keep the roadmap out of pull requests
+- **platform**: The adapter answers what was decided by TV model and engine version
+- **app**: Pin what a launch on an unknown title shows
+
+### Fixed
+
+- **nav**: Back goes to what is on the screen right after a dialog closes by itself
+- **playback**: Preserve queued seeks when a native audio switch fails
+- **playback**: Start HLS at the queued seek after an audio mismatch
+- **detail**: Let the dark behind a title's text run out without an edge
+- **player**: Keep every menu inside the window at 1280x720
+- **server**: Return to the open server from a sign-in left unfinished
+- **nav**: Reach a pill that starts where the one before it ends
+- **player**: Keep the subtitle settings when nothing has played yet
+- **settings**: Connection no longer slides into the list of sections under the focus
+- **ci**: Deploy the site a second time when the first try fails
+- **cards**: The series status sits at one height on every card, and badge texts are readable in full
+
 ## [0.11.1] - 2026-12-28
 
 ### Changed

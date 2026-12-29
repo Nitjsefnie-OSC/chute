@@ -20,6 +20,7 @@ const SERVER_DEFAULTS: Record<string, unknown> = {
   'ui.date_format': 'auto',
   'ui.card_overlays': null,
   'ui.card_overlays_enabled': null,
+  'ui.custom_card_overlays': null,
   'ui.next_up_mode': 'combined',
   'ui.next_up_new_releases_first': false,
   'home.hide_watched_items': false,
@@ -113,6 +114,7 @@ const INTRODUCED_IN: Record<string, number> = {
   'ui.date_format': 1,
   'ui.card_overlays': 1,
   'ui.card_overlays_enabled': 8,
+  'ui.custom_card_overlays': 38,
   'ui.next_up_mode': 1,
   'ui.next_up_new_releases_first': 18,
   'home.hide_watched_items': 12,
@@ -413,6 +415,8 @@ export interface LearnedLimitServe {
   extras?: Pick<S['PlaybackConnection'], 'probe' | 'playback_sample' | 'auto_budget_kbps'>;
   /** `fail` answers the read with a 500. */
   capabilities?: 'fail';
+  /** The capabilities read waits for this before it answers. */
+  capabilitiesGate?: Promise<void>;
   connection?: 'fail';
   /** The connection read waits for this before it answers, to look at the state while it is pending. */
   connectionGate?: Promise<void>;
@@ -458,8 +462,9 @@ export function serveLearnedLimit(
     connectionGate: options.connectionGate,
   };
   server.use(
-    http.get(`${BASE_URL}/api/v2/playback/capabilities`, ({ request }) => {
+    http.get(`${BASE_URL}/api/v2/playback/capabilities`, async ({ request }) => {
       calls.capabilities.push(request.clone());
+      await options.capabilitiesGate;
       if (calls.failCapabilities) return new HttpResponse(null, { status: 500 });
       const document: S['PlaybackCapabilities'] = {
         allowed: true,

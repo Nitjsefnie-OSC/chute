@@ -322,6 +322,108 @@ describe('where the settings come from', () => {
   });
 });
 
+describe('before the first plan', () => {
+  // A fast fixture can finish between polls. Hold just this start so its plan arrives last.
+  async function beforePlan<T>(start: () => Promise<void>, act: () => Promise<T>) {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const requested = new Promise<void>((resolve) => {
+      server.use(
+        http.post(
+          `${BASE_URL}/api/v2/playback/start`,
+          async () => {
+            resolve();
+            await held;
+          },
+          { once: true },
+        ),
+      );
+    });
+    const pending = start();
+    try {
+      await Promise.race([
+        requested,
+        pending.then(() => {
+          throw new Error('Start finished without requesting a plan');
+        }),
+      ]);
+      return await act();
+    } finally {
+      release();
+      await pending;
+    }
+  }
+
+  async function restart({ controller, calls }: ReturnType<typeof make>) {
+    const previous = calls.start.length;
+    await controller.stop();
+    await controller.continueAt(0);
+    // The fixture records the held request only after release, so read the replacement now.
+    expect(calls.start).toHaveLength(previous + 1);
+    return calls.start.at(-1)?.body;
+  }
+
+  it('leaves the choice to the settings after a subtitle pick that came too early', async () => {
+    const { controller, calls, ready } = make({
+      serve: { replan: [decision(2, 0, DE_FORCED), decision(3, 1, EN_FORCED)] },
+    });
+    const pick = await beforePlan(
+      () => controller.begin(),
+      () => controller.trackChange({ audio: audioId(0), subtitle: subId(DE_FULL) }, 'subtitle'),
+    );
+    expect(pick).toEqual({ kind: 'busy' });
+    expect(ready().plan.selected_tracks.subtitle?.id).toBe(DE_FORCED);
+    // The settings still follow the audio, as after any start.
+    await controller.trackChange({ audio: audioId(1), subtitle: subId(DE_FORCED) }, 'audio');
+    expect(sentTracks(calls.replan[1])).toEqual({ audio: audioId(1), subtitle: subId(EN_FORCED) });
+  });
+
+  it('starts like the first time when the session was stopped before a plan came', async () => {
+    const ctx = make({
+      serve: { replan: [decision(2, 0, DE_FORCED), decision(3, 1, EN_FORCED)] },
+    });
+    const { controller, calls, ready } = ctx;
+    await beforePlan(
+      () => controller.begin(),
+      () => restart(ctx),
+    );
+    expect(ready().plan.selected_tracks.subtitle?.id).toBe(DE_FORCED);
+    await controller.trackChange({ audio: audioId(1), subtitle: subId(DE_FORCED) }, 'audio');
+    expect(sentTracks(calls.replan[1])).toEqual({ audio: audioId(1), subtitle: subId(EN_FORCED) });
+  });
+
+  it('keeps the subtitle the start named when the session was stopped before a plan came', async () => {
+    const ctx = make({
+      intent: { kind: 'beginning', subtitle: subId(DE_FULL) },
+      serve: { start: [decision(1, 0, DE_FULL)] },
+    });
+    const body = await beforePlan(
+      () => ctx.controller.begin(),
+      () => restart(ctx),
+    );
+    expect(body).toMatchObject({ subtitle_track_id: DE_FULL });
+    expect(ctx.calls.replan).toHaveLength(0);
+  });
+
+  it('keeps the tracks that played when a continue is stopped before its plan came', async () => {
+    const ctx = await started({
+      serve: { replan: [decision(2, 0, DE_FORCED), decision(3, 0)] },
+    });
+    const { controller, calls } = ctx;
+    // The viewer turns the subtitle off; the settings must not bring it back.
+    await controller.trackChange({ audio: audioId(0) }, 'subtitle');
+    await controller.stop();
+    const body = await beforePlan(
+      () => controller.continueAt(0),
+      () => restart(ctx),
+    );
+    expect(body).not.toHaveProperty('subtitle_track_id');
+    expect(calls.replan).toHaveLength(2);
+  });
+});
+
 describe('an audio change', () => {
   /** German audio on the German forced track; then the answers for the audio changes. */
   const afterStart = (...replans: S['PlaybackDecision'][]) => ({

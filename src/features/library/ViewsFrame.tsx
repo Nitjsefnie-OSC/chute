@@ -18,7 +18,7 @@ import {
 } from '../../app/nav';
 import { useContentBack } from '../../app/shell/ShellBack';
 import { useBarHidden, useBarHold } from '../../app/shell/ShellBar';
-import { AVATAR_KEY, tabOfKey } from '../../app/shell/tabs';
+import { AVATAR_KEY, isTabKey } from '../../app/shell/tabs';
 import {
   FILTER_PILL_KEY,
   SORT_PILL_KEY,
@@ -33,10 +33,10 @@ import { createToolsSlot, type ToolsSlot } from './toolsSlot';
 
 const VIEW_KEY_PREFIX = 'lib-view:';
 /** The focus key of a view's segment in the switch. */
-export const viewPillKey = (view: string) => `${VIEW_KEY_PREFIX}${view}`;
+const viewPillKey = (view: string) => `${VIEW_KEY_PREFIX}${view}`;
 
-/** A view's tools, at the right end of the views row. */
-function ToolsOutlet({ slot }: { slot: ToolsSlot }) {
+/** A view's tools, at the right end of the header row. */
+export function ToolsOutlet({ slot }: { slot: ToolsSlot }) {
   const tools = useSyncExternalStore(slot.subscribe, slot.get);
   return <div className="library-tools">{tools}</div>;
 }
@@ -134,7 +134,7 @@ export function ViewsFrame<V extends string>({
     }
     const focused = getCurrentFocusKey();
     // Nothing of ours has the focus (the tab bar, the avatar): the shell decides.
-    if (!focused || tabOfKey(focused) !== null || focused === AVATAR_KEY) return false;
+    if (!focused || isTabKey(focused) || focused === AVATAR_KEY) return false;
     if (now.above && focused.startsWith(now.above.keyPrefix)) return false;
     if (focused.startsWith(VIEW_KEY_PREFIX)) {
       if (!now.above) return false;

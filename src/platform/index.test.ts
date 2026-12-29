@@ -5,6 +5,7 @@ import { getPlatform, setPlatformForTests } from '.';
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   setPlatformForTests(null);
 });
 
@@ -25,6 +26,20 @@ describe('getPlatform', () => {
     setPlatformForTests(null);
     expect(getPlatform().id).toBe('webos');
     expect(getPlatform().openSecretStore).toBe(openLocalSecretStore);
+  });
+
+  it.each([
+    ['Chrome/119.0.0.0', false],
+    ['Firefox/132.0', false],
+    ['Chrome/120.0.0.0', true],
+    ['Chrome/132.0.0.0', true],
+  ])('both platforms answer for %s whether glass is drawn: %s', (agent, glass) => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(agent);
+    expect(getPlatform().drawsGlass()).toBe(glass);
+    installFakeBridge();
+    setPlatformForTests(null);
+    expect(getPlatform().id).toBe('webos');
+    expect(getPlatform().drawsGlass()).toBe(glass);
   });
 
   it('is memoised: a bridge that appears later does not switch the platform', () => {

@@ -3,6 +3,7 @@ import { FocusGroup, focusFromPointer } from '../../app/nav';
 import { useT } from '../../i18n';
 import {
   Artwork,
+  CardBadges,
   CardFrame,
   CardSkeleton,
   FocusIndexMemory,
@@ -56,6 +57,7 @@ function SeasonCard({
       art={
         <>
           <Artwork src={url(season.poster_url)} thumbhash={season.poster_thumbhash} title={label} />
+          <CardBadges item={season} raised={progress !== null} />
           {season.user_data ? (
             <WatchStatus
               played={season.user_data.played}

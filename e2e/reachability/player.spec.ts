@@ -1,27 +1,9 @@
 import { expect, type Page } from '@playwright/test';
 import { pressPlayKey, routeControlSocket, type FakeOptions } from '../fakeSilo.ts';
+import { armVideo } from '../flows/support.ts';
 import { activate, byKey, RICH, screenTest, setUpAudits, tab } from './harness.ts';
 
 setUpAudits();
-
-/** No media plays in the fake server: the video gets a playhead of its own (see flows/support.ts). */
-async function armVideo(page: Page) {
-  await page.evaluate(`(() => {
-    const video = document.querySelector('video');
-    let time = 0;
-    Object.defineProperty(video, 'currentTime', {
-      get: () => time,
-      set: (value) => { time = value; },
-      configurable: true,
-    });
-    window.__moveTo = (seconds) => {
-      time = seconds;
-      video.dispatchEvent(new Event('timeupdate'));
-    };
-    window.__endVideo = () => video.dispatchEvent(new Event('ended'));
-    video.dispatchEvent(new Event('playing'));
-  })()`);
-}
 
 async function playMovie(page: Page) {
   await page
@@ -169,7 +151,8 @@ async function playRewatch(page: Page) {
 
 screenTest(
   'player episodes menu',
-  { ...NEXT_EPISODE, seasons: 3, episodeCount: 5 },
+  // Episode 1.2 cannot play: its row stays a stop between the others.
+  { ...NEXT_EPISODE, seasons: 3, episodeCount: 5, unreadable: ['e12'] },
   async (page) => {
     await playRewatch(page);
     await showOverlay(page);

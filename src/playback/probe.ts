@@ -1,6 +1,7 @@
 import Hls from 'hls.js';
 import { getPlatform } from '../platform';
 import type { ProfileProbe } from './deviceProfile';
+import { supportsAudioSelection } from './engine/HtmlVideoEngine';
 
 /** Runs the capability probes the device profile is built from. */
 export async function collectProfileProbe(): Promise<ProfileProbe> {
@@ -16,8 +17,8 @@ export async function collectProfileProbe(): Promise<ProfileProbe> {
     manufacturer: platform.manufacturer,
     appVersion: __APP_VERSION__,
     osVersion: platform.readPlatformVersion(),
-    isC1Chromium79:
-      platform.readChromeMajor() === 79 && /^OLED\d\dC1/.test(platform.readModelName?.() ?? ''),
+    nativeDolbyVisionHls: platform.nativeDolbyVisionHls(),
     hlsJs: Hls.isSupported(),
+    nativeAudioSelection: platform.nativeAudioSelection && supportsAudioSelection(),
   };
 }

@@ -42,7 +42,7 @@ import type { WatchTonightMode } from '../features/watchTonight/queries';
 import { SuggestionScreen } from '../features/watchTonight/SuggestionScreen';
 import { SettingsScreen } from '../features/settings/SettingsScreen';
 import { CardPrefsProvider } from '../ui/media';
-import type { Launch } from './launch';
+import { parseLaunch, type Launch } from './launch';
 import { KeepOkRepeats, Navigator, useNavigator, type NavApi } from './nav';
 import { NoticeProvider, QuietNotices } from './notice';
 import { ServerRegistry } from './servers';
@@ -55,7 +55,8 @@ type FlowScreen =
   | { name: 'add' }
   /** The saved servers. */
   | { name: 'servers' }
-  | { name: 'signIn' }
+  /** `from` is the server that was active before: Back makes it the active one again. */
+  | { name: 'signIn'; from?: string }
   | { name: 'password' }
   /** `autoSelect` is off after "Switch profile", so a single profile is still shown. */
   | { name: 'profiles'; autoSelect: boolean; resumeId?: string }
@@ -64,7 +65,7 @@ type FlowScreen =
   | ({ name: 'sectionGrid' } & ExploreTarget)
   /** Watch Tonight: the question, and with a mode one suggestion at a time. */
   | { name: 'watchTonight'; mode?: WatchTonightMode }
-  /** One collection of a library, read-only. */
+  /** One collection, read-only. */
   | ({ name: 'collection' } & CollectionTarget)
   /** A movie, series, season or episode page. */
   | ({ name: 'detail' } & DetailTarget)
@@ -104,9 +105,9 @@ export interface FlowAppProps {
 const STAMP_INTERVAL_MS = 5 * 60_000;
 
 /**
- * Where a server opens, from its session and the device's "Profile at launch" setting: the shell
- * when the last profile reopens, else the picker. Showing the picker forgets the open profile and
- * its PIN proof, so a PIN profile asks for its PIN again.
+ * Where a server opens, from its session and the device's "Profile at launch" setting: the sign-in
+ * without a session, else the profiles, with the one to reopen when the setting says so. The session
+ * forgets its open profile and the PIN proof, so a PIN profile asks for its PIN again.
  */
 function entryScreen(
   registry: ServerRegistry,
@@ -188,6 +189,24 @@ function SignedOutWatcher({ session, onEnd }: { session: Session | null; onEnd: 
   return null;
 }
 
+/** The app was launched again while it runs: the title that launch names goes to `onTitle`. */
+function RelaunchWatcher({
+  onTitle,
+}: {
+  onTitle: (nav: NavApi<FlowScreen>, itemId: string) => void;
+}) {
+  const nav = useNavigator<FlowScreen>();
+  useEffect(
+    () =>
+      getPlatform().onRelaunch((params) => {
+        const { title } = parseLaunch(params);
+        if (title) onTitle(nav, title);
+      }),
+    [nav, onTitle],
+  );
+  return null;
+}
+
 /**
  * The app flow as a screen stack: add server or the server list → signIn (→ password) → profiles
  * → shell → player. Every saved server has its own session, so the sign-in screens, the profiles
@@ -233,22 +252,40 @@ export function FlowApp({
     return () => clearInterval(id);
   }, [origin, registry, prefs]);
 
-  /** Opens the shell as the root of a fresh visit: Home selected, no focus remembered. */
+  /** The title a launch asked for, until a profile is open to show it. */
+  const askedTitle = useRef(launch.title);
+  /**
+   * Opens the shell as the root of a fresh visit: Home selected, no focus remembered. The title a
+   * launch asked for opens over it, so Back from there goes to Home. One the server does not know
+   * opens too: its page says so, where Home alone would leave the viewer wondering.
+   */
   const openShell = useCallback((nav: NavApi<FlowScreen>) => {
     setShellMemory(new ShellMemory());
     nav.reset({ name: 'shell' });
+    const itemId = askedTitle.current;
+    if (!itemId) return;
+    askedTitle.current = undefined;
+    nav.push({ name: 'detail', itemId });
   }, []);
+
+  /** Without an open profile the title waits for one, whichever way the viewer gets there. */
+  const openLaunchedTitle = useCallback(
+    (nav: NavApi<FlowScreen>, itemId: string) => {
+      askedTitle.current = itemId;
+      if (session?.get()?.profileId) openShell(nav);
+    },
+    [session, openShell],
+  );
 
   /** Makes a server the active one and goes on at the step its session allows. */
   const enter = useCallback(
     (nav: NavApi<FlowScreen>, target: string) => {
       setOrigin(target);
       const screen = entryScreen(registry, prefs, target);
-      if (screen.name === 'signIn') nav.push(screen);
-      else if (screen.name === 'shell') openShell(nav);
+      if (screen.name === 'signIn') nav.push({ ...screen, from: origin ?? undefined });
       else nav.reset(screen);
     },
-    [registry, prefs, openShell],
+    [registry, prefs, origin],
   );
 
   const renderScreen = (screen: FlowScreen, nav: NavApi<FlowScreen>) => {
@@ -350,8 +387,15 @@ export function FlowApp({
           <SignInScreen
             onSignedIn={() => nav.reset({ name: 'profiles', autoSelect: true })}
             onPassword={() => nav.push({ name: 'password' })}
-            // The sign-in screen is the root after a sign-out; Back then leads to the servers.
-            onBack={() => (nav.depth > 1 ? nav.pop() : nav.replace({ name: 'servers' }))}
+            onBack={() => {
+              if (screen.from) {
+                registry.touch(screen.from);
+                setOrigin(screen.from);
+              }
+              // The sign-in screen is the root after a sign-out; Back then leads to the servers.
+              if (nav.depth > 1) nav.pop();
+              else nav.replace({ name: 'servers' });
+            }}
           />,
           'signIn',
         );
@@ -566,6 +610,7 @@ export function FlowApp({
       <Navigator initial={initial} renderScreen={renderScreen}>
         <SignedOutWatcher session={session} onEnd={clearOffer} />
         <ProfileLockedWatcher session={session} onLocked={clearOffer} />
+        <RelaunchWatcher onTitle={openLaunchedTitle} />
       </Navigator>
     </NoticeProvider>
   );

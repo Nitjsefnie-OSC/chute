@@ -6,6 +6,7 @@
 import type { Language, MessageKey } from '../../i18n';
 import { languageName } from '../../i18n/languages';
 import type { CatalogItem } from './cardInfo';
+import type { ServerBadge } from './serverBadges';
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string;
 
@@ -31,6 +32,26 @@ const EDGE_CAP = 4;
 const capOf = (position: BadgePosition) =>
   position === 'left-edge' || position === 'right-edge' ? EDGE_CAP : CORNER_CAP;
 
+/** What the badges read of an item, all of it optional: a season has only its `availability`. */
+export type BadgeItem = Pick<
+  CatalogItem,
+  | 'advisory_age'
+  | 'availability'
+  | 'content_rating'
+  | 'custom_overlays'
+  | 'networks'
+  | 'original_language'
+  | 'overlay_summary'
+  | 'rating_imdb'
+  | 'rating_rt_audience'
+  | 'rating_rt_critic'
+  | 'rating_tmdb'
+  | 'runtime'
+  | 'show_status'
+  | 'studios'
+  | 'year'
+>;
+
 interface BadgeContext {
   t: Translate;
   lang: Language;
@@ -42,8 +63,10 @@ interface BadgeDef {
   enabled: boolean;
   /** The tint of the badge's fill; the document may override it with `accentColor`. */
   accent?: string;
+  /** The tint where it depends on the item's data; `accentColor` overrides it too. */
+  accentOf?: (item: BadgeItem) => string;
   /** The badge's text for an item, or null when the item has no data for it. */
-  text: (item: CatalogItem, context: BadgeContext) => string | null;
+  text: (item: BadgeItem, context: BadgeContext) => string | null;
 }
 
 const nonEmpty = (value: string | undefined): string | null => (value?.trim() ? value : null);
@@ -106,6 +129,12 @@ function showStatusText(status: string | undefined, t: Translate): string | null
     ? SHOW_STATUS_KEYS[value.toLowerCase()]
     : undefined;
   return key ? t(key) : value;
+}
+
+/** Nothing of the series or season is missing; null without data. */
+function isComplete({ availability }: BadgeItem): boolean | null {
+  if (!availability || availability.total <= 0) return null;
+  return availability.have >= availability.total;
 }
 
 /**
@@ -282,6 +311,19 @@ const REGISTRY: readonly BadgeDef[] = [
     enabled: false,
     text: (item, { t }) => showStatusText(item.show_status, t),
   },
+  {
+    id: 'availability',
+    position: 'top-left',
+    enabled: false,
+    accentOf: (item) => (isComplete(item) ? '#21c452' : '#f59e0b'),
+    text: (item, { t }) => {
+      const complete = isComplete(item);
+      if (complete === null) return null;
+      return complete
+        ? t('card.badge.complete')
+        : `${item.availability!.have}/${item.availability!.total}`;
+    },
+  },
 ];
 
 /**
@@ -301,10 +343,11 @@ export type BadgeGlyph =
   | 'clock'
   | 'globe'
   | 'building'
-  | 'tv';
+  | 'tv'
+  | 'check';
 
 /** The glyph of a badge id for an item; null where the web draws a wordmark or no icon at all. */
-const GLYPHS: Record<string, BadgeGlyph | ((item: CatalogItem) => BadgeGlyph | null)> = {
+const GLYPHS: Record<string, BadgeGlyph | ((item: BadgeItem) => BadgeGlyph | null)> = {
   resolution: 'monitor',
   audio: (item) => (item.overlay_summary?.audio?.toLowerCase() === 'atmos' ? null : 'volume'),
   audio_channels: 'volume',
@@ -319,9 +362,10 @@ const GLYPHS: Record<string, BadgeGlyph | ((item: CatalogItem) => BadgeGlyph | n
   studio: 'building',
   network: 'tv',
   show_status: 'tv',
+  availability: (item) => (isComplete(item) ? 'check' : null),
 };
 
-function glyphOf(id: string, item: CatalogItem): BadgeGlyph | null {
+function glyphOf(id: string, item: BadgeItem): BadgeGlyph | null {
   const glyph = GLYPHS[id];
   return typeof glyph === 'function' ? glyph(item) : (glyph ?? null);
 }
@@ -354,15 +398,17 @@ export interface BadgePrefs {
   /** Whether the document's preset draws glyphs on badges that do not say so themselves. */
   preferIcon: boolean;
   items: Readonly<Record<string, BadgeSetting>>;
+  /** The badges the server defines itself, in their order; absent on a server without any. */
+  server?: readonly ServerBadge[];
 }
 
-const isPosition = (value: unknown): value is BadgePosition =>
+export const isPosition = (value: unknown): value is BadgePosition =>
   typeof value === 'string' && (BADGE_POSITIONS as readonly string[]).includes(value);
 
-const isHexColour = (value: unknown): value is string =>
+export const isHexColour = (value: unknown): value is string =>
   typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value);
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
@@ -390,7 +436,7 @@ function settingOf(def: BadgeDef, stored: unknown): BadgeSetting {
   return setting;
 }
 
-function documentOf(raw: unknown): Record<string, unknown> | null {
+export function documentOf(raw: unknown): Record<string, unknown> | null {
   if (typeof raw === 'string') {
     try {
       const parsed: unknown = JSON.parse(raw);
@@ -456,14 +502,10 @@ export type CardBadges = Record<BadgePosition, Badge[]>;
 
 /**
  * The badges an item shows in each position: the enabled ones that have data for the item, a
- * combined badge in place of the ones it covers, ranked by the document's order, cut to what a
- * corner or an edge rail holds.
+ * combined badge in place of the ones it covers, ranked by the document's order, then the server's
+ * own, cut to what a corner or an edge rail holds.
  */
-export function cardBadges(
-  item: CatalogItem,
-  prefs: BadgePrefs,
-  context: BadgeContext,
-): CardBadges {
+export function cardBadges(item: BadgeItem, prefs: BadgePrefs, context: BadgeContext): CardBadges {
   const result: CardBadges = {
     'top-left': [],
     'bottom-left': [],
@@ -485,13 +527,20 @@ export function cardBadges(
     const stack = result[setting.position];
     const text = def.text(item, context);
     if (text === null || stack.length >= capOf(setting.position)) continue;
+    const accent = setting.accent ?? def.accentOf?.(item);
     const glyph = (setting.showIcon ?? prefs.preferIcon) ? glyphOf(def.id, item) : null;
     stack.push({
       id: def.id,
       text,
-      ...(setting.accent ? { accent: setting.accent } : {}),
+      ...(accent ? { accent } : {}),
       ...(glyph ? { glyph } : {}),
     });
+  }
+  for (const { id, position, accent, text: textOf } of prefs.server ?? []) {
+    const stack = result[position];
+    const text = textOf(item);
+    if (text === null || stack.length >= capOf(position)) continue;
+    stack.push({ id, text, ...(accent ? { accent } : {}) });
   }
   return result;
 }

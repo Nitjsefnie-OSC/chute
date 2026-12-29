@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { distIndexUrl } from '../paths.ts';
 import { pressPlayKey, startFakeSilo, type FakeOptions } from '../fakeSilo.ts';
 
@@ -15,6 +15,31 @@ export async function openSettingsFromHome(page: Page, origin: string) {
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Einstellungen' })).toBeVisible();
+  // Which section is first depends on what the server knows.
+  await expect(page.getByTestId(/^settings-nav-/).first()).toBeFocused();
+}
+
+/**
+ * Presses `key` until `target` has the focus, at most `most` times. It first waits for the target:
+ * a part of a screen can arrive with an answer of its own (a section of the settings), and keys
+ * pressed before that walk past the place where it will stand. Every press has to move the focus.
+ */
+export async function pressUntilFocused(page: Page, key: string, target: Locator, most = 10) {
+  await expect(target).toBeVisible();
+  const goal = await target.getAttribute('data-focus-key');
+  const focused = () =>
+    page.evaluate<string | null>(`document.activeElement?.getAttribute('data-focus-key') ?? null`);
+  let at = await focused();
+  for (let presses = 0; at !== goal; presses += 1) {
+    const from = at;
+    expect(presses, `${key} towards ${goal}: the focus is on ${from}`).toBeLessThan(most);
+    await page.keyboard.press(key);
+    await expect
+      .poll(focused, `${key} towards ${goal}: the focus stopped on ${from}`)
+      .not.toBe(from);
+    at = await focused();
+  }
+  await expect(target).toBeFocused();
 }
 
 export async function openSeriesDetail(

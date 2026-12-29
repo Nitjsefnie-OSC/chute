@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { distIndexUrl } from './paths.ts';
 import { startFakeSilo, stopFakeServers } from './fakeSilo.ts';
+import { armVideo } from './flows/support.ts';
 
 test.afterAll(stopFakeServers);
 
@@ -50,7 +51,7 @@ test('the start of a playback shows the loading cue without a gap until the firs
   expect(gaps, 'frames with a player layer and no cue').toEqual([]);
 
   // The first frame ends the cue.
-  await page.evaluate("document.querySelector('video').dispatchEvent(new Event('playing'))");
+  await armVideo(page);
   await expect(page.getByTestId('player-cue')).toHaveCount(0);
 });
 

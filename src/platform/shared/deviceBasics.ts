@@ -8,6 +8,9 @@ export function chromeMajorFromUserAgent(ua: string): number | null {
 /** The running engine's Chromium major version. */
 export const readChromeMajor = (): number | null => chromeMajorFromUserAgent(navigator.userAgent);
 
+/** The glass is for Chromium 120 and newer; an unknown engine counts as older. */
+export const drawsGlass = (): boolean => (readChromeMajor() ?? 0) >= 120;
+
 /** What every platform can tell from web standards alone. */
 export function readBasicDeviceInfo(): Omit<DeviceInfo, 'platform'> {
   return {

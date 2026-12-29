@@ -41,6 +41,7 @@ Launch parameters work as query strings in the browser:
 | Parameter | Effect |
 |---|---|
 | `?server=<address>` | pre-fills the server address |
+| `?title=<id>` | opens the page of the title with this id in Silo, once a profile is open; Back goes to Home |
 | `?probe` | opens the diagnostics probe instead of the app |
 | `?transport=direct` or `?transport=service` | how the app talks to Silo (default `direct`; `service` uses the bundled JS service as a proxy) |
 
@@ -71,7 +72,15 @@ The app is not in the LG Content Store yet. To install a release without a comma
 - `PROBE=1` opens the diagnostics probe instead of the app.
 - `TRANSPORT=direct|service` chooses how the app talks to Silo (default `direct`).
 
-**A released `.ipk`:** each [release](https://github.com/Thazzr/chute/releases) carries the package with its SHA-256 and the license notices of the bundled third-party packages. With the TV connected as above (steps 1 and 2), install it with:
+To open a title, also in the app that runs already:
+
+```bash
+npx ares-launch --device tv --params '{"title":"<id>"}' io.github.thazzr.chute
+```
+
+An id the server doesn't know opens the message that the title is no longer available, and Back goes to Home from there too.
+
+**A released `.ipk`:** each [release](https://github.com/Thazzr/chute/releases) carries the package with its SHA-256, the manifest for the webOS Homebrew Channel and the license notices of the bundled third-party packages. With the TV connected as above (steps 1 and 2), install it with:
 
 ```bash
 npx ares-install --device tv io.github.thazzr.chute_<version>_all.ipk
@@ -101,7 +110,7 @@ The rules for working with the test TV (never deploy over an open player, what m
 |---|---|
 | `npm run dev` | the Vite dev server in the browser |
 | `npm run build` | the production bundle in `dist/`: one classic script for webOS |
-| `npm run check:bundle` | checks `dist/` for webOS: ES2019 syntax, a classic script, relative paths, one JS file, matching versions, the splash picture |
+| `npm run check:bundle` | checks `dist/` for webOS: ES2019 syntax, the known CSS gaps of Chromium 79, a classic script, relative paths, one JS file, matching versions, the splash picture |
 | `npm run package` | builds the `.ipk` in `out/` |
 | `npm run tv:deploy` | builds, packages, installs and launches on the TV |
 | `npm run verify` | the full gate, see below |
@@ -125,7 +134,7 @@ The rules for working with the test TV (never deploy over an open player, what m
 3. **lint**: ESLint and the Prettier check
 4. **unit tests**: Vitest with React Testing Library and jsdom; the API is mocked with MSW, and fixtures are typed against the generated API types
 5. **build**
-6. **bundle check**: `es-check` for ES2019 (Chromium 79 on webOS 6), a classic script, relative paths, one JS file, matching versions, a 1920×1080 PNG as the splash picture
+6. **bundle check**: `es-check` for ES2019 (Chromium 79 on webOS 6), none of the CSS that Chromium 79 does not know and the build cannot lower (`aspect-ratio`, `inset` with a variable, `:where()`, `:focus-visible`, `:has()`, an `:is()` without its twin), a classic script, relative paths, one JS file, matching versions, a 1920×1080 PNG as the splash picture
 7. **e2e**: Playwright in Chromium at 1920×1080. It loads `dist/index.html` over `file://`, the way the TV loads the app, and drives it by keyboard only, like a remote. `e2e/flows/<area>.spec.ts` hold the flows of each part of the app, `e2e/boot.spec.ts` the start screen, and `e2e/reachability/<area>.spec.ts` walk every screen with the arrow keys alone, at 1920×1080 and 1280×720, and fail on an interactive element no key reaches, on a key that leaves nothing focused and on a key that moves the focus out of a modal dialog that stays open, or out of a menu that says it keeps the focus (`data-focus-trap` on its root; the player's menus, the sort list and the avatar menu carry it). After each walk it presses Back once in every dialog or menu that held the focus, and fails when the focus does not stay where that put it: when it is on another element, or on nothing visible, 400 ms later (the navigation library restores a lost focus after 300 ms), or when no arrow key moves it until it is set again (`AUDIT_DUMP=1` prints each walk's counts, among them `closed`, the overlays checked this way, and `unprobed`, the checks that could not be finished; `AUDIT_DUMP=all` every element it saw; its direction report is printed and never fails). They share the fake Silo server in `e2e/fakeSilo.ts`. `e2e/audit.selftest.spec.ts` checks the audit itself on small static pages, so that an audit that no longer reports a kind of failure fails the gate.
 8. **package**: `ares-package` as a packaging probe
 
@@ -151,7 +160,8 @@ Before a phase ends, its flows are also tested on a real TV, with direct play an
   - the [user guide](https://thazzr.github.io/chute/) at the site's root, built from `wiki/` (see *The user guide* below);
   - the [test results card](https://thazzr.github.io/chute/status/test-results-dark.svg) in the README, drawn from the latest CI run and the latest mutation run;
   - the [mutation report](https://thazzr.github.io/chute/mutation/);
-  - the badge data.
+  - the badge data;
+  - the [nightly build](https://thazzr.github.io/chute/contribute/nightly) under `/nightly/`: the `.ipk` of the newest push to `main` whose gate was green, with its checksum and `build.txt`.
 
   It is the only workflow that deploys the site. The others hand it their results as artifacts.
 
@@ -182,6 +192,10 @@ npm run generate:api
 
 ## Project layout
 
+![How Chute is built, from top to bottom: the Silo server; the app with its screens, navigation, playback logic and Silo client, written once for every TV; two fixed interfaces, Platform and PlayerEngine; below them the parts per TV brand. The LG side with the webOS adapter and the web player works today. The Samsung side, a Tizen adapter as a first draft and a planned AVPlay player, does not run yet.](architecture.webp)
+
+Whatever depends on the TV goes below the two interfaces. The app asks what the TV can do, never which TV it is.
+
 | Path | What is there |
 |---|---|
 | `src/api/` | the generated client, the transport layer (direct or through the JS service), sign-in tokens and refresh |
@@ -210,7 +224,7 @@ npm run generate:api
   4. Bring the commit to `main` as the last commit of a push, or as the last commit of a pull request merged with a merge commit or a rebase. A squash merge changes the subject, and nothing is released.
   - The run sets the annotated tag `v0.X.0` on the pushed commit (the merge commit, when there is one) with the summary as its message, after its gate is green. A release commit without the summary line, or for a version that is tagged on another commit, fails the run.
   - The tag can still be set locally instead: `git tag -a v0.X.0 -m "<short description>"` on the last commit, then `git push --atomic origin main v0.X.0`.
-  - The run's `Plan` job finds the tag and checks that it and the versions agree (`scripts/release-tag.mjs`, `scripts/release-check.mjs`); the gate runs on the tag, or on the commit the tag will be on; `Release assets` takes the `.ipk` the gate built and writes its SHA-256 and the notes (the tag's message and that version's changelog section); `Publish the release` creates the GitHub release with the `.ipk`, the checksum and `THIRD_PARTY_NOTICES.txt`. Only that last job holds a token that can write (it also sets the tag), and it runs no code from the repository or from npm.
+  - The run's `Plan` job finds the tag and checks that it and the versions agree (`scripts/release-tag.mjs`, `scripts/release-check.mjs`); the gate runs on the tag, or on the commit the tag will be on; `Release assets` takes the `.ipk` the gate built and writes its SHA-256, the Homebrew manifest (`scripts/homebrew-manifest.mjs`: id, version and title from `appinfo.json`, the description from `package.json`) and the notes (the tag's message and that version's changelog section); `Publish the release` creates the GitHub release with the `.ipk`, the checksum and `THIRD_PARTY_NOTICES.txt`. Only that last job holds a token that can write (it also sets the tag), and it runs no code from the repository or from npm.
   - A tag with a SemVer pre-release suffix (`v0.4.0-rc.1`) becomes a pre-release; every other tag becomes a normal release, marked as the latest.
   - By hand: run the CI workflow with the tag as its input `tag`. A tag that does not exist yet also needs the input `summary` and a run on `main`, and is set on that run's commit after the gate. If the release itself fails after the tag was set, run all jobs again, not only the failed ones. For a tag that exists, e.g. one that reached GitHub without its commit's run, it runs the gate for that tag first, marks the release as the latest only when no higher version exists, and works for tags from v0.8.0 on (older trees lack the gate's jobs).
 - The build writes `THIRD_PARTY_NOTICES.txt` into the bundle (`scripts/third-party-notices.mjs`). It fails when a bundled package has a license that is not compatible with the MPL-2.0.

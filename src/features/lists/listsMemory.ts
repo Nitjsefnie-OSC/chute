@@ -8,7 +8,7 @@ import {
 } from './lists';
 
 /**
- * One stay on a view, from entering it until another view or tab takes its place. A title opened from
+ * One stay on a list, from entering it until another list or tab takes its place. A title opened from
  * the list does not end it.
  */
 export interface ListVisit {
@@ -20,8 +20,8 @@ export interface ListVisit {
 }
 
 /**
- * What the tab of the viewer's own lists remembers for the session: the view it showed, the type of
- * each view, the sort of each view the server does not save it for and, through `indices`, the
+ * What the tab of the viewer's own lists remembers for the session: the list it showed, the type of
+ * each list, the sort of each list the server does not save it for and, through `indices`, the
  * focused card of each grid. It lives with the shell's memory, like the library tabs' (LibraryMemory).
  */
 export class ListsMemory {
@@ -40,7 +40,7 @@ export class ListsMemory {
   }
 
   show(list: PersonalList): void {
-    // OK on the segment that is selected changes nothing.
+    // Picking the list that is shown changes nothing.
     if (list !== this.shown) this.endVisit();
     this.shown = list;
   }

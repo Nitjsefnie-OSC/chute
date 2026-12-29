@@ -24,6 +24,35 @@ made for the remote control and the couch
 
 A chute is where a silo lets its grain out. This one brings what is on your Silo server to the TV.
 
+## Before you install it
+
+**Which TVs it runs on**
+
+| webOS | State |
+|---|---|
+| 24 and 26 | developed and tested here, on the maintainer's own LG TV |
+| 6 | tested by a contributor on an LG C1 (webOS 6.5.3), Dolby Vision included; some screens may not look right yet |
+| 22 and 23 | nobody has reported a test yet; [yours would help](https://thazzr.github.io/chute/contribute/testing-on-your-tv) |
+
+**Where your data goes**
+
+- The app talks to the Silo server whose address you enter, and to streaming addresses that server hands out.
+- There is one exception: a YouTube trailer's still is loaded from YouTube's picture host, which therefore sees your IP address, as with any picture on the web. The app sends no sign-in and no title along.
+- No analytics, no advertising, no crash reports sent anywhere, no account with this project.
+- Your sign-in stays on the TV, encrypted where the TV's browser engine offers it. Signing out or removing the server deletes it.
+
+**What it cannot do yet**
+
+- Requests, Watch Party, notifications, Live TV, and music and audiobooks are missing. Silo's admin area is not planned.
+- Known faults are public: [open bugs](https://github.com/Thazzr/chute/issues?q=is%3Aissue+is%3Aopen+label%3Abug).
+
+**Who makes it, and how**
+
+- [@Thazzr](https://github.com/Thazzr) maintains it, with [contributors](https://github.com/Thazzr/chute/graphs/contributors) who build and test on their own TVs. Who decides what is written down in [`MAINTAINERS.md`](MAINTAINERS.md).
+- Claude Code, an AI coding agent, wrote most of the code. The maintainer decides what is built and how it behaves, reads the code and tests it on a real TV.
+- Every pull request has to pass the full gate before it is merged, and `main` is walked through on a TV before a release.
+- Each release is built by GitHub from the tagged source, with a SHA-256 checksum beside the file. You can also [build it yourself](docs/development.md#install-it-on-a-tv).
+
 ## What it does
 
 It works with any Silo server (API v2): you enter the server's address on the TV, nothing is built in.
@@ -36,7 +65,7 @@ It works with any Silo server (API v2): you enter the server's address on the TV
 | **Movies and Series** | recommended rows, collections, and a browse grid with sort, filters (genre, decade, content rating, watch state) and a letter rail |
 | **Detail pages** | laid out like Silo's web app: title art, ratings, quality badges, season and episode pages of their own, cast and crew, similar titles, box sets, and person pages with filmography; mark watched, favourite, rate and add to the watchlist; pick the version, audio and subtitles before playing |
 | **Search** | results while you type: box sets, people, movies, series and episodes; the keyboard has ä, ö, ü and ß |
-| **Your Stuff** | your favourites, your watchlist and your history as three views of one tab, with the web app's sorts and its type filter; the sort of the favourites and of the watchlist is saved for your profile, as in the web app |
+| **Your Stuff** | your favourites, your watchlist and your history, picked in the menu of one tab, with the web app's sorts and its type filter; the sort of the favourites and of the watchlist is saved for your profile, as in the web app |
 | **Card actions** | hold OK on a title's card for its menu: play or resume at once, play from the beginning, mark watched, favourite, watchlist, not interested, and take a title out of Continue Watching, Next Up or a list, with Undo where the web app has it; under the Magic Remote's pointer a card shows a play disc |
 | **Playback** | Silo's playback protocol v3: direct play, and HLS remux and transcode through hls.js; resume and start over, with an optional rewind on resume |
 | **The player** | the layout of Silo's web player: a scrubber with buffer, trickplay previews, chapters and coloured intro, recap and credits; skips by your profile's steps; skip intro, recap and credits; previous and next episode; audio and subtitle menus that remember your pick per series or movie, with a subtitle delay; a quality menu that respects your bitrate limit; an Info panel; subtitles in your profile's appearance, set in the web app's dialog with a live preview |
@@ -77,30 +106,30 @@ This card updates itself after every CI run on `main` and every weekly mutation 
 
 - **CI** runs the full gate on every push to `main` and on every pull request: types, lint, unit and component tests, the webOS bundle check, end-to-end tests in a browser driven like a remote, and packaging. → [CI runs](https://github.com/Thazzr/chute/actions/workflows/ci.yml)
 - **Mutation testing** changes the code in thousands of small ways and counts how many of these changes the tests catch. A run below the 77 % baseline fails. → [Mutation report](https://thazzr.github.io/chute/mutation/)
-- **On a real TV:** every phase ends with a test of its flows, with direct play and HLS.
+- **On a real TV:** before a release the app is installed on an LG TV and the changed flows are walked through, with direct play and HLS.
 
 What each check does, and how to run it yourself: [Tests and quality checks](docs/development.md#tests-and-quality-checks).
 
 ## Status
 
-Early development, before 1.0: the [releases](https://github.com/Thazzr/chute/releases) can be installed in Developer Mode, and things may still change between them. v0.5.0 was the first release under the name Chute; the earlier ones carried the working title `silo-tv`. v0.6.1 added the player's control channel: a message an administrator sends from Silo's dashboard shows on the TV, and the dashboard can pause, resume and stop the playback. v0.7.0 adds your profile's settings in the web app's sections, with a connection speed test. v0.8.0 ends an episode or a film the way the web app does, gives every trailer its own still and keeps the focus where a dialog left it. v0.9.0 adds the card actions on a held OK and "Your Stuff" with your favourites, your watchlist and your history. The goal is a listing in the LG Content Store.
+Before 1.0 and in active development. It can be used every day for movies and series, and things may still change between [releases](https://github.com/Thazzr/chute/releases). What changed in each one is in the [changelog](CHANGELOG.md).
 
-| Phase | Scope | State |
-|---|---|---|
-| 0 · Feasibility | build for webOS, CORS, API client, code sign-in, a first playback | ✅ on the TV (webOS 24 and 26); webOS 6 itself not yet tested on hardware |
-| 1 · Foundation | servers, sign-in, profiles, app shell, TV navigation | 🟨 on the TV (all flows, 2026-11-11); loading, empty and error states still to finish |
-| 2 · Browse | home, libraries, detail pages, search, person pages, extras | 🟨 mostly on the TV; the detail pages after Silo's web app and the featured hero are built and partly checked there; AI translation still to check |
-| 3 · Player | playback, the overlay after Silo's web player, skips, quality, audio and subtitles, Up Next and the end screen | 🟨 released in v0.4.0; on the TV (2026-11-13): direct play with seeking, HLS, auto-play and the end screen; HDR titles still to check |
-| Hardening | an encrypted sign-in, HDR detection that does not hang on one TV service, measured start times | 🟨 mostly released in v0.5.0: the sign-in is encrypted, the HDR fallback is built, and launch, opening a title, the start of playback and seeking are measured on the TV and held against budgets; the start of HLS and the store permissions are open |
-| 4 · Personal | profile settings, the player's control channel, For You, calendar, watchlist, requests, shuffle, subtitle search, card actions on a held OK | 🟨 in progress; in v0.10.0, looked at on the TV (2026-12-26): For You, the calendar, shuffle, the subtitle search, "Watch Tonight", text size, weight, contrast and less motion, and a design round that brings the look nearer to Silo's web app; requests follow in a round of their own; in v0.9.0: the card actions on a held OK and "Your Stuff" with favourites, watchlist and history (on the TV, 2026-12-23); in v0.7.0: every settings section (playback, languages and subtitles, appearance, Home and libraries, connection, this TV; walked on the TV, 2026-12-22, what the playback settings do to a running title still to check); in v0.6.1: the control channel (on the TV, 2026-12-21); the pages are planned |
-| 5 · Extras | Watch Party, notifications, music and audiobooks, a screensaver, diagnostics | ⬜ planned |
-| 6 · Samsung Tizen | the same app for Samsung TVs | ⬜ after the LG release |
+| Area | State |
+|---|---|
+| Sign-in, profiles, several servers | ✅ released |
+| Home, libraries, detail pages, search, personal lists, calendar | ✅ released |
+| Player: direct play, HLS, subtitles, skips, Up Next, HDR10 and Dolby Vision | ✅ released |
+| Your profile's settings | 🟨 most of them; the rest is listed in [#154](https://github.com/Thazzr/chute/issues/154) |
+| Requests, Watch Party, notifications, music and audiobooks | ⬜ planned |
+| Live TV | 🟨 in review, from a contributor ([#109](https://github.com/Thazzr/chute/pull/109)) |
+| LG Content Store | ⬜ the goal, not submitted yet |
+| Samsung TVs (Tizen) | ⬜ a first draft, not run on a TV yet |
 
 Every feature and its state: [roadmap](docs/roadmap.md).
 
 ## Try it on your TV
 
-It is not in the LG Content Store yet. It is developed and tested on a 2024 LG TV (webOS 24 and 26); it is compiled for TVs from 2021 on (webOS 6), but its layout is not adapted to their older browser engines yet, and they are untested. You can install it in Developer Mode, from the file of a [release](https://github.com/Thazzr/chute/releases/latest), with a desktop program and no command line. You need a Silo server.
+It is not in the LG Content Store yet. You can install the file of a [release](https://github.com/Thazzr/chute/releases/latest) in LG's Developer Mode, with a desktop program and no command line. You need a Silo server and an LG TV from 2021 or later.
 
 → **[Install Chute on your LG TV](docs/install.md)**, step by step
 
@@ -111,7 +140,6 @@ It is not in the LG Content Store yet. It is developed and tested on a 2024 LG T
 - It is built for the TV's old browser engine: React and TypeScript, compiled for Chromium 79 (webOS 6) into one classic script.
 - Direct play uses the TV's own video element; HLS plays through [hls.js](https://github.com/video-dev/hls.js).
 - Everything webOS-specific sits behind one platform adapter, so a Samsung Tizen port adds an adapter instead of touching the app.
-- It is written with heavy AI assistance (Claude Code): one session plans and reviews, a subagent implements each package, and every change passes the full gate.
 
 | Area | Choice |
 |---|---|

@@ -20,6 +20,12 @@ const ep = (
   ...(files ? { files } : {}),
 });
 
+/** One row for a file that holds the episodes `number` to `end`. */
+const range = (season: number, number: number, end: number): NeighbourEpisode => ({
+  ...ep(season, number),
+  episode_number_end: end,
+});
+
 const ids = (list: readonly { contentId: string }[]) => list.map((e) => e.contentId);
 
 describe('nextSeasonNumber', () => {
@@ -108,6 +114,20 @@ describe('neighbourList and neighboursOf', () => {
     const list = neighbourList([ep(1, 3), ep(1, 1), ep(1, 2)]);
     expect(neighboursOf(list, 1, 1).previous?.contentId).toBe('e13');
     expect(neighboursOf(list, 1, 1).next?.contentId).toBe('e12');
+  });
+
+  it('takes the row of a file with several episodes as the place of each of them', () => {
+    const list = neighbourList([ep(1, 1), range(1, 2, 4), ep(1, 5)], [range(2, 1, 2), ep(2, 3)]);
+    for (const number of [2, 3, 4]) {
+      expect(neighboursOf(list, 1, number).previous?.contentId).toBe('e11');
+      expect(neighboursOf(list, 1, number).next?.contentId).toBe('e15');
+    }
+    expect(neighboursOf(list, 1, 1).next?.contentId).toBe('e12');
+    expect(neighboursOf(list, 1, 5).previous?.contentId).toBe('e12');
+    expect(neighboursOf(list, 1, 5).next?.contentId).toBe('e21');
+    expect(neighboursOf(list, 2, 2).previous?.contentId).toBe('e15');
+    expect(neighboursOf(list, 2, 2).next?.contentId).toBe('e23');
+    expect(neighboursOf(list, 1, 6)).toBe(NO_NEIGHBOURS);
   });
 
   it('has no neighbours when the episode is not in the list', () => {

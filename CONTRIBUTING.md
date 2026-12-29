@@ -1,6 +1,6 @@
 # Contributing to Chute
 
-Thank you for helping. Reports from TVs and webOS versions other than the test TV's are especially useful: the app is tested on webOS 24 and 26 so far, and it targets webOS 6 and newer.
+Thank you for helping. Reports from TVs and webOS versions other than the test TV's are especially useful: the app is tested on webOS 24 and 26, and by a contributor on webOS 6 (an LG C1). It targets webOS 6 and newer, and nobody has reported on 22 and 23 yet.
 
 ## Reporting a bug or an idea
 
@@ -14,7 +14,7 @@ Thank you for helping. Reports from TVs and webOS versions other than the test T
 
 ## Before you write code
 
-- Looking for something to build? The issues labelled [`help wanted`](https://github.com/Thazzr/chute/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) are open for anyone, and [`good first issue`](https://github.com/Thazzr/chute/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) marks the smallest. Each says what is already decided and what counts as done. Comment on the issue before you start, so that two people do not build the same thing.
+- Looking for something to build? The issues labelled [`help wanted`](https://github.com/Thazzr/chute/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) are open for anyone, and [`good first issue`](https://github.com/Thazzr/chute/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) marks the smallest. Each says what is already decided and what counts as done. Comment on the issue before you start, so that two people do not build the same thing; the issue is then assigned to you.
 - For anything else larger than a small fix, open an issue first, so we can agree on the behaviour before you build it. [`docs/roadmap.md`](docs/roadmap.md) shows what is planned and what is deliberately left out.
 - Setup, commands, running in the browser and installing on a TV are in [`docs/development.md`](docs/development.md).
 - The full house rules are in [`CLAUDE.md`](CLAUDE.md). The ones that matter most:
@@ -37,6 +37,10 @@ Thank you for helping. Reports from TVs and webOS versions other than the test T
 - Sign off every commit (`git commit -s`) to confirm the [Developer Certificate of Origin](https://developercertificate.org/). There is no contributor license agreement.
 - Contributions are made under the project's license, the [MPL-2.0](LICENSE).
 - Do not edit `CHANGELOG.md`: it is generated from the commits.
+- Do not edit `docs/roadmap.md` either: pull requests that are open side by side would meet there. Say in the description what it should say about your change, and it is added after the merge.
+- Tried it on a TV? Say which model and webOS version, what you did and what you saw, and add a picture or a video that shows no server address and no account name. For a fix of how something is drawn, worded or laid out, that is the proof it needs, and it does not wait for the maintainer's own TV.
 - AI-assisted contributions are welcome; this project is itself built with Claude Code. You remain responsible for what you submit, as with any other contribution.
+
+Who merges what, when a release is made and how someone becomes a maintainer is in [`MAINTAINERS.md`](MAINTAINERS.md).
 
 Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).

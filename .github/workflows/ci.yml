@@ -12,17 +12,19 @@
 #     tag on the pushed commit, verifies the commit and publishes the release. The tagged commit must be
 #     the last one of the push, and a pushed tag alone starts nothing.
 #   - By hand: run this workflow with the tag as input `tag`. A tag that exists, e.g. one pushed without
-#     its commit's run, is published after the gate ran for it. (The tag's tree needs this gate, so that
-#     works for tags newer than v0.7.0.) A tag that does not exist needs the input `summary` and a run on
-#     main, and is set on that run's commit.
+#     its commit's run, is published after the gate ran for it. (The tag's tree needs the scripts this
+#     workflow calls, so that works for tags newer than v0.11.1.) A tag that does not exist
+#     needs the input `summary` and a run on main, and is set on that run's commit.
 # A tag this workflow sets is set after the gate, right before the release. If only the release failed
 # after it, run all jobs again, not the failed ones alone: the plan then finds the tag on the commit.
 #
-# The release carries the .ipk the gate built, its SHA-256 and the third-party license notices; the
-# notes are the tag's annotation followed by git-cliff's section for this version. A tag with a SemVer
-# pre-release suffix (v0.4.0-rc.1) makes it a pre-release; every other tag is a normal release and the
-# "Latest" one, unless a run by hand publishes one below the highest version. The tag, package.json, appinfo.json, the service and the lock file must agree
-# (scripts/release-check.mjs), and the full gate must be green: a release never ships without it.
+# The release carries the .ipk the gate built, its SHA-256, the manifest for the webOS Homebrew Channel
+# (scripts/homebrew-manifest.mjs) and the third-party license notices; the notes are the tag's
+# annotation followed by git-cliff's section for this version. A tag with a SemVer pre-release suffix
+# (v0.4.0-rc.1) makes it a pre-release; every other tag is a normal release and the "Latest" one, unless
+# a run by hand publishes one below the highest version. The tag, package.json, appinfo.json, the
+# service and the lock file must agree (scripts/release-check.mjs), and the full gate must be green: a
+# release never ships without it.
 #
 # The token that can write to the repository never meets third-party code: everything that runs npm ci
 # (install scripts), the tests, the build or git-cliff has read-only permissions and no token at all;
@@ -160,6 +162,9 @@ jobs:
           cd out
           for file in *.ipk; do sha256sum "$file" > "$file.sha256"; done
 
+      - name: Write the Homebrew manifest
+        run: node scripts/homebrew-manifest.mjs out/*.ipk out/io.github.thazzr.chute.manifest.json
+
       # --current, the section of the tag that is checked out: --latest would take the newest tag's.
       - name: Write the release notes
         run: |
@@ -176,6 +181,7 @@ jobs:
           path: |
             out/*.ipk
             out/*.ipk.sha256
+            out/*.manifest.json
             dist/THIRD_PARTY_NOTICES.txt
             notes.md
           retention-days: 7
@@ -229,4 +235,4 @@ jobs:
             *-*) channel+=(--prerelease) ;;
           esac
           gh release create "$TAG" --verify-tag --title "Chute $version" --notes-file notes.md "${channel[@]}" \
-            out/*.ipk out/*.ipk.sha256 dist/THIRD_PARTY_NOTICES.txt
+            out/*.ipk out/*.ipk.sha256 out/*.manifest.json dist/THIRD_PARTY_NOTICES.txt

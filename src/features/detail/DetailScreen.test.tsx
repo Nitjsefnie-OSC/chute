@@ -1182,6 +1182,33 @@ describe('DetailScreen: a series', () => {
     expect(third.queryByTestId('season-progress')).toBeNull();
   });
 
+  it('draws the availability badge on the seasons that have the data, above the progress bar', async () => {
+    serveDetail(server, {
+      settings: {
+        values: { 'ui.card_overlays': { version: 2, items: { availability: { enabled: true } } } },
+      },
+      item: () => series(),
+      seasons: [
+        seasonOf(0),
+        seasonOf(1, { availability: { have: 3, total: 3 } }),
+        seasonOf(2, {
+          availability: { have: 5, total: 8 },
+          user_data: rollup({ watched_count: 2, unplayed_count: 3 }),
+        }),
+      ],
+      episodes,
+    });
+    setup({ itemId: 's1' });
+    await screen.findByTestId('season-rail');
+    const badge = (name: RegExp) => within(card(name)).queryByTestId('card-badge');
+    await waitFor(() => expect(badge(/Season 1/)).toHaveTextContent('Complete'));
+    expect(badge(/Season 2/)).toHaveTextContent('5/8');
+    expect(badge(/Specials/)).toBeNull();
+    const raised = (name: RegExp) => card(name).querySelector('.card-badges-raised');
+    expect(raised(/Season 1/)).toBeNull();
+    expect(raised(/Season 2/)).not.toBeNull();
+  });
+
   it('shows the poster of a season, and its label on a tile when it has none', async () => {
     serveDetail(server, {
       item: () => series(),

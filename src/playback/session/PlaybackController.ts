@@ -7,6 +7,7 @@
 // plays), ProgressReporter, Replanner, Recovery with the first-frame watchdog, StopSequence.
 import { CLIENT_NAME, type SiloClient } from '../../api/client';
 import type { Session } from '../../api/session';
+import { NATIVE_AUDIO_SELECTION } from '../deviceProfile';
 import { ControlChannel, type ControlSocket } from '../control/ControlChannel';
 import {
   CommandRejected,
@@ -19,7 +20,7 @@ import { controlSocketUrl } from '../control/protocol';
 import { mintTicket } from '../control/ticket';
 import { isHlsStream, type PlayerEngine } from '../engine/PlayerEngine';
 import { mediaUrlWithToken } from '../mediaUrl';
-import { tracksForSubtitlePick } from '../menus/trackMenus';
+import { audioIdentity, currentAudioIndex, tracksForSubtitlePick } from '../menus/trackMenus';
 import { rewound, type StartIntent } from '../resume';
 import { getResumeRewind } from '../resumeRewind';
 import {
@@ -36,7 +37,7 @@ import type { BufferingMode } from './bufferingQuality';
 import { BufferingManager, type BufferingAnswer, type BufferingView } from './BufferingManager';
 import { mediaFacts, plausible, previewFacts, type Item, type Tracks, type Version } from './facts';
 import { ProgressReporter } from './ProgressReporter';
-import { FirstFrameWatchdog, FreezeWatchdog, Recovery } from './recovery';
+import { AUDIO_TRACK_MISMATCH, FirstFrameWatchdog, FreezeWatchdog, Recovery } from './recovery';
 import { Replanner } from './replan';
 import { StopSequence } from './StopSequence';
 import {
@@ -140,6 +141,8 @@ export class PlaybackController {
    * replaced the element, and until then the old one still reports.
    */
   private engineLoad = this.load;
+  /** A mismatch revokes the claim for the rest of this playback attempt. */
+  private audioMismatch = false;
   private lastReading: PlayerReading | null = null;
   /** What the viewer wants: a reload after a lost connection or session follows it. */
   private viewerPaused = false;
@@ -232,7 +235,10 @@ export class PlaybackController {
           this.dolbyVisionMkv,
           nativeHlsFailed || this.profile!.nativeHlsFailed,
         );
-        if (!unwanted()) this.profile = profile;
+        if (!unwanted()) {
+          this.profile = profile;
+          if (this.audioMismatch) this.withdrawAudioClaim();
+        }
         return profile;
       },
       setStartPosition: (position) => {
@@ -364,7 +370,9 @@ export class PlaybackController {
     try {
       const [server, watch] = await Promise.all([
         loadInstallation(this.deps.client, this.deps.baseUrl),
-        loadWatch(this.deps.client, this.deps.contentId, this.deps.intent?.fileId),
+        loadWatch(this.deps.client, this.deps.contentId, this.deps.intent?.fileId, () =>
+          this.startQuality(),
+        ),
       ]);
       if (this.stopped) return;
       this.server = server;
@@ -401,6 +409,14 @@ export class PlaybackController {
     await this.start(this.resumeAt === null ? 0 : rewound(this.resumeAt, getResumeRewind()));
   }
 
+  /**
+   * The first start decides the quality: the intent's, else what the profile prefers (the server
+   * does not apply that setting itself). Later starts keep what the viewer picked.
+   */
+  private async startQuality(): Promise<string> {
+    return this.quality ?? (await this.deps.profileQuality?.()) ?? 'auto';
+  }
+
   /** Starts the playback at `position` seconds (0 means from the beginning). */
   async start(position: number, retryInstallation = true): Promise<void> {
     const epoch = ++this.epoch;
@@ -411,9 +427,7 @@ export class PlaybackController {
     this.buffering.started();
     this.startPosition = position;
     try {
-      // The first start decides the quality: the intent's, else what the profile prefers (the
-      // server does not apply that setting itself). Later starts keep what the viewer picked.
-      const quality = this.quality ?? (await this.deps.profileQuality?.()) ?? 'auto';
+      const quality = await this.startQuality();
       // Read before the start, not after it: a start that is left in flight must not wait on this.
       const subtitle =
         this.subtitleAuto === 'pending'
@@ -426,6 +440,7 @@ export class PlaybackController {
       this.subtitle = subtitle;
       this.profile = profile;
       this.attemptId = uuidV4();
+      this.audioMismatch = false;
       const answer = await requestStart(this.deps.client, {
         installationId: this.server.id,
         fileId: this.fileId,
@@ -512,6 +527,8 @@ export class PlaybackController {
       this.load = new Load(this.load.id + 1, nativeHls);
       // The old element is replaced; the new one arms the watchdog when it is attached.
       this.watchdog.disarm();
+    } else if (this.load.metadataShown && this.engine && !this.applyAudio(plan, this.engine)) {
+      return false;
     }
     // `hold`: the plan is the current one, but the screen waits for the replan that follows.
     if (!options.hold) this.publishReady(plan, options.autoplay);
@@ -599,9 +616,10 @@ export class PlaybackController {
 
   /** The session is gone on the server: forget it, but keep the tracks playing now. */
   private prepareRestart(): void {
-    // A session that starts anew is the same viewing: it carries the tracks that play now.
-    this.subtitleAuto = 'manual';
+    // A session that starts anew is the same viewing: it carries the tracks that play now. When no
+    // plan came yet, nothing played, and it starts like the one before.
     if (this.plan) {
+      this.subtitleAuto = 'manual';
       this.tracks = {
         audio: this.plan.selected_tracks.audio,
         subtitle: this.plan.selected_tracks.subtitle,
@@ -673,6 +691,48 @@ export class PlaybackController {
     };
   }
 
+  private withdrawAudioClaim(): void {
+    const direct = this.profile!.context.deliveries.original_http!;
+    direct.validated_claims = direct.validated_claims.filter(
+      (claim) => claim !== NATIVE_AUDIO_SELECTION,
+    );
+  }
+
+  private applyAudio(plan: Plan, engine: PlayerEngine): boolean {
+    const audio = plan.selected_tracks.audio;
+    if (!audio || plan.delivery !== 'original_http' || isHlsStream(plan.stream)) return true;
+    const direct = this.profile?.context.deliveries.original_http;
+    if (!this.audioMismatch && !direct?.validated_claims.includes(NATIVE_AUDIO_SELECTION))
+      return true;
+
+    const inventory = this.versions.find(
+      (v) => v.fileId === plan.effective_media_file_id,
+    )?.audioTracks;
+    const index = currentAudioIndex(plan);
+    if (
+      index !== undefined &&
+      inventory?.[index] &&
+      audio.id === audioIdentity(plan, index).id &&
+      engine.selectAudioTrack?.(index, inventory)
+    )
+      return true;
+
+    // Capture the position before detaching. Pausing instead would change the viewer's intent.
+    this.reading();
+    this.unload();
+    if (this.audioMismatch) {
+      this.fail('failed');
+      return false;
+    }
+    this.audioMismatch = true;
+    this.withdrawAudioClaim();
+    void this.onMediaError(
+      { code: 3, message: 'Native audio selection failed' },
+      AUDIO_TRACK_MISMATCH,
+    );
+    return false;
+  }
+
   /**
    * The start position for an engine that begins there by itself. hls.js places the segments by
    * playlist time, so the load's origin stays 0, whatever the element's time is at the metadata.
@@ -694,13 +754,15 @@ export class PlaybackController {
     this.load.metadataShown = true;
     // First: what still runs for the load before would keep the seek and the Restore from it.
     this.recovery.loadShown();
+    // A native audio mismatch reads the position before detaching the engine.
+    const origin = this.load.startsItself ? 0 : engine.currentTime;
+    this.load.origin = plausible(origin) ? origin : 0;
+    if (!this.applyAudio(plan, engine)) return;
     if (!this.load.startsItself) this.seekToStart(engine, plan);
     this.replanner.settlePending();
   }
 
-  /** The container's first timestamp is the origin; then the player moves to the plan's start. */
   private seekToStart(engine: PlayerEngine, plan: Plan): void {
-    this.load.origin = plausible(engine.currentTime) ? engine.currentTime : 0;
     // A seek the viewer asked for before this, on this load or during the replan that started it,
     // replaces the plan's start seek: one seek, from the new origin. One that only the server can
     // do leaves the player at the plan's start until the server has answered.
@@ -788,16 +850,17 @@ export class PlaybackController {
 
   /**
    * Switches the audio and subtitle (an omitted subtitle means off); `kind` is what the viewer
-   * picked. A subtitle pick, even a refused one, ends the settings' choice for this session. An
-   * audio pick, while the subtitle is still the one the settings chose, chooses again for the new
-   * audio and sends the result with the audio change, as Silo's web player does.
+   * picked. A subtitle pick, even a refused one, ends the settings' choice for this session; one
+   * that comes before a plan is dropped and changes nothing. An audio pick, while the subtitle is
+   * still the one the settings chose, chooses again for the new audio and sends the result with the
+   * audio change, as Silo's web player does.
    */
   trackChange(selected: SelectedTracks, kind: 'audio' | 'subtitle'): Promise<ReplanResult> {
+    const plan = this.plan;
     if (kind === 'subtitle') {
-      this.subtitleAuto = 'manual';
+      if (plan) this.subtitleAuto = 'manual';
       this.subtitlePicks += 1;
     }
-    const plan = this.plan;
     if (this.subtitleAuto !== 'following' || !plan) return this.replanner.trackChange(selected);
     const wanted = this.resolveSubtitle(plan, selected.audio?.index);
     return this.automaticTrackChange(

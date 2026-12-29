@@ -7,7 +7,7 @@ type Episode = components['schemas']['Episode'];
 /** The part of a catalog episode the neighbour rules read. */
 export type NeighbourEpisode = Pick<
   Episode,
-  'content_id' | 'season_number' | 'episode_number' | 'title'
+  'content_id' | 'season_number' | 'episode_number' | 'episode_number_end' | 'title'
 > & { files?: readonly { unreadable?: boolean }[] };
 
 /** An episode the player can switch to. */
@@ -15,6 +15,8 @@ export interface EpisodeRef {
   contentId: string;
   seasonNumber: number;
   episodeNumber: number;
+  /** The last episode of a file that holds several; absent for a single episode. */
+  episodeNumberEnd?: number;
   title: string;
 }
 
@@ -45,10 +47,19 @@ export function isPlayable(episode: NeighbourEpisode): boolean {
   return files.length === 0 || files.some((f) => f.unreadable !== true);
 }
 
+/**
+ * Whether a row stands for this episode number of its season. A file that holds several episodes
+ * (S01E02-E03) is one row: it has the number of the first and names the last.
+ */
+export function holdsEpisode(first: number, last: number | undefined, episode: number): boolean {
+  return first <= episode && episode <= (last ?? first);
+}
+
 const toRef = (e: NeighbourEpisode): EpisodeRef => ({
   contentId: e.content_id,
   seasonNumber: e.season_number,
   episodeNumber: e.episode_number,
+  episodeNumberEnd: e.episode_number_end,
   title: e.title,
 });
 
@@ -64,14 +75,16 @@ export function neighbourList(
   return [...current, ...next].filter(isPlayable).map(toRef);
 }
 
-/** The entries before and after the episode with these numbers; none when it is not in the list. */
+/** The entries before and after the one that holds the episode with these numbers; none when it is not in the list. */
 export function neighboursOf(
   list: readonly EpisodeRef[],
   seasonNumber: number,
   episodeNumber: number,
 ): Neighbours {
   const index = list.findIndex(
-    (e) => e.seasonNumber === seasonNumber && e.episodeNumber === episodeNumber,
+    (e) =>
+      e.seasonNumber === seasonNumber &&
+      holdsEpisode(e.episodeNumber, e.episodeNumberEnd, episodeNumber),
   );
   if (index < 0) return NO_NEIGHBOURS;
   return { previous: list[index - 1] ?? null, next: list[index + 1] ?? null };

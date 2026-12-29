@@ -1,7 +1,6 @@
 {
   "card.series": "Series",
   "card.wide.episode": "Season {season} Episode {episode}",
-  "card.wide.episodeWithTitle": "Season {season} Episode {episode} • {title}",
   "card.onDeck.code": "S{season}:E{episode}",
   "card.onDeck.minutesLeft": "{minutes} min left",
   "card.wide.minutesLeft": "{minutes} min left",
@@ -13,6 +12,7 @@
   "card.menu.removeFromContinueWatching": "Remove from Continue Watching",
   "card.menu.removeFromNextUp": "Remove from Next Up",
   "card.menu.removeFromHistory": "Remove from History",
+  "card.badge.complete": "Complete",
   "card.badge.multiAudio": "Multi-Audio",
   "card.badge.rtAudience": "RT Audience",
   "card.status.returning": "Returning",

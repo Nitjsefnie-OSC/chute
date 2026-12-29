@@ -29,9 +29,12 @@ export interface ProfileProbe {
   appVersion: string;
   /** webOS platform version, e.g. "24.0.0"; used for diagnostics on the server only. */
   osVersion?: string | null;
-  isC1Chromium79?: boolean;
+  /** `Platform.nativeDolbyVisionHls()`. */
+  nativeDolbyVisionHls?: boolean;
   /** HLS plays through hls.js over MSE unless a native playlist is negotiated. */
   hlsJs?: boolean;
+  /** The TV exposes a native audio track list and a writable selection. */
+  nativeAudioSelection?: boolean;
 }
 
 /**
@@ -248,6 +251,7 @@ export const HLS_VARIABLE_SUBSTITUTION = 'hls_variable_substitution_v1';
  * qualifies, because the app passes the URL on as sent and the playlist repeats the marker.
  */
 export const HLS_TRANSPORT_MARKER = 'hls_transport_marker_v1';
+export const NATIVE_AUDIO_SELECTION = 'client_selected_audio_track_v1';
 
 /** True when MSE accepted any of these probe rows: hls.js feeds the decoder through MSE only. */
 function mseOk(probe: ProfileProbe, ...ids: string[]): boolean {
@@ -260,14 +264,12 @@ function hlsSupported(probe: ProfileProbe): boolean {
 }
 
 /**
- * Direct MKV fell back to HDR10 on the LG C1 (webOS 6.5.3). On the newer test TV (Chromium 132),
- * both direct MKV and hls.js played Dolby Vision (upstream #60). The native player needs literal
+ * The probe for a TV that plays Dolby Vision through its own HLS player. That player needs literal
  * HLS URLs and can only use codecs it accepted itself.
  */
 export function nativeDolbyVisionProbe(probe: ProfileProbe): ProfileProbe | null {
   if (
-    probe.siloPlatform !== 'webos' ||
-    !probe.isC1Chromium79 ||
+    !probe.nativeDolbyVisionHls ||
     !probe.hdr.dolbyVision ||
     row(probe, 'dv-dvh1-08')?.canPlayType !== 'probably'
   )
@@ -329,6 +331,7 @@ export function buildPlaybackContext(
         containers: caps.containers,
         video_codecs: caps.codecs_video,
         audio_decode_codecs: caps.codecs_audio,
+        validated_claims: probe.nativeAudioSelection ? [NATIVE_AUDIO_SELECTION] : [],
       }),
       hls: hls
         ? delivery({
