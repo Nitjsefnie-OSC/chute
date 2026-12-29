@@ -192,6 +192,10 @@ npm run generate:api
 
 ## Project layout
 
+![How Chute is built, from top to bottom: the Silo server; the app with its screens, navigation, playback logic and Silo client, written once for every TV; two fixed interfaces, Platform and PlayerEngine; below them the parts per TV brand. The LG side with the webOS adapter and the web player works today. The Samsung side, a Tizen adapter as a first draft and a planned AVPlay player, does not run yet.](architecture.webp)
+
+Whatever depends on the TV goes below the two interfaces. The app asks what the TV can do, never which TV it is.
+
 | Path | What is there |
 |---|---|
 | `src/api/` | the generated client, the transport layer (direct or through the JS service), sign-in tokens and refresh |
