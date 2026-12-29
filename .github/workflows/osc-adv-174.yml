@@ -113,8 +113,8 @@ jobs:
               await page.screenshot({ path: `${name}-home.png` });
               for (const id of ['wide', 'value', 'corner', 'rails']) {
                 const art = page.getByRole('button', { name: id }).first().locator('.card-art');
-                await art.scrollIntoViewIfNeeded();
-                await art.screenshot({ path: `${name}-${id}.png` });
+                if (id === 'wide' || id === 'value') { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(1200); }
+                await page.screenshot({ path: `${name}-${id}.png`, clip: (await art.boundingBox())! });
                 console.log(`SIZES ${name} ${id}`, JSON.stringify(await art.evaluate((el) => {
                   const o = el.getBoundingClientRect();
                   return { art: [Math.round(o.width), Math.round(o.height)], badges: [...el.querySelectorAll('[data-testid="card-badge"]')].map((b) => { const r = b.getBoundingClientRect(); return [b.getAttribute('data-badge'), b.className, Math.round(r.left - o.left), Math.round(r.top - o.top), Math.round(r.width), Math.round(r.height)]; }) };
