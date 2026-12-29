@@ -83,9 +83,9 @@ The server ends a playback that stays paused for a long time. Choose **Resume fr
 
 That is spoiler protection. Turn it off under **Settings → Appearance**: **Blur unwatched episode images**.
 
-### A tab is missing: For You or Calendar.
+### For You or Calendar is missing.
 
-Those tabs show only when your server offers them.
+Both are in the menu of the **Discover** tab, and only when your server offers them.
 
 ### How do I get a card's menu?
 
