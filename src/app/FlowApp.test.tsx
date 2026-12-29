@@ -32,6 +32,7 @@ import {
   serveUserActions,
 } from '../test/detailFixtures';
 import { homeCapabilities, homeSection, resumeEpisode } from '../test/homeFixtures';
+import { noTVEndpoint } from '../test/liveShellFixtures';
 import { listed, serveLists } from '../test/listsFixtures';
 import { fakeVideo, installFakeMedia } from '../test/fakeVideo';
 import {
@@ -147,6 +148,7 @@ function serveData(
 ): Seen {
   const seen: Seen = { catalog: [], logout: [] };
   server.use(
+    noTVEndpoint(origin),
     http.get(`${origin}/api/v2/profiles`, () => HttpResponse.json(profileCollection(items))),
     http.get(`${origin}/api/v2/user/libraries`, () => HttpResponse.json({ items: [library()] })),
     http.get(`${origin}/api/v2/home/capabilities`, () => HttpResponse.json(homeCapabilities())),
@@ -1142,6 +1144,7 @@ describe('FlowApp', () => {
     await screen.findByRole('button', { name: /Title of/ });
     // A feature nobody told the flow about, whose key does not even name the profile.
     queryClient.setQueryData(['some-new-feature', BASE_URL], 'of p1');
+    queryClient.setQueryData(['tv', 'home', BASE_URL, 'p1'], []);
     // Another server's, so that nothing on screen reads it again.
     queryClient.setQueryData(['branding', OTHER], branding());
     const ofProfile = () =>
@@ -1702,6 +1705,8 @@ describe('FlowApp several servers', () => {
       leave();
       expect(await screen.findByRole('button', { name: /Home read 1/ })).toBeInTheDocument();
       release();
+      // The cached row stays only until the new read answers. Let it finish in this test.
+      expect(await screen.findByRole('button', { name: /Home read 2/ })).toBeInTheDocument();
     });
   });
 

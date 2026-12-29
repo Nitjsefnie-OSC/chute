@@ -121,6 +121,7 @@ export function TopBar({
         data-hidden={hidden}
         data-surface={away && !hidden}
         data-menu-open={openMenu !== null}
+        data-live={!missing.includes('live')}
         onFocusWithin={focusWithin}
         {...BAR_PLACE}
         {...pointer}

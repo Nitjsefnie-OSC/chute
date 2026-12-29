@@ -2187,6 +2187,15 @@ html {
     gap: 4px;
   }
 
+  /* Fit the extra Live target by taking space from the gaps, not the controls or the mark. */
+  .topbar[data-live='true'] {
+    gap: 8px;
+  }
+
+  .topbar[data-live='true'] .tabs {
+    gap: 2px;
+  }
+
   .tab {
     /* No narrower than its longest word; the ::before keeps the 75 px of a target. */
     min-width: auto;
