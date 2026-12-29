@@ -17,10 +17,12 @@ import { serveLibrary, type LibraryCalls } from '../../test/libraryFixtures';
 import { cardFocusKey } from '../../ui/media';
 import { restoreDelayPassed } from '../../test/focusRestore';
 import { KEY, pressKey } from '../../test/keys';
+import { pickFromGroup } from '../../test/topBar';
 import { matches, serveSearch } from '../../test/searchFixtures';
 import { getCurrentFocusKey, setFocus } from '../nav';
 import { memoryStorage, renderWithSilo } from '../../test/renderFlow';
 import type { LaunchMode } from '../../features/profiles/launchPrefs';
+import { BAR_LINGER_MS } from './ShellBar';
 import { ShellScreen, type ShellScreenProps } from './ShellScreen';
 import { ShellMemory, type TabId } from './tabs';
 
@@ -183,7 +185,7 @@ async function goToTab(key: number, times: number, id: TabId) {
 }
 
 describe('ShellScreen keys', () => {
-  it('opens with the Home tab focused and selected; the magnifier stands before the six places, the clock and the avatar after them', async () => {
+  it('opens with the Home tab focused and selected; the magnifier stands before the five tabs, the clock and the avatar after them', async () => {
     serve();
     setup();
     await ready();
@@ -192,7 +194,7 @@ describe('ShellScreen keys', () => {
       within(tabs)
         .getAllByRole('button')
         .map((b) => b.getAttribute('aria-label') ?? b.textContent),
-    ).toEqual(['Search', 'Home', 'Movies', 'Series', 'For You', 'Calendar', 'Your Stuff']);
+    ).toEqual(['Search', 'Home', 'Movies', 'Series', 'Discover', 'Your Stuff']);
     expect(Array.from(tabs.nextElementSibling!.children)).toEqual([
       screen.getByTestId('topbar-clock'),
       avatar(),
@@ -207,7 +209,7 @@ describe('ShellScreen keys', () => {
     serve();
     setup();
     await ready();
-    for (const name of ['Movies', 'Series', 'For You', 'Calendar', 'Your Stuff']) {
+    for (const name of ['Movies', 'Series', 'Discover', 'Your Stuff']) {
       await pressKey(KEY.right);
       expect(tab(name)).toHaveFocus();
     }
@@ -215,15 +217,7 @@ describe('ShellScreen keys', () => {
     expect(avatar()).toHaveFocus();
     await pressKey(KEY.right);
     expect(avatar()).toHaveFocus();
-    for (const name of [
-      'Your Stuff',
-      'Calendar',
-      'For You',
-      'Series',
-      'Movies',
-      'Home',
-      'Search',
-    ]) {
+    for (const name of ['Your Stuff', 'Discover', 'Series', 'Movies', 'Home', 'Search']) {
       await pressKey(KEY.left);
       expect(tab(name)).toHaveFocus();
     }
@@ -667,13 +661,55 @@ describe('ShellScreen avatar menu', () => {
     expect(calls.logout).toEqual(['Bearer a']);
   });
 
-  it('a click outside the menu closes it', async () => {
+  it('a click outside the menu closes it onto the avatar', async () => {
     serve();
     setup();
     await ready();
     await openMenu();
     fireEvent.click(document.querySelector('.menu-backdrop')!);
     expect(screen.queryByTestId('avatar-menu')).not.toBeInTheDocument();
+    await restoreDelayPassed();
+    expect(avatar()).toHaveFocus();
+  });
+});
+
+describe('ShellScreen menu of a tab', () => {
+  it.each([
+    ['Back', () => pressKey(KEY.back)],
+    ['a click beside it', async () => fireEvent.click(document.querySelector('.menu-backdrop')!)],
+  ])('closes with %s onto its tab', async (_, close) => {
+    serve();
+    setup();
+    await ready();
+    fireEvent.click(tab('Discover'));
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'For You' })).toHaveFocus());
+    await close();
+    expect(screen.queryByRole('menu')).toBeNull();
+    await restoreDelayPassed();
+    expect(tab('Discover')).toHaveFocus();
+  });
+
+  it('opens on the page shown last, and Up from either page lands on the tab', async () => {
+    serve();
+    serveForYou(server);
+    server.use(http.get(`${BASE_URL}/api/v2/calendar`, () => HttpResponse.json({ events: [] })));
+    setup();
+    await ready();
+    for (const [name, id] of [
+      ['For You', 'forYou'],
+      ['Calendar', 'calendar'],
+    ] as const) {
+      await pickFromGroup('Discover', name);
+      const page = await screen.findByTestId(`tab-${id}`);
+      await restoreDelayPassed();
+      await move(KEY.down);
+      expect(page).toContainElement(document.activeElement as HTMLElement);
+      while (page.contains(document.activeElement)) await move(KEY.up);
+      expect(tab('Discover')).toHaveFocus();
+      await pressKey(KEY.enter);
+      await waitFor(() => expect(screen.getByRole('menuitem', { name })).toHaveFocus());
+      await pressKey(KEY.back);
+    }
   });
 });
 
@@ -1131,6 +1167,14 @@ describe('ShellScreen floating top bar', () => {
     });
     await waitFor(() => expect(bar()).toHaveAttribute('data-hidden', 'true'));
     expect(inRowsMode()).toBe(true);
+
+    // With a tab's menu open it stays, however long the pointer has been gone.
+    fireEvent.mouseMove(screen.getByTestId('topbar-reveal'));
+    fireEvent.click(tab('Discover'));
+    fireEvent.mouseLeave(bar());
+    await sleep(BAR_LINGER_MS + 100);
+    expect(bar()).toHaveAttribute('data-hidden', 'false');
+    expect(tab('Discover')).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('is not kept by a pointer that only rests on it: mouseenter alone does not count, and a key that moves the focus into the rows hides the bar', async () => {
@@ -1166,11 +1210,11 @@ describe('ShellScreen floating top bar', () => {
 
 describe('ShellScreen without a page on the server', () => {
   it.each([
-    ['forYou', 'For You', 'recommendations', 'recommendations/discover'],
-    ['calendar', 'Calendar', 'calendar', 'calendar'],
+    ['forYou', 'Calendar', 'recommendations', 'recommendations/discover'],
+    ['calendar', 'For You', 'calendar', 'calendar'],
   ] as const)(
-    'drops the tab %s on a 404, moves a viewer who stands on it to Home, and does not ask again',
-    async (id, name, read, path) => {
+    'drops the entry %s on a 404 (%s is left), moves a viewer who stands on it to Home, and does not ask again',
+    async (id, left, read, path) => {
       serve();
       serveForYou(server);
       let reads = 0;
@@ -1185,25 +1229,90 @@ describe('ShellScreen without a page on the server', () => {
       const { queryClient } = setup({ memory });
       await waitFor(() => expect(tab('Home')).toHaveFocus());
       expect(shown()).toBe('home');
-      expect(screen.queryByRole('button', { name })).toBeNull();
       await act(() => queryClient.invalidateQueries({ queryKey: [read] }));
-      expect(screen.queryByRole('button', { name })).toBeNull();
       expect(reads).toBe(1);
       await pressKey(KEY.left);
       expect(tab('Search')).toHaveFocus();
+      fireEvent.click(tab('Discover'));
+      const entries = within(await screen.findByRole('menu', { name: 'Discover' }));
+      expect(entries.getAllByRole('menuitem').map((e) => e.textContent)).toEqual([left]);
     },
   );
 
-  it('keeps the tab on any other error and hands its focus to Retry, which goes to Home when it finds no page', async () => {
+  it('hands the focus of an open menu to the entry that is left, and with the last one closes onto the selected tab', async () => {
     serve();
-    serveForYou(server, { rows: 500 });
+    serveForYou(server);
+    const missing = (path: string) => {
+      let answer = () => undefined as void;
+      const answered = new Promise<void>((resolve) => (answer = resolve));
+      server.use(
+        http.get(`${BASE_URL}/api/v2/${path}`, async () => {
+          await answered;
+          return problemResponse('not_found', 404);
+        }),
+      );
+      return () => act(async () => answer());
+    };
+    const dropForYou = missing('recommendations/discover');
+    const dropCalendar = missing('calendar');
     const memory = new ShellMemory();
-    memory.selectTab('forYou');
+    memory.selectTab('movies');
     setup({ memory });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus());
-    expect(tab('For You')).toBeInTheDocument();
-    serveForYou(server, { rows: 404 });
-    await pressKey(KEY.enter);
+    await waitFor(() => expect(tab('Movies')).toHaveFocus());
+    fireEvent.click(tab('Discover'));
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'For You' })).toHaveFocus());
+    await dropForYou();
+    await waitFor(() => expect(screen.queryByRole('menuitem', { name: 'For You' })).toBeNull());
+    await restoreDelayPassed();
+    expect(screen.getByRole('menuitem', { name: 'Calendar' })).toHaveFocus();
+    await dropCalendar();
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    await restoreDelayPassed();
+    expect(tab('Movies')).toHaveFocus();
+    // The menu is really closed: Back is the bar's again.
+    await pressKey(KEY.back);
     await waitFor(() => expect(tab('Home')).toHaveFocus());
   });
+
+  it('shows no tab whose menu would be empty', async () => {
+    serve();
+    serveForYou(server, { rows: 404 });
+    server.use(http.get(`${BASE_URL}/api/v2/calendar`, () => problemResponse('not_found', 404)));
+    setup();
+    await ready();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Discover' })).toBeNull());
+    expect(tab('Your Stuff')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['forYou', 'recommendations/discover', 0],
+    // Its controls stand without an answer: the focus walks over them to Retry, and waits on them.
+    ['calendar', 'calendar', 3],
+  ] as const)(
+    'keeps the entry %s on any other error, and goes to Home when Retry finds no page',
+    async (id, path, downs) => {
+      serve();
+      serveForYou(server);
+      const refuse = (status: number) =>
+        server.use(
+          http.get(`${BASE_URL}/api/v2/${path}`, () => problemResponse('refused', status)),
+        );
+      refuse(500);
+      const memory = new ShellMemory();
+      memory.selectTab(id);
+      setup({ memory });
+      const retry = await screen.findByRole('button', { name: 'Try again' });
+      for (let i = 0; i < downs; i++) await move(KEY.down);
+      await waitFor(() => expect(retry).toHaveFocus());
+      expect(tab('Discover')).toHaveAttribute('aria-current', 'page');
+      refuse(404);
+      await pressKey(KEY.enter);
+      await waitFor(() => expect(shown()).toBe('home'));
+      // With the page, not only once the navigation library restores a lost focus.
+      await sleep(0);
+      expect(tab('Home')).toHaveFocus();
+      await restoreDelayPassed();
+      expect(tab('Home')).toHaveFocus();
+    },
+  );
 });

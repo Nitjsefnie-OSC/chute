@@ -1,4 +1,4 @@
-// The tab "Your Stuff" in the shell, by the remote's keys: its three views over the server's lists,
+// The tab "Your Stuff" in the shell, by the remote's keys: the lists its menu opens, with
 // their tools, and the way to a title and back.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { Focusable, getCurrentFocusKey, Navigator, setFocus, type NavApi } from '../../app/nav';
 import { NoticeProvider } from '../../app/notice';
 import { ShellScreen } from '../../app/shell/ShellScreen';
-import { ShellMemory, tabKey, type TabId } from '../../app/shell/tabs';
+import { ShellMemory } from '../../app/shell/tabs';
 import { createQueryClient } from '../../app/queryClient';
 import { SiloProvider } from '../../app/SiloContext';
 import type { Session } from '../../api/session';
@@ -24,6 +24,7 @@ import { expectPlayedFromCard, pressPlayKey } from '../../test/playKey';
 import { newQueryClient, testDevice, withCardMenu } from '../../test/renderFlow';
 import { serveSettings } from '../../test/settingsFixtures';
 import { signedInSession } from '../../test/spoilerFixtures';
+import { pickFromGroup } from '../../test/topBar';
 import { CardPrefsProvider, gridCardKey } from '../../ui/media';
 import type { DetailTarget } from '../detail/detailMemory';
 import { useSetUserFlag, type UserFlag } from '../detail/itemActions';
@@ -137,11 +138,11 @@ function renderLists(
 
 const element = (key: string) => document.querySelector(`[data-focus-key="${key}"]`);
 const card = (list: PersonalList, id: string) => gridCardKey(`list:${list}`, id);
-const pillKey = (list: PersonalList) => `lib-view:${list}`;
 const shownCards = (list: PersonalList) =>
   Array.from(document.querySelectorAll(`[data-focus-key^="${card(list, '')}"]`)).map((el) =>
     el.getAttribute('data-focus-key')!.slice(card(list, '').length),
   );
+const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 const count = () => screen.getByTestId('browse-count').textContent;
 
 async function focus(key: string) {
@@ -251,31 +252,27 @@ const cachingClient = () => new QueryClient({ defaultOptions: { queries: { retry
 const three = () => ['a', 'b', 'c'].map((id) => listed(id));
 
 describe('the views', () => {
-  it('are the favourites, the watchlist and the history, the favourites first', async () => {
-    serve();
-    renderLists();
-    const pills = within(await screen.findByTestId('view-pills')).getAllByRole('tab');
-    expect(pills.map((pill) => pill.textContent)).toEqual(['Favorites', 'Watchlist', 'History']);
-    expect(pills[0]).toHaveAttribute('aria-selected', 'true');
-  });
-
-  it.each<[PersonalList, string]>([
-    ['favorites', 'List order'],
-    ['watchlist', 'List order'],
-    ['history', 'Watch history'],
-  ])('the %s read their source in its own order, of every type', async (view, sort) => {
-    // The app cannot open a book: it is neither shown nor counted.
-    const book = listed('book', { type: 'audiobook' });
-    const state = serve({ [view]: [book, ...three()] });
-    renderLists({ view });
-    await waitFor(() => expect(shownCards(view)).toEqual(['a', 'b', 'c']));
-    expect(state.reads).toEqual([{ source: view, limit: 40, ...OPENABLE }]);
-    expect(state.widths).toEqual(['273']);
-    expect(screen.getByRole('button', { name: `Sort · ${sort}` })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'All Media' })).toBeInTheDocument();
-    expect(count()).toBe('3 results');
-    expect(document.querySelector('.alpha-rail')).toBeNull();
-  });
+  it.each<[PersonalList, string, string]>([
+    ['favorites', 'Favorites', 'List order'],
+    ['watchlist', 'Watchlist', 'List order'],
+    ['history', 'History', 'Watch history'],
+  ])(
+    'the %s stand under their name, in their own order, of every type',
+    async (view, name, sort) => {
+      // The app cannot open a book: it is neither shown nor counted.
+      const book = listed('book', { type: 'audiobook' });
+      const state = serve({ [view]: [book, ...three()] });
+      renderLists({ view });
+      await waitFor(() => expect(shownCards(view)).toEqual(['a', 'b', 'c']));
+      expect(state.reads).toEqual([{ source: view, limit: 40, ...OPENABLE }]);
+      expect(state.widths).toEqual(['273']);
+      expect(heading()).toBe(name);
+      expect(screen.getByRole('button', { name: `Sort · ${sort}` })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'All Media' })).toBeInTheDocument();
+      expect(count()).toBe('3 results');
+      expect(document.querySelector('.alpha-rail')).toBeNull();
+    },
+  );
 
   it('counts a single title in words of its own', async () => {
     serve({ favorites: [listed('a')] });
@@ -323,6 +320,8 @@ describe('the views', () => {
     renderLists();
     expect(await screen.findByTestId('grid-skeleton')).toBeInTheDocument();
     expect(screen.queryByTestId('browse-count')).toBeNull();
+    await pressKey(KEY.down);
+    expect(getCurrentFocusKey()).toBe('browse-sort');
     await act(async () => answer());
     await waitFor(() => expect(shownCards('favorites')).toHaveLength(3));
     expect(screen.queryByTestId('grid-skeleton')).toBeNull();
@@ -337,7 +336,6 @@ describe('the views', () => {
     renderLists();
     expect(await screen.findByTestId('browse-error')).toBeInTheDocument();
     fail = false;
-    await focus(pillKey('favorites'));
     await pressKey(KEY.down);
     expect(getCurrentFocusKey()).toBe('browse-retry');
     await pressKey(KEY.enter);
@@ -345,52 +343,65 @@ describe('the views', () => {
     expect(state.reads).toHaveLength(2);
   });
 
-  it('say that a list is empty in one line, and Down stays on the switch', async () => {
+  it('say that a list is empty in one line, and Down goes to Sort', async () => {
     serve();
     renderLists();
     expect(await screen.findByTestId('browse-empty')).toHaveTextContent(/^No items found\.$/);
+    // Not to the tool that had the focus last.
+    await focus('browse-filter');
+    await pressKey(KEY.up);
     await pressKey(KEY.down);
-    expect(getCurrentFocusKey()).toBe(pillKey('favorites'));
+    expect(getCurrentFocusKey()).toBe('browse-sort');
     await pressKey(KEY.down);
-    await focusStays(pillKey('favorites'));
+    await focusStays('browse-sort');
   });
 });
 
 describe('the arrows and Back', () => {
-  it('go from the tab over the switch into the grid and back up, and Back step by step to Home', async () => {
+  it('go from the tab to the card that had the focus last and back up over the tools, and Back goes straight to the tab', async () => {
     serve({ favorites: three() });
     renderLists();
     await waitFor(() => expect(shownCards('favorites')).toHaveLength(3));
-    expect(screen.getByRole('button', { name: 'Your Stuff' })).toHaveFocus();
-    await pressKey(KEY.down);
-    expect(getCurrentFocusKey()).toBe(pillKey('favorites'));
+    const tab = screen.getByRole('button', { name: 'Your Stuff' });
+    expect(tab).toHaveFocus();
     await pressKey(KEY.down);
     expect(getCurrentFocusKey()).toBe(card('favorites', 'a'));
+    await pressKey(KEY.right);
     await pressKey(KEY.up);
     expect(getCurrentFocusKey()).toBe('browse-sort');
+    await pressKey(KEY.up);
+    expect(tab).toHaveFocus();
     await pressKey(KEY.down);
+    expect(getCurrentFocusKey()).toBe(card('favorites', 'b'));
     await pressKey(KEY.back);
-    expect(getCurrentFocusKey()).toBe(pillKey('favorites'));
+    expect(tab).toHaveFocus();
+    await focus('browse-filter');
     await pressKey(KEY.back);
-    expect(screen.getByRole('button', { name: 'Your Stuff' })).toHaveFocus();
-    await pressKey(KEY.back);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Home' })).toHaveFocus());
+    expect(tab).toHaveFocus();
+    // Another tab in between: what had the focus last was a tool, and it is the card again.
+    await comeBack();
+    await waitFor(() => expect(shownCards('favorites')).toHaveLength(3));
+    await pressKey(KEY.down);
+    expect(getCurrentFocusKey()).toBe(card('favorites', 'b'));
   });
 
-  it('change the view with OK on its segment, and go on to the tools', async () => {
+  it('go to the place of the list that was picked in the menu; picking the shown one changes nothing', async () => {
     const state = serve({ favorites: three(), history: [listed('h')] });
-    const { memory } = renderLists();
-    await waitFor(() => expect(shownCards('favorites')).toHaveLength(3));
-    await focus(pillKey('favorites'));
-    await pressKey(KEY.right);
-    await pressKey(KEY.right);
-    expect(getCurrentFocusKey()).toBe(pillKey('history'));
-    await pressKey(KEY.enter);
+    renderLists();
+    await focus(card('favorites', 'b'));
+    await openView('favorites');
+    await pressKey(KEY.down);
+    expect(getCurrentFocusKey()).toBe(card('favorites', 'b'));
+    await openView('history');
     await waitFor(() => expect(shownCards('history')).toEqual(['h']));
-    expect(memory.lists.view).toBe('history');
+    expect(heading()).toBe('History');
+    await pressKey(KEY.down);
+    expect(getCurrentFocusKey()).toBe(card('history', 'h'));
     expect(state.reads.map(({ source }) => source)).toEqual(['favorites', 'history']);
-    await pressKey(KEY.right);
-    expect(getCurrentFocusKey()).toBe('browse-sort');
+    await openView('favorites');
+    await waitFor(() => expect(shownCards('favorites')).toHaveLength(3));
+    await pressKey(KEY.down);
+    expect(getCurrentFocusKey()).toBe(card('favorites', 'b'));
   });
 
   it('open a title and come back onto its card', async () => {
@@ -402,7 +413,7 @@ describe('the arrows and Back', () => {
     expect(onOpenDetail).toHaveBeenCalledOnce();
     await pressKey(KEY.back);
     await focusStays(card('watchlist', 'b'));
-    expect(screen.getByRole('tab', { name: 'Watchlist' })).toHaveAttribute('aria-selected', 'true');
+    expect(heading()).toBe('Watchlist');
   });
 
   it('leave the focus to a viewer who has moved on before the list came back without the card', async () => {
@@ -423,12 +434,12 @@ describe('the arrows and Back', () => {
     await pressKey(KEY.back);
     await screen.findByTestId('grid-skeleton');
     await pressKey(KEY.left);
-    const calendar = screen.getByRole('button', { name: 'Calendar' });
-    expect(calendar).toHaveFocus();
+    const discover = screen.getByRole('button', { name: 'Discover' });
+    expect(discover).toHaveFocus();
     await act(async () => answer());
     await waitFor(() => expect(shownCards('favorites')).toEqual(['a', 'c']));
     await restoreDelayPassed();
-    expect(calendar).toHaveFocus();
+    expect(discover).toHaveFocus();
   });
 
   it('come back from the settings onto the avatar, not into the grid', async () => {
@@ -443,15 +454,6 @@ describe('the arrows and Back', () => {
     await pressKey(KEY.back);
     await waitFor(() => expect(shownCards('favorites')).toHaveLength(3));
     await focusStays('shell-avatar');
-  });
-
-  it('go from the avatar to Home with Back, not to the switch', async () => {
-    serve({ favorites: three() });
-    renderLists();
-    await waitFor(() => expect(shownCards('favorites')).toHaveLength(3));
-    await focus('shell-avatar');
-    await pressKey(KEY.back);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Home' })).toHaveFocus());
   });
 
   it('play a card with the Play key', async () => {
@@ -516,8 +518,7 @@ describe('the sort and the type', () => {
     renderLists({ memory });
     await waitFor(() => expect(state.reads).toHaveLength(4));
     expect(state.reads[3]).toEqual(state.reads[2]);
-    await focus(pillKey('watchlist'));
-    await pressKey(KEY.enter);
+    await openView('watchlist');
     await waitFor(() => expect(state.reads).toHaveLength(5));
     expect(state.reads[4]).toEqual({ source: 'watchlist', limit: 40, ...OPENABLE });
   });
@@ -618,22 +619,16 @@ async function marked() {
   return row;
 }
 
-async function openTab(tab: TabId) {
-  await focus(tabKey(tab));
-  await pressKey(KEY.enter);
-}
+const MENU_ENTRIES = { favorites: 'Favorites', watchlist: 'Watchlist', history: 'History' };
 
-/** Shows another view with OK on its segment. */
-async function openView(list: PersonalList) {
-  await focus(pillKey(list));
-  await pressKey(KEY.enter);
-}
+/** Shows a list from the menu of the tab. */
+const openView = (list: PersonalList) => pickFromGroup('Your Stuff', MENU_ENTRIES[list]);
 
 /** Leaves the tab and comes back: a new visit. */
 async function comeBack() {
-  await openTab('calendar');
+  await pickFromGroup('Discover', 'Calendar');
   expect(screen.queryByTestId('browse')).toBeNull();
-  await openTab('yourStuff');
+  await pickFromGroup('Your Stuff');
 }
 
 describe.each(SAVED_LISTS)('a sort of the %s that the server saves', (view) => {
@@ -1300,15 +1295,15 @@ describe.each<[PersonalList, string, string, string, string]>([
     await waitFor(() => expect(shownCards(view)).toEqual(['b', 'c']));
   });
 
-  it('shows the empty line after the last one, with the focus on the switch', async () => {
+  it('shows the empty line after the last one, with the focus on Sort', async () => {
     serve({ [view]: [listed('a')] });
     renderLists({ view });
     await chooseInMenu(card(view, 'a'), entry);
     expect(await screen.findByTestId('browse-empty')).toBeInTheDocument();
-    await focusStays(pillKey(view));
+    await focusStays('browse-sort');
     expect(count()).toBe('0 results');
     await pressKey(KEY.down);
-    expect(getCurrentFocusKey()).toBe(pillKey(view));
+    expect(getCurrentFocusKey()).toBe('browse-sort');
   });
 
   it('puts the card back when the server refuses, and says so', async () => {
@@ -1362,7 +1357,7 @@ describe.each<[PersonalList, string, string, string, string]>([
     expect(state.reads).toHaveLength(2);
   });
 
-  it('on its page as the last one leaves the focus on the switch', async () => {
+  it('on its page as the last one leaves the focus on Sort', async () => {
     serve({ [view]: [listed('a')] });
     renderLists({ view });
     await focus(card(view, 'a'));
@@ -1373,7 +1368,7 @@ describe.each<[PersonalList, string, string, string, string]>([
     await screen.findByTestId('notice');
     await pressKey(KEY.back);
     await screen.findByTestId('browse-empty');
-    await focusStays(pillKey(view));
+    await focusStays('browse-sort');
   });
 });
 
@@ -1501,15 +1496,15 @@ describe('removing a title from the history', () => {
     },
   );
 
-  it('shows the empty line after the last one, with the focus on the switch', async () => {
+  it('shows the empty line after the last one, with the focus on Sort', async () => {
     serve({ history: [listed('a')] });
     renderLists({ view: 'history' });
     await chooseInMenu(card('history', 'a'), ENTRY);
     await confirmRemoval();
     await screen.findByTestId('browse-empty');
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
-    expect(element(pillKey('history'))).toHaveFocus();
-    await focusStays(pillKey('history'));
+    expect(element('browse-sort')).toHaveFocus();
+    await focusStays('browse-sort');
   });
 
   it('keeps the card when the server refuses, and says so', async () => {
