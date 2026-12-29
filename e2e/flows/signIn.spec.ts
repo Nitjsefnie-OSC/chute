@@ -513,6 +513,9 @@ test('two servers: code sign-in on A, password sign-in on B, switching and remov
           ?.authorization,
     )
     .toBe('Bearer token-b');
+  // The row goes a moment before the dialog, which ignores Back until the removal is through.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(serverRow(page, 'Silo A')).toBeFocused();
   // A is the one left: Back leaves the list for A's shell, still signed in.
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('server-name')).toHaveText('Silo A');
