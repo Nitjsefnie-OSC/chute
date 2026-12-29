@@ -11,7 +11,7 @@ import {
 import { useSeasonEpisodes, useSeasons } from '../../features/detail/queries';
 import { useT } from '../../i18n';
 import { Artwork, protectsEpisodeStill, useEpisodeNaming, useMediaUrl } from '../../ui/media';
-import { isPlayable } from '../episodes/neighbours';
+import { holdsEpisode, isPlayable } from '../episodes/neighbours';
 import { useSpoilers } from '../upnext/nextSource';
 import { MenuControl, MenuPopover, MenuRow } from './MenuPopover';
 
@@ -155,8 +155,9 @@ export function EpisodesMenu({
 
   const ordered = orderSeasons(seasons);
   const [firstSeason, ...otherSeasons] = ordered.map((season) => seasonKey(season.season_number));
-  const isCurrent = (episode: { season_number: number; episode_number: number }) =>
-    episode.season_number === playing.season && episode.episode_number === playing.episode;
+  const isCurrent = (episode: Episode) =>
+    episode.season_number === playing.season &&
+    holdsEpisode(episode.episode_number, episode.episode_number_end, playing.episode);
   const current = playingSeason.find(isCurrent);
   let rows;
   if (chosenFailed) {
