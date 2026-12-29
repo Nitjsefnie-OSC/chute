@@ -234,12 +234,13 @@ describe('live catalog artwork', () => {
     return { probes, tickets };
   }
 
-  async function connect(count = 1) {
+  async function connect(count = 1, beforeAck?: ReturnType<typeof metadata>) {
     await vi.waitFor(() => expect(FakeSocket.instances).toHaveLength(count));
     const socket = FakeSocket.last();
     act(() => {
       socket.open();
       socket.receive({ type: 'hello', available_channels: ['catalog'] });
+      if (beforeAck) socket.receive(beforeAck);
       socket.receive({ type: 'subscribed', channels: ['catalog'] });
     });
     return socket;
@@ -292,6 +293,32 @@ describe('live catalog artwork', () => {
     expect(next.closeCalls).toBe(1);
     expect(probes).toHaveLength(signedInProbes);
     expect(tickets).toHaveLength(4);
+  });
+
+  const advance = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+
+  it.each(['immediate', 'retried'])('renews on 4003 with a fresh ticket (%s)', async (renewal) => {
+    const { catalog } = serveData();
+    signedIn(BASE_URL, 'p1');
+    events();
+    flow();
+    await screen.findByRole('button', { name: /Title of/ });
+    const first = await connect();
+    const before = catalog.length;
+    const retry = renewal === 'retried';
+    if (retry) {
+      const unavailable = () => new HttpResponse(null, { status: 503 });
+      server.use(http.post(`${BASE_URL}/api/v2/events/ws-ticket`, unavailable, { once: true }));
+    }
+    vi.useFakeTimers();
+    first.drop(4003);
+    await advance(100);
+    expect(FakeSocket.instances).toHaveLength(retry ? 1 : 2);
+    if (retry) await advance(5000);
+    const next = await connect(2);
+    expect(next.protocols).toEqual(['silo.events.v2', 'silo.ticket.one-use-2']);
+    await advance(12_000);
+    expect(catalog).toHaveLength(before + (retry ? 1 : 0));
   });
 
   it('catches up missed poster edits on reconnect and resume without another event', async () => {
@@ -460,6 +487,73 @@ describe('live catalog artwork', () => {
     expect(FakeSocket.instances).toHaveLength(0);
   });
 
+  function metadata(content_id: string, event_id: string, library_id?: string) {
+    return {
+      type: 'event',
+      channel: 'catalog',
+      event: 'catalog.item.changed',
+      event_id,
+      timestamp: new Date().toISOString(),
+      data: { change: 'metadata_updated', content_id, library_id },
+    };
+  }
+
+  it.each([
+    { page: 'Home', interval: 10_000, slow: 900 },
+    { page: 'Details', interval: 2000, slow: 3000 },
+  ])('paces $page reads through the last edit', async ({ page, interval, slow }) => {
+    serveData();
+    signedIn(BASE_URL, 'p1');
+    events();
+    const home = page === 'Home';
+    const film = catalogItem({ poster_url: '/img/original.webp' });
+    const sections = [homeSection('recent', 1, { items: [film] })];
+    serveHome(server, { sections });
+    serveDetail(server, { item: () => itemDetail(film) });
+    flow('', undefined, home ? undefined : film.content_id);
+    const slot = home
+      ? await screen.findByRole('button', { name: /First Title/ })
+      : await screen.findByTestId('detail-poster');
+    const poster = () => slot.querySelector('img')?.src;
+    expect(poster()).toBe(`${BASE_URL}/img/original.webp`);
+    const socket = await connect();
+    vi.useFakeTimers();
+    const start = Date.now();
+    const reads: number[] = [];
+    const path = home ? 'home/sections' : `catalog/items/${film.content_id}`;
+    server.use(
+      http.get(`${BASE_URL}/api/v2/${path}`, async () => {
+        reads.push(Date.now() - start);
+        // A running read cannot include edits made after the server took its snapshot.
+        const snapshot = HttpResponse.json(home ? { sections } : itemDetail(film));
+        await new Promise((resolve) => setTimeout(resolve, reads.length === 2 ? slow : 900));
+        return snapshot;
+      }),
+    );
+    function edit(version: number) {
+      film.poster_url = `/img/${version}.webp`;
+      socket.receive(metadata(film.content_id, `edit-${version}`));
+    }
+    socket.receive(metadata('absent', 'off-screen'));
+    for (let time = 0; time < interval; time += 500) {
+      edit(time);
+      await advance(500);
+    }
+    expect.soft(reads[0]).toBeLessThan(100);
+    expect.soft(poster()).toBe(`${BASE_URL}/img/0.webp`);
+    // The final edit lands during the second read, even when it outlasts the next sweep.
+    await advance(500);
+    edit(interval + 500);
+    await advance(slow);
+    expect.soft(poster()).toBe(`${BASE_URL}/img/${interval - 500}.webp`);
+    await advance(interval * 2);
+    expect(poster()).toBe(`${BASE_URL}/img/${interval + 500}.webp`);
+    expect(reads).toHaveLength(3);
+    // Sweep deadlines run from the first edit; the slow response runs from the server's read.
+    expect(reads[1]).toBeGreaterThanOrEqual(interval);
+    expect(reads[2]).toBeGreaterThanOrEqual(Math.max(interval * 2, reads[1]! + slow));
+  });
+
   it('updates an episode card when only its series poster changes', async () => {
     serveData();
     signedIn(BASE_URL, 'p1');
@@ -472,14 +566,7 @@ describe('live catalog artwork', () => {
     expect(poster()).toBe(`${BASE_URL}/img/series.webp?v=1`);
     const socket = await connect();
     episode.series_poster_url = '/img/series.webp?v=2';
-    socket.receive({
-      type: 'event',
-      channel: 'catalog',
-      event: 'catalog.item.changed',
-      event_id: 'series-edit',
-      timestamp: '2026-10-27T20:00:00Z',
-      data: { change: 'metadata_updated', content_id: episode.series_id },
-    });
+    socket.receive(metadata(episode.series_id!, 'series-edit'));
     await waitFor(() => expect(poster()).toBe(`${BASE_URL}/img/series.webp?v=2`));
   });
 
@@ -526,7 +613,6 @@ describe('live catalog artwork', () => {
     const offset = () => screen.queryByTestId('grid-track')?.style.transform;
     const scroll = offset();
     if (page === 'Browse') expect(scroll).toMatch(/translateY\(-[1-9]/);
-    const socket = await connect();
     const reads = () =>
       home.lists.length +
       home.rows.length +
@@ -537,21 +623,11 @@ describe('live catalog artwork', () => {
       details.items.length +
       details.similar.length;
     const before = reads();
-    const frame = {
-      type: 'event',
-      channel: 'catalog',
-      event: 'catalog.item.changed',
-      timestamp: '2026-10-27T20:00:00Z',
-      data: {
-        change: 'metadata_updated',
-        content_id: film.content_id,
-        library_id: page === 'Browse' ? 'lib-1' : undefined,
-      },
-    };
-    film.poster_url = '/img/title.webp?v=2';
-    film.logo_url = '/img/logo.webp?v=2';
+    const frame = metadata(film.content_id, 'first', page === 'Browse' ? 'lib-1' : undefined);
+    const socket = await connect(1, { ...frame, event_id: 'before-ack' });
     vi.useFakeTimers();
     socket.receive('not json');
+    socket.receive({ ...frame, event_id: 'wrong-channel', channel: 'user_state' });
     socket.receive({ ...frame, event_id: 'unrelated', event: 'library.changed' });
     socket.receive({ ...frame, event_id: 'other', data: { ...frame.data, content_id: 'absent' } });
     if (page === 'Browse') {
@@ -566,18 +642,26 @@ describe('live catalog artwork', () => {
       event_id: 'files',
       data: { ...frame.data, change: 'files_changed' },
     });
-    await act(async () => vi.advanceTimersByTimeAsync(2000));
+    await advance(10_000);
     expect(reads()).toBe(before);
+    // Let the first read see its own version. The next twelve edits need one more read together.
+    film.poster_url = '/img/first.webp';
+    socket.receive(frame);
+    await advance(1000);
+    expect(poster()).toBe(`${BASE_URL}/img/first.webp`);
+    expect(reads()).toBe(before + 1);
+    film.poster_url = '/img/title.webp?v=2';
+    film.logo_url = '/img/logo.webp?v=2';
     for (let i = 0; i < 12; i++) {
       socket.receive({ ...frame, event_id: `edit-${i}` });
     }
-    await act(async () => vi.advanceTimersByTimeAsync(2000));
+    await advance(12_000);
     vi.useRealTimers();
     await waitFor(() => expect(poster()).toBe(`${BASE_URL}/img/title.webp?v=2`));
     if (page === 'Home') {
       await waitFor(() => expect(logo()).toBe(`${BASE_URL}/img/logo.webp?v=2`));
     }
-    expect(reads()).toBe(before + 1);
+    expect(reads()).toBe(before + 2);
     expect(focused).toHaveFocus();
     if (page === 'Browse') expect(offset()).toBe(scroll);
   });
