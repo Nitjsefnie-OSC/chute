@@ -257,25 +257,49 @@ describe('PIN entry', () => {
     const bodies = verifyPin(true, 'pvt_abc');
     const { onSelected, session } = setup();
     await openPin();
-    typeDigits('1234');
-    expect(screen.getByTestId('pin-dots')).toHaveTextContent('••••');
-    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    typeDigits('123');
+    expect(bodies).toEqual([]);
+    typeDigits('4');
     await waitFor(() => expect(onSelected).toHaveBeenCalledTimes(1));
     expect(bodies).toEqual([{ pin: '1234' }]);
     expect(session.get()).toMatchObject({ profileId: 'p2', profileToken: 'pvt_abc' });
   });
 
+  it('submits once even if pad clicks or more digits arrive while checking', async () => {
+    listProfiles(two);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const bodies: unknown[] = [];
+    server.use(
+      http.post(`${BASE_URL}/api/v2/profiles/p2/verify-pin`, async ({ request }) => {
+        bodies.push(await request.json());
+        await gate;
+        return HttpResponse.json({ valid: true, expires_at: null, profile_token: 'pvt_once' });
+      }),
+    );
+    const { onSelected } = setup();
+    await openPin();
+    typeDigits('1234');
+    await waitFor(() => expect(bodies).toEqual([{ pin: '1234' }]));
+    typeDigits('5678');
+    fireEvent.click(screen.getByRole('button', { name: '9' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    release();
+    await waitFor(() => expect(onSelected).toHaveBeenCalledTimes(1));
+    expect(bodies).toEqual([{ pin: '1234' }]);
+  });
   it('takes the PIN from the on-screen digit pad', async () => {
     listProfiles(two);
     const bodies = verifyPin(true, 'pvt_pad');
     const { onSelected, session } = setup();
     await openPin();
-    for (const digit of ['9', '0', '7']) {
+    for (const digit of ['9', '0', '7', '2']) {
       fireEvent.click(screen.getByRole('button', { name: digit }));
     }
-    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
     await waitFor(() => expect(onSelected).toHaveBeenCalledTimes(1));
-    expect(bodies).toEqual([{ pin: '907' }]);
+    expect(bodies).toEqual([{ pin: '9072' }]);
     expect(session.get()?.profileToken).toBe('pvt_pad');
   });
 
@@ -286,16 +310,15 @@ describe('PIN entry', () => {
     await openPin();
     typeDigits('125');
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    typeDigits('3');
-    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
-    await waitFor(() => expect(bodies).toEqual([{ pin: '123' }]));
+    typeDigits('34');
+    await waitFor(() => expect(bodies).toEqual([{ pin: '1234' }]));
   });
 
   it('deletes one digit per repeat while OK is held on Delete, and takes a held digit once', async () => {
     listProfiles(two);
     setup();
     await openPin();
-    const dots = () => screen.getByTestId('pin-dots').textContent;
+    const dots = () => screen.getByTestId('pin-dots').getAttribute('aria-label');
     /** OK on the key, held for `repeats` repeats and released. */
     const hold = async (id: string, repeats: number) => {
       await act(async () => void (await setFocus(`pin-${id}`)));
@@ -309,12 +332,12 @@ describe('PIN entry', () => {
       await act(() => new Promise<void>((resolve) => setTimeout(resolve, 5)));
     };
     await hold('7', 3);
-    expect(dots()).toBe('•');
-    typeDigits('1234');
-    await hold('delete', 2);
-    expect(dots()).toBe('••');
+    expect(dots()).toBe('1 digits entered');
+    typeDigits('12');
+    await hold('delete', 1);
+    expect(dots()).toBe('1 digits entered');
     await hold('delete', 4);
-    expect(dots()).toBe('–');
+    expect(dots()).toBe('0 digits entered');
     expect(getCurrentFocusKey()).toBe('pin-delete');
   });
 
@@ -352,22 +375,20 @@ describe('PIN entry', () => {
     const bodies = verifyPin(true, 'pvt_x');
     setup();
     await openPin();
-    // Focus starts on "1"; Down moves a row (to "4"), Right to "5".
+    // Focus starts on 1; choose 5, 8, 0, 0 without ever finding a submit key.
     await waitFor(() => expect(screen.getByRole('button', { name: '1' })).toHaveFocus());
     await pressKey(KEY.down);
     await pressKey(KEY.right);
     expect(screen.getByRole('button', { name: '5' })).toHaveFocus();
     await pressKey(KEY.enter);
-    expect(screen.getByTestId('pin-dots')).toHaveTextContent('•');
+    expect(screen.getByTestId('pin-dots')).toHaveAttribute('aria-label', '1 digits entered');
     await pressKey(KEY.down);
-    await pressKey(KEY.down);
-    await pressKey(KEY.down);
-    // "5" is in the middle column: Down reaches "8", then "0" in the last row (the third Down stays
-    // there, the grid ends), and Right moves on to OK.
-    await pressKey(KEY.right);
-    expect(screen.getByRole('button', { name: 'OK' })).toHaveFocus();
     await pressKey(KEY.enter);
-    await waitFor(() => expect(bodies).toEqual([{ pin: '5' }]));
+    await pressKey(KEY.down);
+    expect(screen.getByRole('button', { name: '0' })).toHaveFocus();
+    await pressKey(KEY.enter);
+    await pressKey(KEY.enter);
+    await waitFor(() => expect(bodies).toEqual([{ pin: '5800' }]));
   });
 
   it('shows the wrong-PIN message, clears the entry and stays on the PIN screen', async () => {
@@ -376,9 +397,8 @@ describe('PIN entry', () => {
     const { onSelected, session } = setup();
     await openPin();
     typeDigits('0000');
-    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
     expect(await screen.findByTestId('pin-message')).toHaveTextContent('Wrong PIN');
-    expect(screen.getByTestId('pin-dots')).toHaveTextContent('–');
+    expect(screen.getByTestId('pin-dots')).toHaveAttribute('aria-label', '0 digits entered');
     expect(onSelected).not.toHaveBeenCalled();
     expect(session.get()?.profileId).toBeUndefined();
   });
@@ -399,7 +419,6 @@ describe('PIN entry', () => {
     const { onSelected } = setup();
     await openPin();
     typeDigits('1111');
-    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
     expect(await screen.findByTestId('pin-message')).toHaveTextContent(text);
     expect(onSelected).not.toHaveBeenCalled();
   });
@@ -416,17 +435,17 @@ describe('PIN entry', () => {
     setup();
     await openPin();
     typeDigits('1111');
-    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
     expect(await screen.findByTestId('pin-message')).toHaveTextContent('could not be checked');
     expect(calls).toBe(1);
   });
 
-  it('sends nothing without digits', async () => {
+  it('sends nothing until four digits are entered', async () => {
     listProfiles(two);
     const bodies = verifyPin(true, 't');
     setup();
     await openPin();
-    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    expect(screen.queryByRole('button', { name: 'OK' })).not.toBeInTheDocument();
+    typeDigits('123');
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(bodies).toEqual([]);
   });
@@ -451,19 +470,6 @@ describe('PIN entry key sources and length', () => {
     fireEvent.keyDown(window, { keyCode: 97 });
     fireEvent.keyDown(window, { key: 'Unidentified', keyCode: 48 });
     fireEvent.keyDown(window, { keyCode: 105 });
-    expect(screen.getByTestId('pin-dots')).toHaveTextContent('••••');
-    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
     await waitFor(() => expect(bodies).toEqual([{ pin: '1109' }]));
-  });
-
-  it('caps the PIN at 12 digits, on screen and in the request', async () => {
-    listProfiles(two);
-    const bodies = verifyPin(true, 't');
-    setup();
-    await openPin();
-    typeDigits('123456789012345');
-    expect(screen.getByTestId('pin-dots').textContent).toBe('•'.repeat(12));
-    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
-    await waitFor(() => expect(bodies).toEqual([{ pin: '123456789012' }]));
   });
 });

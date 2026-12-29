@@ -376,8 +376,7 @@ describe('FlowApp', () => {
     const enterPin = async () => {
       fireEvent.click(await screen.findByRole('button', { name: /Sam/ }));
       await screen.findByTestId('pin-entry');
-      fireEvent.keyDown(window, { key: '1', keyCode: 49 });
-      fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+      for (const d of '1234') fireEvent.keyDown(window, { key: d, keyCode: 48 + Number(d) });
     };
     await enterPin();
 
@@ -2309,8 +2308,7 @@ describe('FlowApp profile at launch', () => {
       flow('', () => T0);
       fireEvent.click(await screen.findByRole('button', { name: /Sam/ }));
       await screen.findByTestId('pin-entry');
-      fireEvent.keyDown(window, { key: '1', keyCode: 49 });
-      fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+      for (const d of '1234') fireEvent.keyDown(window, { key: d, keyCode: 48 + Number(d) });
       expect(await screen.findByRole('button', { name: /Title of/ })).toBeInTheDocument();
       expect(screen.queryByTestId('launch-offer')).not.toBeInTheDocument();
       expect(stored()).toMatchObject({ lastProfileId: 'p2', lastProfileHasPin: true });

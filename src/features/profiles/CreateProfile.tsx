@@ -5,9 +5,8 @@ import { FocusableInput, setFocus } from '../../app/nav';
 import { Button } from '../../app/ui';
 import { useT, type MessageKey } from '../../i18n';
 import { primaryProfile, useCreateProfile, useProfiles, type Profile } from './queries';
+import { PIN_LENGTH } from './pinPolicy';
 
-export const MIN_NEW_PIN = 4;
-export const MAX_NEW_PIN = 8;
 export const MAX_NAME = 64;
 
 const NAME_KEY = 'create-name';
@@ -57,7 +56,7 @@ export function CreateProfile({
       void setFocus(NAME_KEY);
       return;
     }
-    if (pin && (pin.length < MIN_NEW_PIN || pin.length > MAX_NEW_PIN)) {
+    if (pin && pin.length !== PIN_LENGTH) {
       setMessage('profiles.create.error.pinLength');
       void setFocus(PIN_KEY);
       return;
@@ -119,11 +118,11 @@ export function CreateProfile({
         className="input"
         aria-label={t('profiles.create.pin')}
         placeholder={t('profiles.create.pin')}
-        maxLength={MAX_NEW_PIN}
+        maxLength={PIN_LENGTH}
         autoComplete="off"
         value={pin}
         onChange={(e) => {
-          setPin(e.target.value.replace(/\D/g, ''));
+          setPin(e.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH));
           setMessage(null);
         }}
       />

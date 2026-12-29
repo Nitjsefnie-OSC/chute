@@ -378,6 +378,20 @@ html:not([data-high-contrast='true'])
   align-items: center;
 }
 
+@media (max-height: 800px) {
+  .screen.pin-screen {
+    padding-block: 5vh;
+  }
+
+  .pin-screen h1 {
+    margin-bottom: 12px;
+  }
+
+  .pin-screen [data-testid='pin-entry'] > p {
+    margin-block: 8px;
+  }
+}
+
 /* The exit popup and other modals. */
 .dialog-backdrop {
   position: fixed;
