@@ -78,6 +78,8 @@ To open a title, also in the app that runs already:
 npx ares-launch --device tv --params '{"title":"<id>"}' io.github.thazzr.chute
 ```
 
+An id the server doesn't know opens the message that the title is no longer available, and Back goes to Home from there too.
+
 **A released `.ipk`:** each [release](https://github.com/Thazzr/chute/releases) carries the package with its SHA-256, the manifest for the webOS Homebrew Channel and the license notices of the bundled third-party packages. With the TV connected as above (steps 1 and 2), install it with:
 
 ```bash

@@ -256,7 +256,8 @@ export function FlowApp({
   const askedTitle = useRef(launch.title);
   /**
    * Opens the shell as the root of a fresh visit: Home selected, no focus remembered. The title a
-   * launch asked for opens over it, so Back from there goes to Home.
+   * launch asked for opens over it, so Back from there goes to Home. One the server does not know
+   * opens too: its page says so, where Home alone would leave the viewer wondering.
    */
   const openShell = useCallback((nav: NavApi<FlowScreen>) => {
     setShellMemory(new ShellMemory());

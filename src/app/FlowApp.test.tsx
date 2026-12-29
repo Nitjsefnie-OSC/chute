@@ -1554,6 +1554,19 @@ describe('FlowApp launched on a title', () => {
     await backToHome();
   });
 
+  it('says that a title the server does not know is no longer available; both ways back lead to Home', async () => {
+    serveDetail(server, { item: () => 'gone' });
+    signedIn(BASE_URL, 'p1');
+    flow('', undefined, 'elsewhere');
+    expect(await screen.findByTestId('detail-gone')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus());
+    await pressKey(KEY.enter);
+    expect(await screen.findByTestId('home')).toBeInTheDocument();
+    relaunch({ title: 'elsewhere' });
+    expect(await screen.findByTestId('detail-gone')).toBeInTheDocument();
+    await backToHome();
+  });
+
   it('asks for the profile first, and opens the title for that one pick only', async () => {
     signedIn();
     flow('', undefined, 'm1');
