@@ -215,9 +215,9 @@ describe('native audio selection on webOS', () => {
     const tv = mode !== 'browser';
     setPlatformForTests({
       ...getPlatform(),
-      id: tv ? 'webos' : 'browser',
       siloPlatformId: tv ? 'webos' : 'web',
       isTv: tv,
+      nativeAudioSelection: tv,
       probeMedia: () => tvRows,
     });
     const write = vi.fn();

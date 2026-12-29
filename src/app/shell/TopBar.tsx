@@ -17,15 +17,6 @@ import {
 } from './ShellBar';
 import { AVATAR_KEY, TAB_LABELS, tabKey, type TabId } from './tabs';
 
-/** The first engine that draws the glass; older ones get a gradient in its place. */
-const GLASS_CHROME_MAJOR = 120;
-
-/** Whether the surface behind the bar is glass on this engine. An unknown engine counts as old. */
-function drawsGlass(): boolean {
-  const major = getPlatform().readChromeMajor();
-  return major !== null && major >= GLASS_CHROME_MAJOR;
-}
-
 /**
  * Server mark and name on the left, then the magnifier that opens the search and the tabs, and on
  * the right the time of day and the avatar of the selected profile. Left and Right walk the
@@ -74,7 +65,7 @@ export function TopBar({
   const away = useContentAway();
   const held = useBarHeld();
   const headRows = useBarHeadRows();
-  const [glass] = useState(drawsGlass);
+  const [glass] = useState(() => getPlatform().drawsGlass());
   const pointer = useBarPointer();
   const hidden = away && !keyFocused && !held;
   useReportBarHidden(hidden);

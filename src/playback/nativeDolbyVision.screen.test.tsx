@@ -98,6 +98,7 @@ const mkv: Partial<S['WatchFileVersion']> = {
 type Runtime =
   | 'webOS'
   | 'browser'
+  | 'no native DV route'
   | 'no DV flag'
   | 'MSE-only HLS'
   | 'MSE-only HEVC'
@@ -109,16 +110,15 @@ type Runtime =
   | 'no remux delivery'
   | 'a legacy server';
 
-function device(runtime: Runtime, model: string | null = 'OLED65C1PUB', chrome = 79) {
+function device(runtime: Runtime) {
   const tv = runtime !== 'browser';
   setPlatformForTests({
     ...getPlatform(),
-    id: tv ? 'webos' : 'browser',
     siloPlatformId: tv ? 'webos' : 'web',
     isTv: tv,
     manufacturer: tv ? 'LG' : null,
-    readModelName: () => model,
-    readChromeMajor: () => chrome,
+    nativeDolbyVisionHls: () => tv && runtime !== 'no native DV route',
+    nativeAudioSelection: tv,
     readHdrConfig: async () => ({ ...hdrFlags, dolbyVision: runtime !== 'no DV flag' }),
     probeMedia: () => [
       ...tvRows.map((row): ProbeRow => {
@@ -211,21 +211,17 @@ function capabilitiesFor(runtime: Runtime) {
 async function play({
   overrides,
   runtime = 'webOS',
-  model,
-  chrome,
   intent,
   alternate,
   url = firstUrl,
 }: {
   overrides?: Partial<S['WatchFileVersion']>;
   runtime?: Runtime;
-  model?: string | null;
-  chrome?: number;
   intent?: StartIntent;
   alternate?: Partial<S['WatchFileVersion']>;
   url?: string;
 } = {}) {
-  device(runtime, model, chrome);
+  device(runtime);
   const file = watchVersion({ ...mkv, ...overrides });
   const other = watchVersion({ ...alternate, file_id: 'other' });
   const resume = intent?.kind === 'resume';
@@ -393,7 +389,6 @@ describe('native Dolby Vision HLS on webOS', () => {
     const { start, video } = await play({
       intent: { kind: 'resume' },
       runtime: 'native DV through level 9',
-      model: 'OLED55C1AUB',
     });
     expect(start).toMatchObject({
       file_id: 'file-1',
@@ -697,13 +692,8 @@ describe('native Dolby Vision HLS on webOS', () => {
     expect(loadSource).toHaveBeenCalledWith(`${BASE_URL}${firstUrl}`);
   });
 
-  it.each([
-    ['OLED65C2PUB', 79],
-    [null, 79],
-    ['OLED65C1PUB', 87],
-    ['OLED65C1PUB', 132],
-  ] as const)('keeps direct DV8 and hls.js on %s with Chrome %i', async (model, chrome) => {
-    const { start } = await play({ model, chrome });
+  it('keeps direct DV8 and hls.js on a TV without the native route', async () => {
+    const { start } = await play({ runtime: 'no native DV route' });
     const { caps, direct, hls } = expectHlsJs(start);
     for (const delivery of [direct, hls]) {
       expect((delivery.hdr_details ?? caps.hdr_details)?.dolby_vision_profiles).toContain(8);

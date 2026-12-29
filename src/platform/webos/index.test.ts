@@ -48,6 +48,19 @@ describe('webosPlatform', () => {
     expect(webosPlatform.readModelName?.()).toBe(model);
   });
 
+  it.each([
+    ['OLED65C1PUB', 79, true],
+    ['OLED55C1AUB', 79, true],
+    ['OLED65C2PUB', 79, false],
+    [undefined, 79, false],
+    ['OLED65C1PUB', 87, false],
+    ['OLED65C1PUB', 132, false],
+  ])('model %s with Chromium %s plays native Dolby Vision HLS: %s', (modelName, major, plays) => {
+    window.webOSSystem = { deviceInfo: JSON.stringify({ modelName }) };
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(`Chrome/${major}.0.0.0`);
+    expect(webosPlatform.nativeDolbyVisionHls()).toBe(plays);
+  });
+
   it('sends proxyFetch and proxyPing to the JS service through Luna', async () => {
     installFakeBridge();
     fake.responders.set(`luna://${SERVICE_ID}/fetch`, () =>
@@ -79,6 +92,7 @@ describe('webosPlatform', () => {
   it('names itself for Silo as an LG webOS TV, with the model when known', () => {
     expect(webosPlatform.siloPlatformId).toBe('webos');
     expect(webosPlatform.isTv).toBe(true);
+    expect(webosPlatform.nativeAudioSelection).toBe(true);
     expect(webosPlatform.manufacturer).toBe('LG');
     expect(webosPlatform.deviceLabel()).toBe('LG webOS TV');
     expect(webosPlatform.deviceLabel('  ')).toBe('LG webOS TV');
