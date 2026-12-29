@@ -1,5 +1,6 @@
 import {
   chromeMajorFromUserAgent,
+  drawsGlass as engineDrawsGlass,
   readBasicDeviceInfo,
   readChromeMajor,
 } from '../shared/deviceBasics';
@@ -125,6 +126,11 @@ export function readModelName(): string | null {
 function isC1WithChromium79(): boolean {
   // Measured on the 55-inch C1. We assume the same chipset behavior for other C1 sizes.
   return readChromeMajor() === 79 && /^OLED\d\dC1/.test(readModelName() ?? '');
+}
+
+/** The C1 sustained 54 fps as the bar slid over glass, versus 58 with the gradient (#46). */
+export function drawsGlass(): boolean {
+  return engineDrawsGlass() || isC1WithChromium79();
 }
 
 /**
