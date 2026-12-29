@@ -1,0 +1,90 @@
+# OSC: the page of a file with several episodes (issue 171), in both windows and text sizes.
+name: OSC pictures of a file with several episodes
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        description: '40-character commit SHA'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        ref: ${{ inputs.target_ref }}
+        persist-credentials: false
+    - uses: ./.github/actions/setup
+      with:
+        browser: 'true'
+    - name: Build
+      run: |
+        printf 'checked-out SHA: %s\n' "$(git rev-parse HEAD)"
+        npm run build
+    - name: Pictures
+      shell: bash
+      run: |
+        cat > e2e/flows/zzShots.spec.ts <<'TS'
+        import { expect, test } from '@playwright/test';
+        import { startFakeSilo, stopFakeServers } from '../fakeSilo.ts';
+        import { activate, LARGE_TEXT, RICH, toHome } from '../reachability/harness.ts';
+        test.afterAll(stopFakeServers);
+        const TITLES = ['The Long Way Home', 'What the Lighthouse Keeper Never Told Anyone About That Winter', 'Ashes', 'Two Doors Down'];
+        const OVERVIEW = 'A patrol car with two tired officers and one call that does not end where the radio said it would. '.repeat(5);
+        for (const large of [false, true])
+          for (const held of [2, 3, 4])
+            for (const [width, height] of [[1920, 1080], [1280, 720]] as const)
+              test(`shots ${large} ${held} ${width}`, async ({ page }) => {
+                await page.setViewportSize({ width, height });
+                const name = `shots/${large ? 'large' : 'normal'}-${held}-${width}`;
+                const { origin } = await startFakeSilo({ ...(large ? LARGE_TEXT : RICH), heldEpisodes: held, episodeCount: 4 }, page);
+                await page.route('**/seasons/1/episodes*', async (route) => {
+                  const response = await route.fetch();
+                  const json = await response.json();
+                  const row = json.items[1];
+                  Object.assign(row, { title: TITLES[0], overview: OVERVIEW });
+                  row.spanned_episodes.forEach((e, i) => Object.assign(e, { title: TITLES[i + 1], overview: OVERVIEW }));
+                  await route.fulfill({ response, json });
+                });
+                await page.route('**/catalog/items/e12*', async (route) => {
+                  const response = await route.fetch();
+                  await route.fulfill({ response, json: { ...(await response.json()), title: TITLES[0], overview: OVERVIEW, crew: [{ name: 'Dana Director', job: 'Director' }, { name: 'Wes Writer', job: 'Writer' }] } });
+                });
+                await toHome(page, origin);
+                await activate(page, page.getByTestId('row-recently_added').getByRole('button', { name: /A Show/ }));
+                await activate(page, page.getByTestId('season-rail').getByRole('button').first());
+                await expect(page.getByTestId('episode-grid')).toBeVisible();
+                await page.keyboard.press('ArrowDown');
+                await page.waitForTimeout(700);
+                await page.screenshot({ path: `${name}-grid.png` });
+                await activate(page, page.getByTestId('episode-grid').getByRole('button').nth(1));
+                await expect(page.getByTestId('detail-parts')).toBeVisible();
+                await page.waitForTimeout(700);
+                await page.screenshot({ path: `${name}-page.png` });
+                const walk: string[] = [];
+                for (const key of ['ArrowUp', 'ArrowUp', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown']) {
+                  await page.keyboard.press(key);
+                  await page.waitForTimeout(400);
+                  walk.push(`${key}:${await page.evaluate(`document.activeElement?.getAttribute('data-focus-key')`)}`);
+                  if (walk.length === 3) await page.screenshot({ path: `${name}-pills.png` });
+                }
+                const bottom = await page.locator('.detail-body').evaluate((el) => {
+                  const hero = el.getBoundingClientRect(); const top = el.closest('.detail-page')!.getBoundingClientRect().top;
+                  return `${Math.round(hero.bottom - top)} of ${el.ownerDocument.defaultView!.innerHeight - 54}`;
+                });
+                console.log(`WALK ${name} bottom ${bottom} ${walk.join(' ')}`);
+              });
+        TS
+        npx playwright test e2e/flows/zzShots.spec.ts --reporter=list
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: shots
+        path: shots
