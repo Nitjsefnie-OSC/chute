@@ -65,6 +65,7 @@ describe('webosPlatform', () => {
     ['OLED55C1PUB', 79, 'probably', '', true],
     ['OLED65C1PUB', 79, 'probably', '', true],
     ['OLED55C2PUB', 79, 'probably', '', false],
+    ['OLED55G1PUA', 79, 'probably', '', false],
     [undefined, 79, 'probably', '', false],
     ['OLED55C1PUB', 87, 'probably', '', false],
     ['OLED55C1PUB', 79, 'maybe', '', false],
