@@ -9,6 +9,7 @@ import {
   heroProtection,
   titleCountText,
   useMediaUrl,
+  useNameEpisode,
   useSpoilerSettings,
   wideCaption,
   type CardShape,
@@ -135,6 +136,7 @@ function FocusedCard({ item, wide }: { item: CatalogItem; wide: boolean }) {
   const url = useMediaUrl();
   const titleArt = useProfileSetting('ui.title_art');
   const spoilers = useSpoilerSettings();
+  const nameEpisode = useNameEpisode();
   const [failed, setFailed] = useState<string | null>(null);
 
   const episode = item.type.trim().toLowerCase() === 'episode';
@@ -172,9 +174,9 @@ function FocusedCard({ item, wide }: { item: CatalogItem; wide: boolean }) {
   // reserved so the text below does not jump once the answer arrives.
   const showLogo = hasLogo && titleArt.known && titleArt.value;
   const reserveLogo = hasLogo && !titleArt.known;
-  const meta = heroMeta(item, { t, lang });
+  const meta = heroMeta(item, { t, lang, nameEpisode });
   const { episode: episodeLine, status } = wide
-    ? wideCaption(item, t)
+    ? wideCaption(item, t, nameEpisode)
     : { episode: null, status: null };
 
   return (
