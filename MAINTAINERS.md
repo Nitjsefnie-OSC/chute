@@ -25,12 +25,17 @@ Every pull request needs a green gate. Beyond that:
 |---|---|
 | changes only documentation or only tests | once the gate is green |
 | is a fix whose checks prove it (`Fixes #n`) | once a maintainer has read the diff |
-| is a fix whose proof is owed on a TV (`Refs #n`) | by the owner, after it ran on a TV |
+| is a fix of what is shown, whose proof is owed on a TV (`Refs #n`) | once a maintainer has read the diff and the report of a run on a TV, the author's included |
+| is any other fix whose proof is owed on a TV (`Refs #n`) | by the owner, after it ran on a TV |
 | adds a feature or a screen | by the owner; a new screen is looked at on a TV, or in pictures from its author, before it is hardened |
 | touches the playback session or the protocol | by the owner, after it ran on a TV with the screen on |
 | changes tooling, a workflow, `CLAUDE.md` or this page | by the owner |
 
-A run on the author's own TV counts, when the pull request says which TV, which webOS version and what was seen and heard.
+"What is shown" means how something is drawn, worded or laid out. What a key does, sign-in, stored data, the device profile and playback are not part of it, and neither is a case of doubt.
+
+A run on the author's own TV, or on anyone else's, counts when the pull request says which TV and webOS version it was, what was done, and what was seen and heard. For a fix of what is shown, a picture or a video belongs to it. It must show nothing private: no server address, no account name.
+
+`docs/roadmap.md` is updated by the owner, for several merged pull requests at once, so that they do not meet in that file.
 
 Nobody merges their own pull request without a second pair of eyes, except the owner.
 
