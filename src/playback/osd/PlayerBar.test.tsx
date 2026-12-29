@@ -684,6 +684,24 @@ describe('pressing an episode button', () => {
   });
 });
 
+it('finds the place of an episode inside a file that holds several, in the bar and in the episode list', async () => {
+  serveSeries({
+    seasons: [seasonOf(1)],
+    episodes: { 1: [ep(1, 1), { ...ep(1, 2), episode_number_end: 3 }, ep(1, 4)] },
+  });
+  await mount({ watch: episodeWatch(1, 3) });
+  await slotsAppear();
+  expect(document.querySelector('[data-focus-key="prevEpisode"]')).not.toBeNull();
+  expect(document.querySelector('[data-focus-key="nextEpisode"]')).not.toBeNull();
+  key(KEY.up);
+  fireEvent.click(button('episodes'));
+  const list = await screen.findByTestId('player-menu-episodes');
+  const marked = [...list.querySelectorAll('[role="menuitem"]')].map((row) =>
+    row.getAttribute('aria-current'),
+  );
+  expect(marked).toEqual([null, 'true', null]);
+});
+
 it('names what plays, the episode list and what comes next by air date where the series asks for that', async () => {
   const dated = (n: number, day: string) => ({ ...ep(2026, n), air_date: `2026-11-${day}` });
   serveSeries({
