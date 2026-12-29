@@ -5,7 +5,7 @@ import { Button } from '../../app/ui';
 import { useLanguage, useT } from '../../i18n';
 import { formatWallClock } from '../../i18n/clock';
 import { formatCalendarDate } from '../../i18n/dates';
-import { getPlatform } from '../../platform';
+import { getPlatform, type SystemVersion } from '../../platform';
 import { QrCode } from '../auth/SignInScreen';
 import { SynopsisDialog } from '../detail/SynopsisDialog';
 import { useProfileSetting } from './profileSettings';
@@ -48,7 +48,11 @@ function ReportDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     void setFocus(CLOSE_KEY);
   }, []);
-  const details = reportDetails(getPlatform());
+  const [version, setVersion] = useState<SystemVersion | null>(null);
+  useEffect(() => {
+    void getPlatform().readSystemVersion().then(setVersion);
+  }, []);
+  const details = reportDetails(getPlatform(), version);
   return (
     <div className="dialog-backdrop">
       <FocusGroup

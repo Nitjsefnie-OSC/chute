@@ -11,6 +11,7 @@ import {
   readModelName,
   readPanelSize,
   readPlatformVersion,
+  readSystemVersion,
 } from './device';
 import { readNetworkTransport } from './network';
 import { onRelaunch, readLaunchParams } from './launchParams';
@@ -31,6 +32,7 @@ export const webosPlatform: Platform = {
   readChromeMajor,
   readModelName,
   readPlatformVersion,
+  readSystemVersion,
   readPanelSize,
   nativeDolbyVisionHls,
   nativeAudioSelection: true,
