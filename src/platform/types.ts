@@ -107,6 +107,13 @@ export interface Platform {
   /** The physical panel in device pixels when the platform reports it, otherwise null. */
   readPanelSize(): { width: number; height: number } | null;
 
+  /** Whether single-layer Dolby Vision goes to the TV's own HLS player instead of hls.js. */
+  nativeDolbyVisionHls(): boolean;
+  /** Whether the TV's player can switch embedded audio tracks, given an engine that lists them. */
+  readonly nativeAudioSelection: boolean;
+  /** Whether what lies behind the top bar is blurred glass; otherwise a gradient takes its place. */
+  drawsGlass(): boolean;
+
   /**
    * How the TV is connected right now: the cable wins when both are up, 'other' when neither is or
    * nothing can be read (a browser, a refused call). Only that word is read: the platform's answer

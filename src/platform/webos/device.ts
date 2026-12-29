@@ -1,4 +1,8 @@
-import { chromeMajorFromUserAgent, readBasicDeviceInfo } from '../shared/deviceBasics';
+import {
+  chromeMajorFromUserAgent,
+  readBasicDeviceInfo,
+  readChromeMajor,
+} from '../shared/deviceBasics';
 import type { DeviceInfo, HdrConfig, Part } from '../types';
 import { lunaCall } from './luna';
 
@@ -113,6 +117,14 @@ export function readPanelSize(): { width: number; height: number } | null {
 export function readModelName(): string | null {
   const model = parseDeviceInfo()?.modelName;
   return typeof model === 'string' ? model : null;
+}
+
+/**
+ * Direct MKV fell back to HDR10 on the LG C1 (webOS 6.5.3). On the newer test TV (Chromium 132),
+ * both direct MKV and hls.js played Dolby Vision (upstream #60).
+ */
+export function nativeDolbyVisionHls(): boolean {
+  return readChromeMajor() === 79 && /^OLED\d\dC1/.test(readModelName() ?? '');
 }
 
 /** The webOS platform version from the launch-time device info, when present. */

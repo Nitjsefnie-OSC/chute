@@ -28,6 +28,19 @@ const PLATFORM_SELECTORS = [
   },
 ];
 
+// Which TV or engine this is belongs to the platform layer; the diagnostics screen shows it.
+const DEVICE_SELECTORS = [
+  {
+    selector: 'Identifier[name=/^(readChromeMajor|readModelName)$/]',
+    message: 'Do not decide by engine version or TV model; ask a capability of getPlatform().',
+  },
+  {
+    selector:
+      'MemberExpression[property.name="id"]:matches([object.name="platform"], [object.callee.name="getPlatform"]), VariableDeclarator[init.callee.name="getPlatform"] > ObjectPattern > Property[key.name="id"]',
+    message: 'Do not decide by platform id; ask a capability of getPlatform().',
+  },
+];
+
 const PLATFORM_IMPORTS = {
   group: [
     '**/platform/webos',
@@ -81,11 +94,22 @@ export default tseslint.config(
     // The platform selectors apply here too: one no-restricted-syntax list per file.
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/platform/**', 'src/probe/**', 'src/api/transport/**', 'src/test/**'],
-    rules: { 'no-restricted-syntax': ['error', ...RAW_REQUEST_SELECTORS, ...PLATFORM_SELECTORS] },
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...RAW_REQUEST_SELECTORS,
+        ...PLATFORM_SELECTORS,
+        ...DEVICE_SELECTORS,
+      ],
+    },
   },
   {
-    files: ['src/probe/**/*.{ts,tsx}', 'src/api/transport/**/*.{ts,tsx}'],
+    files: ['src/probe/**/*.{ts,tsx}'],
     rules: { 'no-restricted-syntax': ['error', ...PLATFORM_SELECTORS] },
+  },
+  {
+    files: ['src/api/transport/**/*.{ts,tsx}'],
+    rules: { 'no-restricted-syntax': ['error', ...PLATFORM_SELECTORS, ...DEVICE_SELECTORS] },
   },
   {
     // The shared test helpers fake the webOS bridge, so they may name it and Luna URIs.

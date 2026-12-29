@@ -277,8 +277,6 @@ describe('the top bar after the pointer has left it', () => {
 
 describe('the surface behind the top bar', () => {
   const surface = () => screen.queryByTestId('bar-surface');
-  const engine = (major: number | null) =>
-    setPlatformForTests({ ...getPlatform(), readChromeMajor: () => major });
 
   it('is not there while the content is at its top, and the bar keeps its gradient', async () => {
     home.away = false;
@@ -314,12 +312,10 @@ describe('the surface behind the top bar', () => {
   });
 
   it.each([
-    [119, 'gradient'],
-    [null, 'gradient'],
-    [120, 'glass'],
-    [132, 'glass'],
-  ])('on Chromium %s is drawn as %s', async (major, look) => {
-    engine(major);
+    [false, 'gradient'],
+    [true, 'glass'],
+  ])('where the platform draws glass: %s, it is a %s', async (glass, look) => {
+    setPlatformForTests({ ...getPlatform(), drawsGlass: () => glass });
     await open();
     expect(surface()).toHaveAttribute('data-look', look);
   });
