@@ -203,6 +203,34 @@ function holdReads() {
   return () => act(async () => answer());
 }
 
+/**
+ * A query client and a check of how often the lists were read. When it fails, it names what started
+ * each read and which reads reached the server: a read has come too often on CI, with no cause found
+ * (issue #26).
+ */
+function watchReads(state: ReturnType<typeof serve>) {
+  const queryClient = newQueryClient();
+  const start = performance.now();
+  const log: string[] = [];
+  // The ten calls of an ordinary stack end inside React Query, before the caller.
+  Error.stackTraceLimit = 30;
+  const note = (event: string) => log.push(`${Math.round(performance.now() - start)} ms ${event}`);
+  state.options.page = ({ source }) => void note(`the server is asked for ${source}`);
+  queryClient.getQueryCache().subscribe((event) => {
+    const [, kind, list, , , ...selection] = event.query.queryKey;
+    const what = event.type === 'updated' ? event.action.type : event.type;
+    if (kind !== 'list' || !/^(added|removed|observer(Added|Removed)|fetch|invalidate)$/.test(what))
+      return;
+    // The names of the callers, without this listener and the cache's own way to it.
+    const callers = [...new Error().stack!.matchAll(/^ +at (?:async )?([^ ]+) \(/gm)];
+    const names = callers.slice(4, 16).map(([, name]) => name);
+    note(`${what} ${String(list)} ${JSON.stringify(selection)} < ${names.join(' < ')}`);
+  });
+  const expectReads = (count: number) =>
+    expect(state.reads, `reads of the lists:\n${log.join('\n')}\n`).toHaveLength(count);
+  return { queryClient, expectReads };
+}
+
 /** What "All Media" asks for: the types the app can open, by name. */
 const OPENABLE = {
   groups: [
@@ -1418,7 +1446,8 @@ describe('removing a title from the history', () => {
   ])('of %s asks the server for the scope %s, and reads again', async (id, scope, title, heir) => {
     const state = serve({ history: inHistory() });
     const release = hold(state);
-    renderLists({ view: 'history' });
+    const { queryClient, expectReads } = watchReads(state);
+    renderLists({ view: 'history', queryClient });
     await chooseInMenu(card('history', id), ENTRY);
     expect(await screen.findByTestId('history-remove')).toHaveTextContent(title);
     await confirmRemoval();
@@ -1429,13 +1458,13 @@ describe('removing a title from the history', () => {
     expect(count()).toBe('2 results');
     await focusStays(card('history', heir));
     expect(state.removals).toEqual([{ targets: [{ content_id: id, scope }] }]);
-    expect(state.reads).toHaveLength(1);
+    expectReads(1);
     expect(screen.queryByTestId('notice')).toBeNull();
     await release();
     expect(await screen.findByTestId('notice')).toHaveTextContent(/^Removed watch data$/);
     // A plain notice: nothing to press, so the focus stays.
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
-    await waitFor(() => expect(state.reads).toHaveLength(2));
+    await waitFor(() => expectReads(2));
     await focusStays(card('history', heir));
   });
 
@@ -1446,7 +1475,8 @@ describe('removing a title from the history', () => {
     'reads again only when the last of two has ended, the first one %s',
     async (_, refuse, left) => {
       const state = serve({ history: inHistory() });
-      renderLists({ view: 'history' });
+      const { queryClient, expectReads } = watchReads(state);
+      renderLists({ view: 'history', queryClient });
       const first = hold(state);
       await chooseInMenu(card('history', 'b'), ENTRY);
       await confirmRemoval();
@@ -1459,14 +1489,15 @@ describe('removing a title from the history', () => {
       await first();
       await screen.findByTestId('notice');
       await restoreDelayPassed();
+      expect(state.removals.map(({ targets }) => targets[0]!.content_id)).toEqual(['b', 's']);
+      expectReads(1);
       expect(shownCards('history')).toEqual(left);
-      expect(state.reads).toHaveLength(1);
       state.options.refuse = false;
       await second();
-      await waitFor(() => expect(state.reads).toHaveLength(2));
+      await waitFor(() => expectReads(2));
       await restoreDelayPassed();
       expect(shownCards('history')).toEqual(left);
-      expect(state.reads).toHaveLength(2);
+      expectReads(2);
     },
   );
 
