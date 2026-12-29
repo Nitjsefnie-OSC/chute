@@ -14,7 +14,7 @@ import { refreshCards } from '../cardMenu/refreshCards';
 import type { ItemDetail } from './info';
 import { itemDetailKey } from './queries';
 import type { PersonalList } from '../lists/lists';
-import { takeOffList } from '../lists/queries';
+import { listKey, takeOffList } from '../lists/removals';
 
 /** The flags of `user_state` a viewer can switch on and off. */
 export type UserFlag = 'is_favorite' | 'in_watchlist' | 'not_interested';
@@ -120,11 +120,12 @@ export function useSetUserFlag() {
       if (!result.response.ok) throw toApiError(result.error, result.response);
     },
     onMutate: async ({ id, flag, on }) => {
-      const key = itemDetailKey(baseUrl, session.get()?.profileId ?? '', id);
+      const profileId = session.get()?.profileId ?? '';
+      const key = itemDetailKey(baseUrl, profileId, id);
       await queryClient.cancelQueries({ queryKey: key });
       const list = on ? undefined : FLAG_LISTS[flag];
       return {
-        takenOff: list && (await takeOffList(queryClient, list, id)),
+        takenOff: list && takeOffList(queryClient, listKey(list, baseUrl, profileId), id),
         undo: showOnItem(
           queryClient,
           key,
@@ -159,7 +160,7 @@ export function useSetUserFlag() {
  * once and comes back if the request fails.
  */
 export function useRemoveFromHistory() {
-  const { client } = useSilo();
+  const { client, baseUrl, session } = useSilo();
   const queryClient = useQueryClient();
   const t = useT();
   const notify = useNotify();
@@ -172,7 +173,12 @@ export function useRemoveFromHistory() {
       });
       if (!response.ok) throw toApiError(error, response);
     },
-    onMutate: (item) => takeOffList(queryClient, 'history', item.content_id),
+    onMutate: (item) =>
+      takeOffList(
+        queryClient,
+        listKey('history', baseUrl, session.get()?.profileId ?? ''),
+        item.content_id,
+      ),
     onError: (_error, _item, takenOff) => {
       takenOff?.putBack();
       notify(t('history.remove.failed'));

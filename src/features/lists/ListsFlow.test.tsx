@@ -1193,9 +1193,12 @@ describe.each<[PersonalList, string, string, string, string]>([
       await second();
       await screen.findByTestId('notice');
       if (readAgain) {
-        // The server still holds the first one, so a list that is read again shows it.
+        // The server still holds the first one; its answer does not bring it back.
+        const reads = state.reads.length;
         act(() => void queryClient.invalidateQueries({ queryKey: ['library'] }));
-        await waitFor(() => expect(shownCards(view)).toEqual(['b', 'c', 'd']));
+        await waitFor(() => expect(state.reads).toHaveLength(reads + 1));
+        await restoreDelayPassed();
+        expect(shownCards(view)).toEqual(['c', 'd']);
       }
       const before = state.reads.length;
       reading = new Promise(() => undefined);
@@ -1216,6 +1219,7 @@ describe.each<[PersonalList, string, string, string, string]>([
     const second = hold(state);
     await chooseInMenu(card(view, 'c'), entry);
     await waitFor(() => expect(state.writes).toHaveLength(2));
+    await waitFor(() => expect(count()).toBe('2 results'));
     await first();
     expect(await screen.findByTestId('notice')).toHaveTextContent(new RegExp(done, 'i'));
     await restoreDelayPassed();
@@ -1484,5 +1488,85 @@ describe('removing a title from the history', () => {
     await confirmRemoval();
     expect(await screen.findByTestId('notice')).toHaveTextContent('Failed to remove history');
     await waitFor(() => expect(shownCards('history')).toEqual(['a', 'b', 's']));
+  });
+});
+
+describe.each<[PersonalList, PersonalList, string]>([
+  ['favorites', 'watchlist', 'Remove from Favorites'],
+  ['watchlist', 'favorites', 'Remove from Watchlist'],
+  ['history', 'favorites', 'Remove from History'],
+])('a read of the %s while a title is being removed', (view, other, entry) => {
+  const remove = async (id: string) => {
+    await chooseInMenu(card(view, id), entry);
+    if (view === 'history') await confirmRemoval();
+    await waitFor(() => expect(shownCards(view)).not.toContain(id));
+  };
+  const openAndComeBack = async () => {
+    await focus(card(view, 'a'));
+    await pressKey(KEY.enter);
+    await screen.findByTestId('detail-stand-in');
+    await pressKey(KEY.back);
+  };
+
+  it('keeps it out on Back and in a type opened first, until the server refuses', async () => {
+    let reading = Promise.resolve();
+    const state = serve(
+      { [view]: three(), [other]: three() },
+      { page: () => reading.then(() => undefined) },
+    );
+    renderLists({ view, queryClient: cachingClient() });
+    const release = hold(state);
+    await remove('b');
+    await openAndComeBack();
+    await waitFor(() => expect(state.reads).toHaveLength(2));
+    await restoreDelayPassed();
+    expect(shownCards(view)).toEqual(['a', 'c']);
+    expect(count()).toBe('2 results');
+    await pick(/^Movies$/, 'browse-filter');
+    await waitFor(() => expect(shownCards(view)).toEqual(['a', 'c']));
+    expect(count()).toBe('2 results');
+    // Another list keeps the title.
+    await openView(other);
+    await waitFor(() => expect(shownCards(other)).toEqual(['a', 'b', 'c']));
+    await openView(view);
+    await waitFor(() => expect(shownCards(view)).toEqual(['a', 'c']));
+    await restoreDelayPassed();
+    // From here on no read is answered: the title is back without one.
+    reading = new Promise(() => undefined);
+    state.options.refuse = true;
+    await release();
+    await waitFor(() => expect(shownCards(view)).toEqual(['a', 'b', 'c']));
+    expect(count()).toBe('3 results');
+  });
+
+  it('keeps it out of an answer that comes after the removal, and shows it once it is added again', async () => {
+    let reading = Promise.resolve();
+    const state = serve(
+      { [view]: three() },
+      {
+        // What the list held when it was asked for.
+        page: async () => {
+          const asked = catalogPage(state.lists[view]!);
+          await reading;
+          return asked;
+        },
+      },
+    );
+    renderLists({ view, queryClient: cachingClient() });
+    const release = hold(state);
+    await remove('b');
+    let answer = () => undefined as void;
+    reading = new Promise((resolve) => (answer = resolve));
+    await pick(/^Movies$/, 'browse-filter');
+    await waitFor(() => expect(state.reads).toHaveLength(2));
+    await release();
+    await screen.findByTestId('notice');
+    await act(async () => answer());
+    await waitFor(() => expect(shownCards(view)).toEqual(['a', 'c']));
+    expect(count()).toBe('2 results');
+    state.lists[view] = three();
+    await openAndComeBack();
+    await waitFor(() => expect(shownCards(view)).toEqual(['a', 'b', 'c']));
+    expect(count()).toBe('3 results');
   });
 });

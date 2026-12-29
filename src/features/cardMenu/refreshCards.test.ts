@@ -1,6 +1,6 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
-import { startRemoval } from '../lists/removals';
+import { takeOffList } from '../lists/removals';
 import { refreshCards } from './refreshCards';
 
 describe('refreshCards', () => {
@@ -37,11 +37,11 @@ describe('refreshCards', () => {
         .filter((key) => client.getQueryState([...key, 'server'])!.isInvalidated)
         .map((key) => key.at(-1));
     };
-    const ends = [startRemoval(client, 'favorites'), startRemoval(client, 'favorites')];
+    const removals = ['a', 'b'].map((id) => takeOffList(client, keys[0]!, id));
     expect(renewed()).toEqual(['watchlist', 'library']);
-    ends[0]!();
+    removals[0]!.confirm();
     expect(renewed()).toEqual(['watchlist', 'library']);
-    ends[1]!();
+    removals[1]!.confirm();
     expect(renewed()).toEqual(['favorites', 'watchlist', 'library']);
   });
 
