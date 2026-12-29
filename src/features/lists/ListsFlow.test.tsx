@@ -204,10 +204,18 @@ function holdReads() {
   return () => act(async () => answer());
 }
 
+/** What an error says, its code and every `cause` below it: a failed `fetch` has its reason there. */
+const reasons = (error: unknown): string => {
+  if (!error) return '';
+  const { code, cause } = error as { code?: string; cause?: unknown };
+  return ` < ${String(error)}${code ? ` (${code})` : ''}${reasons(cause)}`;
+};
+
 /**
  * A query client and a check of how often the lists were read. When it fails, it names what started
- * each read and which reads reached the server: a read has come too often on CI, with no cause found
- * (issue #26).
+ * each read, which reads reached the server, and when each write started and ended, a failed one
+ * with its reason: on CI a read has come too often because a removal's request failed while the
+ * server still held its answer back, and why it fails is not known (issue #26).
  */
 function watchReads(state: ReturnType<typeof serve>) {
   const queryClient = newQueryClient();
@@ -227,8 +235,13 @@ function watchReads(state: ReturnType<typeof serve>) {
     const names = callers.slice(4, 16).map(([, name]) => name);
     note(`${what} ${String(list)} ${JSON.stringify(selection)} < ${names.join(' < ')}`);
   });
+  queryClient.getMutationCache().subscribe(({ type, mutation }) => {
+    if (type === 'added') note(`write ${mutation.mutationId} starts`);
+    if (type === 'updated' && mutation.state.status !== 'pending')
+      note(`write ${mutation.mutationId} ends${reasons(mutation.state.error)}`);
+  });
   const expectReads = (count: number) =>
-    expect(state.reads, `reads of the lists:\n${log.join('\n')}\n`).toHaveLength(count);
+    expect(state.reads, `reads of the lists, and writes:\n${log.join('\n')}\n`).toHaveLength(count);
   return { queryClient, expectReads };
 }
 
