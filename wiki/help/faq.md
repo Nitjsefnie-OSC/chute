@@ -17,7 +17,7 @@ Nothing. You need your own Silo server, or access to one.
 
 ### Which TVs does it run on?
 
-LG TVs from 2021 on (webOS 6 and newer). It is developed and tested on webOS 24 and 26. Older TVs are less tested, and some screens may not look right there yet.
+LG TVs from 2021 on (webOS 6 and newer). It is developed and tested on webOS 24 and 26, and a contributor tests it on webOS 6 (an LG C1). webOS 22 and 23 are untested, and on older TVs some screens may not look right yet.
 
 ### Is it in the LG Content Store?
 
@@ -116,7 +116,7 @@ Requests for titles that are missing from your library, Watch Party, notificatio
 
 ### What does Chute send, and where?
 
-Chute talks to your Silo server and nowhere else, with one exception: the still pictures of YouTube trailers come from YouTube's image host, because the server has no picture for them. Nothing of yours is sent along with those requests.
+Chute talks to your Silo server and nowhere else, with one exception: the still pictures of YouTube trailers come from YouTube's image host, because the server has no picture for them. The app sends no sign-in and no title along with those requests. YouTube sees your IP address, as with any picture on the web.
 
 ### Where is my sign-in kept?
 
