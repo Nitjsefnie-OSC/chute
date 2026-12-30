@@ -1,12 +1,20 @@
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { flexGap } from './build/flexGap.ts';
 import { webosHtml } from './build/webosHtml.ts';
+import { buildNotices } from './scripts/third-party-notices.mjs';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')) as {
   version: string;
 };
+
+// One generated string is both the About dialog's text and the file shipped in the package.
+const notices = buildNotices(fileURLToPath(new URL('.', import.meta.url)));
+if (notices.problems.length > 0) {
+  throw new Error(`Third-party license check failed:\n${notices.problems.join('\n')}`);
+}
 
 // Dev only: when SILO_SERVER is set (the origin of a Silo server), the dev server proxies /api to
 // it. Silo sends no CORS headers, so a browser on localhost could not call it directly.
@@ -22,10 +30,21 @@ const mutation = Boolean(process.env.SILO_MUTATION);
 
 export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: [react(), webosHtml()],
+  plugins: [
+    react(),
+    webosHtml(),
+    {
+      name: 'third-party-notices',
+      apply: 'build',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'THIRD_PARTY_NOTICES.txt', source: notices.text });
+      },
+    },
+  ],
   css: { postcss: { plugins: [flexGap] } },
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
+    __THIRD_PARTY_NOTICES__: JSON.stringify(notices.text),
   },
   server: siloServer
     ? { proxy: { '/api': { target: siloServer, changeOrigin: true, secure: true } } }

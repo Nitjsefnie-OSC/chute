@@ -171,6 +171,42 @@ async function toRewind() {
   await waitFor(() => expect(pill('7 s')).toHaveFocus());
 }
 
+describe('SettingsScreen About Chute', () => {
+  it('shows the project license and source URL and QR without a profile', async () => {
+    renderWithoutProfile();
+    await showSection('About Chute');
+    const pane = within(screen.getByTestId('settings-pane-about'));
+    expect(pane.getByText('MPL-2.0', { exact: false })).toBeInTheDocument();
+    expect(pane.getByText('https://github.com/Thazzr/chute', { exact: false })).toBeInTheDocument();
+    expect(
+      pane.getByRole('img', { name: 'QR code for the source repository' }),
+    ).toBeInTheDocument();
+    expect(pane.getByRole('img', { name: 'TMDB' })).toBeInTheDocument();
+  });
+
+  it('opens the notices with OK and returns focus with Back and Close', async () => {
+    await setup();
+    await showSection('About Chute');
+    const entry = screen.getByRole('button', { name: 'Third-party notices' });
+    await pressKey(KEY.right);
+    await waitFor(() => expect(entry).toHaveFocus());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    for (const leave of [KEY.back, KEY.enter]) {
+      await pressKey(KEY.enter);
+      const dialog = await screen.findByRole('dialog', { name: 'Third-party notices' });
+      expect(within(dialog).getByTestId('synopsis-full').textContent).toBe(__THIRD_PARTY_NOTICES__);
+      await waitFor(() =>
+        expect(within(dialog).getByRole('button', { name: 'Close' })).toHaveFocus(),
+      );
+      await pressKey(leave);
+      await waitFor(() => expect(entry).toHaveFocus());
+      expect(screen.queryByRole('dialog')).toBeNull();
+    }
+    await pressKey(KEY.back);
+    await waitFor(() => expect(sectionButton('About Chute')).toHaveFocus());
+  });
+});
+
 describe('SettingsScreen sections', () => {
   it('shows the title and the section list: Language & Subtitles, This TV and About Chute', async () => {
     await setup();
