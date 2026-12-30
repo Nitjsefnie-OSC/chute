@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, type ReactNode } from 'react';
+import { Fragment, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { FocusGroup, focusFromPointer, stackArrows, type FocusGroupProps } from '../../app/nav';
 import {
   rowFocusKey,
@@ -6,12 +6,9 @@ import {
   type FocusIndexMemory,
   type RowPlace,
   type RowReach,
-  useActiveRow,
   useMeasures,
   useRowWindow,
 } from '../../ui/media';
-
-const LAST_ROW_KEY = 'last-row';
 
 /** What the stack needs of a row; the page that draws the row adds what its cards need. */
 interface AnyRow {
@@ -26,16 +23,33 @@ export interface StackRow extends AnyRow {
 
 /**
  * Where a page of rows stands: the row it scrolls to, and `stack` for its `RowStack`. `memory` holds
- * the last row and each row's card; it outlives the screen.
+ * the last row and each row's card; it outlives the screen. The row is known by its id, because rows can
+ * arrive in several steps (On Now after the library) and change places without a new focus. Until one
+ * was visited the page stands at its top; in place of a row that is not there stands the one at its
+ * index, or the last one.
  */
 export function useStackPlace<R extends AnyRow>(rows: readonly R[], memory: FocusIndexMemory) {
-  const [activeRow, onActiveRow] = useActiveRow(rows, () => memory.get(LAST_ROW_KEY) ?? 0);
-  // Also when the row has another place after a refresh, without a new focus.
-  const hasRows = rows.length > 0;
-  useEffect(() => {
-    if (hasRows) memory.set(LAST_ROW_KEY, activeRow);
-  }, [memory, hasRows, activeRow]);
-  return { activeRow, stack: { rows, memory, activeRow, onActiveRow } };
+  const [place, setPlace] = useState(memory.lastRow);
+  const at = rows.findIndex(({ id }) => id === place?.id);
+  if (place && at >= 0 && at !== place.index) setPlace({ ...place, index: at });
+  const activeRow = at >= 0 ? at : Math.min(place?.index ?? 0, Math.max(0, rows.length - 1));
+
+  // Before the effects of the cards, which can take the focus as they appear.
+  const latest = useRef(rows);
+  useLayoutEffect(() => {
+    latest.current = rows;
+  });
+  const onRowFocused = useCallback(
+    (index: number) => {
+      const row = latest.current[index];
+      if (!row) return;
+      memory.setLastRow(row.id, index);
+      // The page scrolls to the focused row; a hovered card keeps the page where it is.
+      if (!focusFromPointer()) setPlace(memory.lastRow);
+    },
+    [memory],
+  );
+  return { activeRow, stack: { rows, memory, activeRow, onRowFocused } };
 }
 
 /** The same for rows of cards, with how far down the row starts. */
@@ -67,21 +81,13 @@ interface RowStackProps<R extends AnyRow> extends Pick<
  * have their cards mounted; the others are an empty strip of the same height.
  */
 export function RowStack<R extends AnyRow>({
-  stack: { rows, memory, activeRow, onActiveRow },
+  stack: { rows, memory, activeRow, onRowFocused },
   keepFirst = 0,
   reach,
   renderRow,
   ...group
 }: RowStackProps<R>) {
   const mountedRows = useRowWindow(activeRow, rows.length, reach);
-  const rowFocused = useCallback(
-    (index: number) => {
-      // The page scrolls to the focused row; a hovered card keeps the page where it is.
-      if (!focusFromPointer()) onActiveRow(index);
-      memory.set(LAST_ROW_KEY, index);
-    },
-    [memory, onActiveRow],
-  );
 
   return (
     <FocusGroup
@@ -101,7 +107,7 @@ export function RowStack<R extends AnyRow>({
             mounted: mountedRows.has(index) || index < keepFirst,
             prefetchRow: index === mountedRows.above || index === mountedRows.below,
             rowIndex: index,
-            onRowFocused: rowFocused,
+            onRowFocused,
           })}
         </Fragment>
       ))}

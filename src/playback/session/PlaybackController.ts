@@ -47,6 +47,7 @@ import {
   loadWatch,
   readDeviceProfile,
   requestStart,
+  type StartRequest,
   startedSession,
   type DeviceProfile,
   type DolbyVisionMkv,
@@ -103,7 +104,17 @@ export interface ControllerDeps {
   onEnded(): void;
 }
 
-export class PlaybackController {
+/** Policy for a source with its own playback ownership and timeline. */
+export interface ProtocolSource {
+  readonly fileId: string;
+  readonly origin?: StartRequest['origin'];
+  acceptFile(fileId: string): void;
+  position(): number;
+  adoptPlan(plan: Plan, previousFile: string, requestedPosition: number): number;
+  seek(position: number | 'live'): number;
+}
+
+export class PlaybackProtocol {
   private disposed = false;
   private stopped = false;
   /** Counts the starts, whatever asked for them: an answer from before the newest is not wanted. */
@@ -175,9 +186,12 @@ export class PlaybackController {
   private readonly recovery: Recovery;
   private readonly buffering: BufferingManager;
 
-  constructor(private readonly deps: ControllerDeps) {
+  constructor(
+    private readonly deps: ControllerDeps,
+    private readonly source?: ProtocolSource,
+  ) {
     this.quality = deps.intent?.quality ?? null;
-    this.pinnedFile = deps.intent?.fileId !== undefined;
+    this.pinnedFile = !source && deps.intent?.fileId !== undefined;
     this.tracks = { audio: deps.intent?.audio, subtitle: deps.intent?.subtitle };
     // A start that names a subtitle is the viewer's pick: the settings do not overrule it.
     this.subtitleAuto = deps.intent?.subtitle !== undefined ? 'manual' : 'pending';
@@ -370,8 +384,11 @@ export class PlaybackController {
     try {
       const [server, watch] = await Promise.all([
         loadInstallation(this.deps.client, this.deps.baseUrl),
-        loadWatch(this.deps.client, this.deps.contentId, this.deps.intent?.fileId, () =>
-          this.startQuality(),
+        loadWatch(
+          this.deps.client,
+          this.deps.contentId,
+          this.source?.fileId ?? this.deps.intent?.fileId,
+          () => this.startQuality(),
         ),
       ]);
       if (this.stopped) return;
@@ -384,7 +401,10 @@ export class PlaybackController {
       this.heading = watch.heading;
       this.subtitleWatch = watch.subtitles;
       const kind = this.deps.intent?.kind ?? 'ask';
-      if (kind === 'beginning') {
+      if (this.source) {
+        this.source.acceptFile(this.fileId);
+        await this.start(this.source.position());
+      } else if (kind === 'beginning') {
         await this.start(0);
       } else if (kind === 'resume') {
         await this.resume();
@@ -445,6 +465,7 @@ export class PlaybackController {
         installationId: this.server.id,
         fileId: this.fileId,
         pinnedFile: this.pinnedFile,
+        origin: this.source?.origin,
         profileId: this.profileId,
         attemptId: this.attemptId,
         quality: this.quality,
@@ -493,6 +514,13 @@ export class PlaybackController {
     options: { forceReload?: boolean; autoplay?: boolean; hold?: boolean } = {},
   ): boolean {
     const previous = this.plan;
+    if (this.source) {
+      this.startPosition = this.source.adoptPlan(
+        plan,
+        previous?.effective_media_file_id ?? this.fileId!,
+        this.startPosition,
+      );
+    }
     // A replan that moved the subtitle by itself (not to the one just asked for) made the server's
     // choice: it stays, and the settings no longer decide.
     if (this.subtitleAuto === 'following' && previous) {
@@ -620,6 +648,7 @@ export class PlaybackController {
     // plan came yet, nothing played, and it starts like the one before.
     if (this.plan) {
       this.subtitleAuto = 'manual';
+      if (this.source) this.fileId = this.plan.effective_media_file_id;
       this.tracks = {
         audio: this.plan.selected_tracks.audio,
         subtitle: this.plan.selected_tracks.subtitle,
@@ -842,7 +871,9 @@ export class PlaybackController {
   // --- Seeking and replans ----------------------------------------------------------------------
 
   /** Moves to a position on the source's timeline; the server moves the timeline when it must. */
-  seekTo(sourceSeconds: number): Promise<void> {
+  seekTo(sourceSeconds: number | 'live'): Promise<void> {
+    if (this.source) return this.replanner.seekTo(this.source.seek(sourceSeconds));
+    if (sourceSeconds === 'live') return Promise.resolve();
     return this.replanner.seekTo(sourceSeconds);
   }
 
@@ -1018,3 +1049,6 @@ export class PlaybackController {
     document.removeEventListener('visibilitychange', this.onVisibility);
   }
 }
+
+/** Library playback uses an ordinary resume policy and its own protocol instance. */
+export class PlaybackController extends PlaybackProtocol {}

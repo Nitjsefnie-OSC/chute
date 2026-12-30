@@ -135,8 +135,8 @@ describe('create profile', () => {
     expect(seen).toEqual([]);
   });
 
-  it.each(['1', '123', '123456789'])(
-    'refuses the PIN "%s" that is not 4 to 8 digits and sends nothing',
+  it.each(['1', '123'])(
+    'refuses the PIN "%s" that is not 4 digits and sends nothing',
     async (pin) => {
       household(twoProfiles);
       const seen = acceptCreate();
@@ -145,7 +145,7 @@ describe('create profile', () => {
       typeName('Mia');
       typePin(pin);
       save();
-      expect(await screen.findByTestId('create-error')).toHaveTextContent('4 to 8 digits');
+      expect(await screen.findByTestId('create-error')).toHaveTextContent('4 digits');
       expect(pinField()).toHaveFocus();
       await new Promise((resolve) => setTimeout(resolve, 30));
       expect(seen).toEqual([]);
@@ -156,7 +156,7 @@ describe('create profile', () => {
     household(twoProfiles);
     setup();
     await openForm();
-    typePin('12ab-34');
+    typePin('12ab-345678');
     expect(pinField()).toHaveValue('1234');
   });
 
@@ -204,7 +204,6 @@ describe('create profile', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add profile' }));
     await screen.findByTestId('pin-entry');
     for (const d of '2468') fireEvent.keyDown(window, { key: d, keyCode: 48 + Number(d) });
-    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
     await screen.findByTestId('create-profile');
     typeName('Mia');
     save();
@@ -255,7 +254,6 @@ describe('create profile', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add profile' }));
     await screen.findByTestId('pin-entry');
     for (const d of '2468') fireEvent.keyDown(window, { key: d, keyCode: 48 + Number(d) });
-    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
     await screen.findByTestId('create-profile');
     typeName('Mia');
     save();
@@ -301,8 +299,7 @@ describe('create profile', () => {
     setup();
     fireEvent.click(await screen.findByRole('button', { name: 'Add profile' }));
     await screen.findByTestId('pin-entry');
-    fireEvent.keyDown(window, { key: '1', keyCode: 49 });
-    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    for (const d of '1234') fireEvent.keyDown(window, { key: d, keyCode: 48 + Number(d) });
     await screen.findByTestId('create-profile');
     typeName('Mia');
     save();

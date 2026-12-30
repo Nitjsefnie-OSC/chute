@@ -55,6 +55,7 @@ export function keepAtOrigin(e: {
 /** What rows and grids remember of the focus while another screen covers them: one index per id. */
 export class FocusIndexMemory {
   private readonly indices = new Map<string, number>();
+  private row?: { id: string; index: number };
 
   get(id: string): number | undefined {
     return this.indices.get(id);
@@ -64,8 +65,18 @@ export class FocusIndexMemory {
     this.indices.set(id, index);
   }
 
+  /** The row of a page that had the focus last, and where it stood, for when it is not there. */
+  get lastRow(): { id: string; index: number } | undefined {
+    return this.row;
+  }
+
+  setLastRow(id: string, index: number): void {
+    this.row = { id, index };
+  }
+
   clear(): void {
     this.indices.clear();
+    this.row = undefined;
   }
 }
 

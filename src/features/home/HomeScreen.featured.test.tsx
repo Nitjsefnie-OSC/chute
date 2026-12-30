@@ -357,7 +357,7 @@ describe('Home: the two modes of the hero', () => {
   it('shows the rows from the first one under the carousel when the memory points to a later row', async () => {
     serveHome(server, { sections: manyRows() });
     const memory = new FocusIndexMemory();
-    memory.set('last-row', 5);
+    memory.setLastRow('r5', 5);
     setup(memory);
     await carousel();
     await screen.findByTestId('row-r5');
@@ -368,7 +368,7 @@ describe('Home: the two modes of the hero', () => {
   it('keeps the first rows filled with cards under the carousel when the memory points far down', async () => {
     serveHome(server, { sections: manyRows() });
     const memory = new FocusIndexMemory();
-    memory.set('last-row', 6);
+    memory.setLastRow('r6', 6);
     setup(memory);
     await carousel();
     await screen.findByTestId('row-r6');
