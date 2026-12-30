@@ -4,6 +4,7 @@ import { CalendarMemory } from '../../features/calendar/calendarMemory';
 import { LibraryMemory } from '../../features/library/libraryMemory';
 import { LIST_LABELS, PERSONAL_LISTS, type PersonalList } from '../../features/lists/lists';
 import { ListsMemory } from '../../features/lists/listsMemory';
+import { RequestsMemory } from '../../features/requests/requestsMemory';
 import { SearchMemory } from '../../features/search/searchMemory';
 import { WatchTonightMemory } from '../../features/watchTonight/watchTonightMemory';
 import { FocusIndexMemory } from '../../ui/media/scroll';
@@ -103,8 +104,8 @@ export class ShellMemory {
   readonly rows = new FocusIndexMemory();
   /** The same for the rows of For You. */
   readonly forYou = new FocusIndexMemory();
-  /** And for those of the Requests page. */
-  readonly requests = new FocusIndexMemory();
+  /** The view of the Requests page and the place in each. */
+  readonly requests = new RequestsMemory();
   /** The week, day and focused cards of the Calendar. */
   readonly calendar = new CalendarMemory();
   /** The library, sub-view, Browse choices and focus of the Movies and Series tabs. */

@@ -66,4 +66,4 @@ export { tmdbPicture } from './tmdb';
 export { useMediaUrl } from './useMediaUrl';
 export { useActiveRow } from './useActiveRow';
 export { MAX_MOUNTED_ROWS, ROW_IDLE_MS, useRowWindow } from './useRowWindow';
-export type { RowWindow } from './useRowWindow';
+export type { RowReach, RowWindow } from './useRowWindow';

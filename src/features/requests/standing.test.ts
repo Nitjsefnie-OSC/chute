@@ -3,7 +3,7 @@ import type { components } from '../../api/generated/schema';
 import { translate } from '../../i18n';
 import { account } from '../../test/apiFixtures';
 import { mediaRequest } from '../../test/requestsFixtures';
-import { mayWithdraw, standing } from './standing';
+import { endAction, mayWithdraw, standing } from './standing';
 
 type S = components['schemas'];
 
@@ -13,6 +13,9 @@ it.each<[string | null, Partial<S['RequestMediaState']>, availability?: string]>
   ['Processing', { status: 'downloading', state: 'processing' }],
   ['Partly there', { status: 'completed', state: 'partially_available' }],
   ['Available', { status: 'completed', state: 'available' }],
+  ['Declined', { status: 'pending', state: 'declined' }],
+  ['Withdrawn', { status: 'pending', state: 'cancelled' }],
+  ['Failed', { status: 'queued', state: 'failed' }],
   ['Requested', { status: 'queued', state: 'a_newer_state' }],
   // Some of its seasons are asked for, and the others still can be.
   ['Approved', { status: 'approved', state: 'approved', requestable: true }],
@@ -61,4 +64,19 @@ it.each<[string, boolean, Partial<S['MediaRequest']>, accountId?: string]>([
 
 it('nobody may withdraw a request of an unknown account, also not when their own is unknown', () => {
   expect(mayWithdraw(mediaRequest({ requested_by_user_id: undefined }), undefined)).toBe(false);
+});
+
+const FAILED = { state: 'failed', status: 'queued', outcome: 'failed' };
+it.each<[string, string | null, Partial<S['MediaRequest']>, removes?: boolean]>([
+  ['one that waits for approval', 'withdraw', {}],
+  ['one that is being downloaded', null, { state: 'processing', status: 'downloading' }],
+  ['one that failed', 'remove', { ...FAILED, targets: [target('failed')] }],
+  [
+    'one that failed after it brought something',
+    null,
+    { ...FAILED, targets: [target('completed'), target('failed')] },
+  ],
+  ['one that failed, on a server that removes none', null, FAILED, false],
+])('the list offers for %s: %s', (_, action, request, removes = true) => {
+  expect(endAction(mediaRequest(request), account.id, removes)).toBe(action);
 });

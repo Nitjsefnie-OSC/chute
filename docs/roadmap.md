@@ -306,7 +306,11 @@ v0.5.0 (2026-12-21) was cut in the middle of this list: the first release under 
     - nothing is sent before the viewer confirms it: a movie's button asks "Request this movie?", and for a series the choice of its seasons is that question (user decision 2026-12-30)
     - a title the library has by now opens its page there
     - the entry stays when a later read of the server's answer fails, and rows that could not be read again stay with a notice
-  - ⬜ "Yours": the account's own requests with their state and progress
+  - 🟨 "Yours": the account's own requests with their state and progress (first step built 2026-12-30, still to be looked at on the TV)
+    - a switch at the right end of the page's title line changes between the two views
+    - one list in the web app's groups: needs attention, on the way, in the library, withdrawn. OK opens the title; a button at the row's end withdraws a request or removes a failed one, after a question
+    - while something is being downloaded the list is read again every half minute
+    - ⬜ what the states mean, a profile that is barred from requests (it sees only the requests it made), and a list of a hundred requests on the TV
   - ⬜ "Explore all" for a row, and the rows of studios, networks and genres
   - ⬜ titles to request below the search results
   - ⬜ the watchlist's titles that are not in the library, and the setting that requests them

@@ -27,12 +27,19 @@ const openSeasons = async (page: Page) => {
   await expect(page.getByTestId('request-seasons')).toBeVisible();
 };
 
+const openYours = async (page: Page) => {
+  await openRequests(page);
+  await activate(page, page.getByRole('tab', { name: /^Deine/ }));
+  await expect(page.getByTestId('my-requests')).toBeVisible();
+};
+
 for (const [size, server] of [
   ['', RICH],
   [' in large text', LARGE_TEXT],
 ] as const) {
   const options = { ...server, requests: true };
   screenTest(`requests${size}`, options, openRequests);
+  screenTest(`your requests${size}`, { ...options, requested: true }, openYours);
   screenTest(`page of a movie to request${size}`, options, openMovie);
   screenTest(`page of a series to request${size}`, options, openSeries);
   screenTest(`choice of seasons${size}`, options, openSeasons, DIALOG);

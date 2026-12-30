@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useT } from '../../i18n';
+import { useT, type MessageKey } from '../../i18n';
 import {
   Artwork,
   CardFrame,
@@ -21,7 +21,26 @@ export interface RequestCardHandlers {
   onOpenRequest: (target: RequestTarget) => void;
 }
 
-const isSeries = (title: RequestTitle) => title.media_type === 'series';
+type AnyTitle = Pick<RequestTitle, 'media_type' | 'tmdb_id' | 'year' | 'library_content_id'>;
+
+const isSeries = (title: AnyTitle) => title.media_type === 'series';
+
+/** "Series · 2024" */
+export const kindAndYear = (title: AnyTitle, t: (key: MessageKey) => string): string =>
+  [t(isSeries(title) ? 'detail.kicker.series' : 'detail.kicker.movie'), title.year]
+    .filter(Boolean)
+    .join(' · ');
+
+export function openTitle(
+  title: AnyTitle,
+  { onOpenDetail, onOpenRequest }: RequestCardHandlers,
+): void {
+  if (title.library_content_id) onOpenDetail({ itemId: title.library_content_id });
+  else {
+    onOpenRequest({ mediaType: isSeries(title) ? 'series' : 'movie', tmdbId: title.tmdb_id });
+  }
+}
+
 const posterUrl = (title: RequestTitle) =>
   tmdbPicture(title.poster_path, 'poster', imageSlots.rowPoster());
 
@@ -61,9 +80,7 @@ function RequestCard({
             {title.title}
           </span>
           <span className="card-sub card-sub-meta" data-testid="card-sub">
-            {[t(isSeries(title) ? 'detail.kicker.series' : 'detail.kicker.movie'), title.year]
-              .filter(Boolean)
-              .join(' · ')}
+            {kindAndYear(title, t)}
           </span>
         </>
       }
@@ -83,15 +100,7 @@ export function useRequestCards({ onOpenDetail, onOpenRequest }: RequestCardHand
           title={title}
           focusKey={focusKey}
           onFocused={onFocused}
-          onOpen={() => {
-            if (title.library_content_id) onOpenDetail({ itemId: title.library_content_id });
-            else {
-              onOpenRequest({
-                mediaType: isSeries(title) ? 'series' : 'movie',
-                tmdbId: title.tmdb_id,
-              });
-            }
-          }}
+          onOpen={() => openTitle(title, { onOpenDetail, onOpenRequest })}
         />
       ),
     }),

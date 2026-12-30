@@ -13,6 +13,8 @@ export interface RequestOptions {
    * TMDB's, so it needs the test's page (see `startFakeSilo`).
    */
   requests?: boolean;
+  /** The account has asked for titles before: its list has every group, and one title is downloading. */
+  requested?: boolean;
 }
 
 const FREE: S['RequestMediaState'] = {
@@ -71,6 +73,43 @@ const SERIES = [
   title('series', 203, 'Night Bus Society', 2025),
 ];
 
+/** What the account has asked for before, the newest first; no row of the page has these titles. */
+const EARLIER: [Title, Partial<S['MediaRequest']>][] = [
+  [title('movie', 301, 'The Long Ferry', 2025), { state: 'failed', outcome: 'failed' }],
+  [
+    title('movie', 302, 'Harbour of Glass', 2024),
+    {
+      state: 'declined',
+      outcome: 'declined',
+      outcome_reason: 'There is a longer cut of it, and that one comes in spring.',
+    },
+  ],
+  [title('movie', 303, 'Copper Valley', 2026), { state: 'processing', status: 'downloading' }],
+  [
+    title('series', 304, 'The Lamplighters', 2022),
+    {
+      state: 'partially_available',
+      status: 'completed',
+      seasons: [1, 2],
+      season_progress: [
+        { season_number: 1, episodes_aired: 8, episodes_available: 8 },
+        { season_number: 2, episodes_aired: 10, episodes_available: 3 },
+      ],
+      requested_by_app: 'Kitchen Tablet',
+    },
+  ],
+  [title('movie', 305, 'Winter Orchard', 2026), {}],
+  [title('series', 306, 'Quiet Machines', 2023), { seasons: [1, 2, 3, 5] }],
+  [
+    title('movie', 307, 'Second Title', 2023, { library_content_id: 'm2' }),
+    { state: 'available', status: 'completed', library_content_id: 'm2' },
+  ],
+  [
+    title('movie', 308, 'Letters to Nobody', 2021, { poster_path: undefined }),
+    { state: 'cancelled', outcome: 'cancelled' },
+  ],
+];
+
 /**
  * Three seasons that have aired, one with a date in the future and one that is not announced yet. Of "Night
  * Bus Society" the library has the first one and a part of the second.
@@ -89,43 +128,73 @@ const SEASONS = [
 
 const CAST = ['Ada Quill', 'Bram Tolland', 'Cleo Marsh', 'Dorian Pike', 'Edda Lowe', 'Finn Aldous'];
 
+const ownRequest = (
+  { media_type, tmdb_id, title, year, poster_path }: Title,
+  more: Partial<S['MediaRequest']>,
+): S['MediaRequest'] => ({
+  id: `own-${tmdb_id}`,
+  provider: 'tmdb',
+  media_type,
+  tmdb_id,
+  title,
+  year,
+  poster_path,
+  requested_by_user_id: 'user-1',
+  source: 'direct',
+  is_anime: false,
+  state: 'pending',
+  status: 'pending',
+  outcome: 'active',
+  seasons: [],
+  season_progress: [],
+  targets: [],
+  created_at: '2026-12-01T10:00:00.000Z',
+  updated_at: '2026-12-01T10:00:00.000Z',
+  ...more,
+});
+
+const minutesFromNow = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+
 /** The Requests page and the pages of its titles. */
-export const requestsArea: Area = ({ requests }) => {
-  /** The seasons asked for by title; a movie has none. */
-  const asked = new Map<number, number[]>();
-  const now = (found: Title): Title =>
-    asked.has(found.tmdb_id)
+export const requestsArea: Area = ({ requests, requested }) => {
+  /** The account's own requests, the newest first. */
+  let own = requested ? EARLIER.map(([found, more]) => ownRequest(found, more)) : [];
+  const activeRequest = (found: Title) =>
+    own.find(({ tmdb_id, outcome }) => tmdb_id === found.tmdb_id && outcome === 'active');
+  const now = (found: Title): Title => {
+    const request = activeRequest(found);
+    if (!request) return found;
+    const { id, state, status } = request;
+    return {
+      ...found,
+      request: {
+        ...refused('already_requested'),
+        request_id: id,
+        requested_by_viewer: true,
+        state,
+        status,
+      },
+    };
+  };
+  const find = (id: string) =>
+    [...MOVIES, ...SERIES, ...EARLIER.map(([found]) => found)].find(({ tmdb_id }) =>
+      id.endsWith(String(tmdb_id)),
+    )!;
+  /** A download's times are those of the read. */
+  const asRead = (request: S['MediaRequest']): S['MediaRequest'] =>
+    request.status === 'downloading'
       ? {
-          ...found,
-          request: {
-            ...refused('already_requested'),
-            request_id: `own-${found.tmdb_id}`,
-            requested_by_viewer: true,
-            state: 'pending',
-            status: 'pending',
+          ...request,
+          updated_at: minutesFromNow(0),
+          download: {
+            phase: 'downloading',
+            percent: 43,
+            downloads: 1,
+            estimated_completion_at: minutesFromNow(12),
+            updated_at: minutesFromNow(0),
           },
         }
-      : found;
-  const find = (id: string) =>
-    [...MOVIES, ...SERIES].find(({ tmdb_id }) => id.endsWith(String(tmdb_id)))!;
-  const requestFor = (found: Title, state = 'pending'): S['MediaRequest'] => ({
-    id: `own-${found.tmdb_id}`,
-    provider: 'tmdb',
-    media_type: found.media_type,
-    tmdb_id: found.tmdb_id,
-    title: found.title,
-    requested_by_user_id: 'user-1',
-    source: 'direct',
-    is_anime: false,
-    state,
-    status: 'pending',
-    outcome: state === 'pending' ? 'active' : state,
-    seasons: asked.get(found.tmdb_id) ?? [],
-    season_progress: [],
-    targets: [],
-    created_at: '2026-12-01T10:00:00.000Z',
-    updated_at: '2026-12-01T10:00:00.000Z',
-  });
+      : request;
   const detailOf = (found: Title): S['RequestMediaDetail'] => {
     const series = found.media_type === 'series';
     return {
@@ -154,7 +223,7 @@ export const requestsArea: Area = ({ requests }) => {
             ...season,
             availability:
               (found.tmdb_id === 203 && (['available', 'partial'] as const)[index]) || 'missing',
-            requested: asked.get(found.tmdb_id)?.includes(season.season_number) ?? false,
+            requested: activeRequest(found)?.seasons.includes(season.season_number) ?? false,
           }))
         : [],
       ...(series
@@ -165,12 +234,16 @@ export const requestsArea: Area = ({ requests }) => {
 
   return {
     recordedBodies: /^\/api\/v2\/requests$/,
-    answer({ method, path, route, body, send }) {
+    answer({ method, path, route, body, send, sendNothing }) {
       if (!requests || !path.startsWith('/api/v2/requests')) return false;
-      const [, detail, own] =
+      const [, detail, id] =
         /^\/api\/v2\/requests\/(?:detail\/(\w+\/\d+)|(own-\d+)(?:\/cancel)?)$/.exec(path) ?? [];
       if (route === 'GET /api/v2/requests/status')
-        return send(200, { requests_enabled: true, allowed: true });
+        return send(200, {
+          requests_enabled: true,
+          allowed: true,
+          remove_failed_supported: true,
+        });
       if (route === 'GET /api/v2/requests/discover') {
         const row = (key: string, name: string, titles: Title[]): S['DiscoverSection'] => ({
           key,
@@ -203,15 +276,23 @@ export const requestsArea: Area = ({ requests }) => {
       }
       if (route === 'POST /api/v2/requests') {
         const { tmdb_id, seasons = [] } = JSON.parse(body) as S['MediaRequestCreate'];
-        asked.set(tmdb_id, seasons);
-        return send(201, requestFor(find(String(tmdb_id))));
+        const request = ownRequest(find(String(tmdb_id)), { seasons });
+        own = [request, ...own.filter(({ id }) => id !== request.id)];
+        return send(201, request);
+      }
+      if (route === 'GET /api/v2/requests/mine') {
+        return send(200, { items: own.map(asRead), page: { has_more: false } });
       }
       if (detail) return send(200, detailOf(find(detail)));
-      if (!own) return false;
-      const found = find(own);
-      if (method === 'GET') return send(200, requestFor(found));
-      asked.delete(found.tmdb_id);
-      return send(200, requestFor(found, 'cancelled'));
+      const request = own.find((one) => one.id === id);
+      if (!request) return false;
+      if (method === 'POST') {
+        Object.assign(request, { state: 'cancelled', outcome: 'cancelled' });
+      } else if (method === 'DELETE') {
+        own = own.filter((one) => one !== request);
+        return sendNothing();
+      }
+      return send(200, request);
     },
   };
 };

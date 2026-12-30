@@ -112,6 +112,17 @@ describe('useRowWindow', () => {
     expect(mountedOf(view.result.current)).toEqual([3, 4, 5, 6, 7, 8, 9]);
   });
 
+  it('keeps as many rows around the focus as it is asked to, at rest never more than the maximum', () => {
+    const reach = { moving: [4, 4], resting: [4, 4] } as const;
+    const { result } = renderHook(() => useRowWindow(9, 10, reach));
+    expect(mountedOf(result.current)).toEqual([5, 6, 7, 8, 9]);
+    const inTheMiddle = renderHook(() => useRowWindow(10, COUNT, reach)).result;
+    act(() => {
+      vi.advanceTimersByTime(ROW_IDLE_MS);
+    });
+    expect(mountedOf(inTheMiddle.current)).toEqual([7, 8, 9, 10, 11, 12, 13, 14]);
+  });
+
   it('counts only rows that exist', () => {
     const view = setup(8, 10);
     expect(view.result.current.below).toBe(10);

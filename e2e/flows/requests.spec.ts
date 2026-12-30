@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { pickEntry } from '../bar.ts';
 import { startFakeSilo, stopFakeServers } from '../fakeSilo.ts';
 import { distIndexUrl } from '../paths.ts';
@@ -6,16 +6,8 @@ import { pressUntilFocused } from './support.ts';
 
 test.afterAll(stopFakeServers);
 
-test('Requests: a title of the library, a movie asked for and withdrawn, and a series with some of its seasons', async ({
-  page,
-}) => {
-  const { origin, seen } = await startFakeSilo({ requests: true }, page);
-  const asked = () =>
-    seen.filter(({ body }) => body).map(({ body }) => JSON.parse(body) as Record<string, unknown>);
-  const focused = page.locator(':focus');
-  const notice = page.getByTestId('notice');
-  const send = page.getByTestId('request-actions').getByRole('button').first();
-
+/** Signs in and opens the Requests page from the bar, where the focus stays. */
+async function openRequests(page: Page, origin: string) {
   await page.goto(`${distIndexUrl}?server=${origin}`);
   await expect(page.getByLabel('Serveradresse')).toBeFocused();
   await page.keyboard.press('ArrowDown');
@@ -29,6 +21,19 @@ test('Requests: a title of the library, a movie asked for and withdrawn, and a s
   }
   await pickEntry(page, 'Anfragen');
   await expect(page.getByRole('heading', { level: 1, name: 'Anfragen' })).toBeVisible();
+}
+
+test('Requests: a title of the library, a movie asked for and withdrawn, and a series with some of its seasons', async ({
+  page,
+}) => {
+  const { origin, seen } = await startFakeSilo({ requests: true }, page);
+  const asked = () =>
+    seen.filter(({ body }) => body).map(({ body }) => JSON.parse(body) as Record<string, unknown>);
+  const focused = page.locator(':focus');
+  const notice = page.getByTestId('notice');
+  const send = page.getByTestId('request-actions').getByRole('button').first();
+
+  await openRequests(page, origin);
 
   // The server's order, without its row of studios and the one that has no titles.
   await expect(page.getByTestId('row-title')).toHaveText(['Filme im Trend', 'Picked by hand']);
@@ -42,6 +47,8 @@ test('Requests: a title of the library, a movie asked for and withdrawn, and a s
   ]);
 
   // A title the library has opens its own page there.
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('tab', { name: 'Entdecken' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(focused).toContainText('Second Title');
   await page.keyboard.press('Enter');
@@ -146,4 +153,115 @@ test('Requests: a title of the library, a movie asked for and withdrawn, and a s
   await page.keyboard.press('Escape');
   await expect(focused).toContainText('Lowland Weather Club');
   await expect(focused.getByTestId('card-pill-corner')).toHaveText('Angefragt');
+});
+
+test('Requests, Yours: the list by groups, a title and back, one request withdrawn and one removed, and a refresh', async ({
+  page,
+}) => {
+  const { origin } = await startFakeSilo({ requests: true, requested: true }, page);
+  const focused = page.locator(':focus');
+  const notice = page.getByTestId('notice');
+  const view = (name: string) => page.getByRole('tab', { name, exact: true });
+  const groups = page.getByTestId('request-group');
+  const row = (title: string) =>
+    page.getByTestId('my-request').getByRole('button', { name: title });
+  const press = (key: string) => page.keyboard.press(key);
+  /** With the focus on it, a row is whole on the screen, and so is the heading of its group. */
+  const expectInView = async (title: string, group: string) => {
+    await expect(row(title)).toBeFocused();
+    await expect(row(title)).toBeInViewport({ ratio: 1 });
+    await expect(groups.filter({ hasText: group })).toBeInViewport({ ratio: 1 });
+  };
+
+  await page.clock.install();
+  await openRequests(page, origin);
+  await press('ArrowDown');
+  await expect(view('Entdecken')).toBeFocused();
+  await press('ArrowRight');
+  await expect(view('Deine (8)')).toBeFocused();
+  await expect(page.getByTestId('row-picked')).toBeVisible();
+  await press('Enter');
+  await expect(groups).toHaveText([
+    'Handlungsbedarf 2',
+    'Unterwegs 4',
+    'In der Mediathek 1',
+    'Zurückgezogen 1',
+  ]);
+
+  // Down into the list, and Up out of it to the switch and the bar.
+  await press('ArrowDown');
+  await expectInView('The Long Ferry', 'Handlungsbedarf');
+  await press('ArrowUp');
+  await expect(view('Deine (8)')).toBeFocused();
+  await press('ArrowUp');
+  await expect(page.getByRole('button', { name: 'Entdecken', exact: true })).toBeFocused();
+  await press('ArrowDown');
+  await press('ArrowDown');
+  await pressUntilFocused(page, 'ArrowDown', row('Copper Valley'));
+  await expectInView('Copper Valley', 'Unterwegs');
+  await expect(page.locator('.for-you-head')).toHaveCSS('opacity', '0');
+  await expect(focused).toContainText('Wird geladen · 43 % · noch etwa 12 Min.');
+
+  // A title the library has opens its page there, any other the page to request it from.
+  await pressUntilFocused(page, 'ArrowDown', row('Second Title'));
+  await expectInView('Second Title', 'In der Mediathek');
+  await press('Enter');
+  await expect(page.getByTestId('detail-primary')).toBeFocused();
+  await press('Escape');
+  await expectInView('Second Title', 'In der Mediathek');
+  await pressUntilFocused(page, 'ArrowUp', row('Winter Orchard'));
+  await press('Enter');
+  await expect(page.getByTestId('request-actions')).toBeVisible();
+  await press('Escape');
+  await expect(row('Winter Orchard')).toBeFocused();
+
+  // Withdrawn after a question, the request moves to its new group and takes the focus along.
+  await press('ArrowRight');
+  await expect(focused).toHaveText('Zurückziehen');
+  await press('Enter');
+  await expect(page.getByRole('dialog')).toContainText('Winter Orchard');
+  await expect(focused).toHaveText('Behalten');
+  await press('ArrowDown');
+  await press('Enter');
+  await expect(notice).toHaveText('Anfrage zurückgezogen');
+  await expect(groups).toHaveText([
+    'Handlungsbedarf 2',
+    'Unterwegs 3',
+    'In der Mediathek 1',
+    'Zurückgezogen 2',
+  ]);
+  await expectInView('Winter Orchard', 'Zurückgezogen');
+
+  // Back leads to the switch, over the top of the list, and Down to the row again.
+  await press('Escape');
+  await expect(view('Deine (8)')).toBeFocused();
+  await expect(page.locator('.for-you-head')).toHaveCSS('opacity', '1');
+  await expect(row('The Long Ferry')).toBeInViewport({ ratio: 1 });
+  await press('ArrowDown');
+  await expectInView('Winter Orchard', 'Zurückgezogen');
+
+  // One that failed is removed, and its neighbour has the focus.
+  await pressUntilFocused(page, 'ArrowUp', row('The Long Ferry'));
+  await press('ArrowRight');
+  await expect(focused).toHaveText('Entfernen');
+  await press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Anfrage entfernen?' })).toBeVisible();
+  await expect(focused).toHaveText('Behalten');
+  await press('ArrowDown');
+  await press('Enter');
+  await expect(notice).toHaveText('Anfrage entfernt');
+  await expect(row('The Long Ferry')).toHaveCount(0);
+  await expectInView('Harbour of Glass', 'Handlungsbedarf 1');
+  await expect(view('Deine (7)')).toBeVisible();
+
+  // While one is downloading the list is read again. One that is gone by then moves nothing on the screen.
+  await pressUntilFocused(page, 'ArrowDown', row('Quiet Machines'));
+  const top = async () => (await row('Quiet Machines').boundingBox())!.y;
+  // The row stands in the middle of the window.
+  await expect.poll(top).toBe(426);
+  await page.request.delete(`${origin}/api/v2/requests/own-302`);
+  await page.clock.fastForward(30_000);
+  await expect(groups.first()).toHaveText('Unterwegs 3');
+  await expect(row('Quiet Machines')).toBeFocused();
+  expect(await top()).toBe(426);
 });
