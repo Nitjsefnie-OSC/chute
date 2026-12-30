@@ -5,7 +5,7 @@ order: 2
 
 # Testing on your TV
 
-Chute is tested on three TVs: the maintainer's 2024 LG with webOS 24 and 26, and two of contributors, an LG C2 with webOS 26 and an LG C1 with webOS 6. Every other model is new ground, above all TVs with webOS 22 and 23. An hour with your TV tells the project things no other test can.
+Chute is tested on a handful of TVs. The project's page lists [which webOS versions](https://github.com/Thazzr/chute#before-you-install-it) that covers; every other one is new ground. An hour with your TV tells the project things no other test can.
 
 ## You need
 
