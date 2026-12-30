@@ -36,6 +36,7 @@ import {
 import { FakeSocket } from '../test/fakeSocket';
 import { homeCapabilities, homeSection, resumeEpisode, serveHome } from '../test/homeFixtures';
 import { serveLibrary, titles } from '../test/libraryFixtures';
+import { noTVEndpoint } from '../test/liveShellFixtures';
 import { listed, serveLists } from '../test/listsFixtures';
 import { fakeVideo, installFakeMedia } from '../test/fakeVideo';
 import {
@@ -153,6 +154,7 @@ function serveData(
 ): Seen {
   const seen: Seen = { catalog: [], logout: [] };
   server.use(
+    noTVEndpoint(origin),
     http.get(`${origin}/api/v2/profiles`, () => HttpResponse.json(profileCollection(items))),
     http.get(`${origin}/api/v2/user/libraries`, () => HttpResponse.json({ items: [library()] })),
     http.get(`${origin}/api/v2/home/capabilities`, () => HttpResponse.json(homeCapabilities())),
@@ -863,8 +865,7 @@ describe('FlowApp', () => {
     const enterPin = async () => {
       fireEvent.click(await screen.findByRole('button', { name: /Sam/ }));
       await screen.findByTestId('pin-entry');
-      fireEvent.keyDown(window, { key: '1', keyCode: 49 });
-      fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+      for (const d of '1234') fireEvent.keyDown(window, { key: d, keyCode: 48 + Number(d) });
     };
     await enterPin();
 
@@ -1629,6 +1630,7 @@ describe('FlowApp', () => {
     await screen.findByRole('button', { name: /Title of/ });
     // A feature nobody told the flow about, whose key does not even name the profile.
     queryClient.setQueryData(['some-new-feature', BASE_URL], 'of p1');
+    queryClient.setQueryData(['tv', 'home', BASE_URL, 'p1'], []);
     // Another server's, so that nothing on screen reads it again.
     queryClient.setQueryData(['branding', OTHER], branding());
     const ofProfile = () =>
@@ -2211,6 +2213,8 @@ describe('FlowApp several servers', () => {
       leave();
       expect(await screen.findByRole('button', { name: /Home read 1/ })).toBeInTheDocument();
       release();
+      // The cached row stays only until the new read answers. Let it finish in this test.
+      expect(await screen.findByRole('button', { name: /Home read 2/ })).toBeInTheDocument();
     });
   });
 
@@ -2818,8 +2822,7 @@ describe('FlowApp profile at launch', () => {
       flow('', () => T0);
       fireEvent.click(await screen.findByRole('button', { name: /Sam/ }));
       await screen.findByTestId('pin-entry');
-      fireEvent.keyDown(window, { key: '1', keyCode: 49 });
-      fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+      for (const d of '1234') fireEvent.keyDown(window, { key: d, keyCode: 48 + Number(d) });
       expect(await screen.findByRole('button', { name: /Title of/ })).toBeInTheDocument();
       expect(screen.queryByTestId('launch-offer')).not.toBeInTheDocument();
       expect(stored()).toMatchObject({ lastProfileId: 'p2', lastProfileHasPin: true });

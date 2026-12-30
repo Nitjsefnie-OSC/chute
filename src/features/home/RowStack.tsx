@@ -25,7 +25,9 @@ export interface StackRow {
  */
 export function useRowStack<R extends StackRow>(rows: readonly R[], memory: FocusIndexMemory) {
   const { rowsHeight } = useMeasures();
-  const [activeRow, onActiveRow] = useActiveRow(rows, () => memory.get(LAST_ROW_KEY) ?? 0);
+  const [remembered, onActiveRow] = useActiveRow(rows, () => memory.get(LAST_ROW_KEY) ?? 0);
+  // The first On Now rows can arrive after the library. Start at the top until a row was visited.
+  const activeRow = memory.get(LAST_ROW_KEY) === undefined ? 0 : remembered;
   return {
     activeRow,
     offset: rowsHeight(rows.slice(0, activeRow).map((row) => row.shape)),

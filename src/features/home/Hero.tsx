@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { whenNavIdle } from '../../app/nav';
 import { useSilo } from '../../app/SiloContext';
 import { useLanguage, useT, type MessageKey } from '../../i18n';
@@ -17,6 +17,7 @@ import {
   type SectionCollection,
 } from '../../ui/media';
 import { itemDetailOptions } from '../detail/queries';
+import type { LiveRow, OnNowItem } from '../live/home/rows';
 import { Carousel, HeroError } from './Carousel';
 import type { CatalogStackRow } from './catalogRows';
 import { heroMeta } from './heroMeta';
@@ -55,12 +56,16 @@ export function useRestedValue<T>(value: T | null, restMs: number): T | null {
 /** The card of a page's rows that has the focus: a title in its row's shape, or a collection. */
 export type FocusedRowCard =
   | { item: CatalogItem; shape: CardShape; collection?: undefined }
-  | { collection: SectionCollection; item?: undefined; shape?: undefined };
+  | { collection: SectionCollection; item?: undefined; shape?: undefined }
+  | { live: OnNowItem; item?: undefined; shape?: undefined; collection?: undefined };
 
 /** Artwork can change without a focus move. The same title can appear in several different rows. */
-export function useFocusedRowCard(rows: readonly CatalogStackRow[]) {
+export function useFocusedRowCard(rows: readonly (CatalogStackRow | LiveRow)[]) {
   const [focus, setFocus] = useState<
-    { rowId: string; contentId: string } | { collection: SectionCollection } | null
+    | { rowId: string; contentId: string }
+    | { rowId: string; channelId: string }
+    | { collection: SectionCollection }
+    | null
   >(null);
   const cardFocused = useCallback(
     (item: CatalogItem, rowId: string) => setFocus({ rowId, contentId: item.content_id }),
@@ -70,13 +75,22 @@ export function useFocusedRowCard(rows: readonly CatalogStackRow[]) {
     (collection: SectionCollection) => setFocus({ collection }),
     [],
   );
+  const liveFocused = useCallback(
+    (rowId: string, channelId: string) => setFocus({ rowId, channelId }),
+    [],
+  );
   const focusedCard = useMemo((): FocusedRowCard | null => {
     if (!focus || 'collection' in focus) return focus;
     const row = rows.find(({ id }) => id === focus.rowId);
-    const item = row?.items.find(({ content_id }) => content_id === focus.contentId);
-    return row && item ? { item, shape: row.shape } : null;
+    if (row && 'row' in row && 'channelId' in focus) {
+      const live = row.items.find(({ channel }) => channel.id === focus.channelId);
+      return live ? { live } : null;
+    }
+    if (!row || 'row' in row || !('contentId' in focus)) return null;
+    const item = row.items.find(({ content_id }) => content_id === focus.contentId);
+    return item ? { item, shape: row.shape } : null;
   }, [focus, rows]);
-  return { focusedCard, cardFocused, collectionFocused };
+  return { focusedCard, cardFocused, collectionFocused, liveFocused };
 }
 
 /** What the featured section of a screen gives the hero. */
@@ -112,12 +126,15 @@ export type Featured =
 export function Hero({
   item,
   collection = null,
+  children,
   wide = false,
   featured = null,
   restMs = HERO_REST_MS,
 }: {
   item: CatalogItem | null;
   collection?: SectionCollection | null;
+  /** A live channel preview takes the same place as a focused catalog card. */
+  children?: ReactNode;
   /** The card is a wide one: its row shows the episode line and the time left under it. */
   wide?: boolean;
   featured?: Featured | null;
@@ -134,21 +151,22 @@ export function Hero({
     carousel = (
       <Carousel
         slides={featured.slides}
-        shown={card === null}
+        shown={card === null && !children}
         onPlay={featured.onPlay}
         onOpen={featured.onOpen}
       />
     );
   } else if (featured?.kind === 'error') {
     carousel = <HeroError text={featured.text} onRetry={featured.onRetry} />;
-  } else if (featured?.kind === 'loading' && card === null) {
+  } else if (featured?.kind === 'loading' && card === null && !children) {
     return <HeroSkeleton />;
   }
   return (
     <div className="hero" data-testid="hero" data-content-id={shown?.item?.content_id}>
       {carousel}
-      {shown?.item ? <FocusedCard item={shown.item} wide={shown.wide} /> : null}
-      {shown?.collection ? <FocusedCollection collection={shown.collection} /> : null}
+      {!children && shown?.item ? <FocusedCard item={shown.item} wide={shown.wide} /> : null}
+      {!children && shown?.collection ? <FocusedCollection collection={shown.collection} /> : null}
+      {children}
     </div>
   );
 }

@@ -6,8 +6,13 @@ import type { DetailTarget } from '../../features/detail/detailMemory';
 import { CalendarScreen } from '../../features/calendar/CalendarScreen';
 import { ForYouScreen } from '../../features/forYou/ForYouScreen';
 import { HomeScreen } from '../../features/home/HomeScreen';
-import { useTVCapabilities } from '../../features/live/capabilities';
+import {
+  useTVCapabilities,
+  type TVChannel,
+  type TVHomeRow,
+} from '../../features/live/capabilities';
 import { LiveGuide } from '../../features/live/guide/LiveGuide';
+import { LivePlayer } from '../../features/live/player/LivePlayer';
 import { keepAtOrigin } from '../../ui/media';
 import { LibraryScreen } from '../../features/library/LibraryScreen';
 import { ListsScreen } from '../../features/lists/ListsScreen';
@@ -27,6 +32,7 @@ import {
   doesFocusableExist,
   getCurrentFocusKey,
   isInside,
+  returnFocusTo,
   setFocus,
   useBackHandler,
   useNavigator,
@@ -99,8 +105,10 @@ function TabContent({
   onOpenCollection,
   onOpenPerson,
   onOpenBoxSet,
+  onLive,
 }: {
   tab: Exclude<TabId, 'live'>;
+  onLive?: (row: TVHomeRow, channel?: TVChannel) => void;
   memory: ShellMemory;
   onPlay: (item: CatalogItem, intent?: StartIntent, shuffle?: ShufflePlay) => void;
   onOpenDetail: (target: DetailTarget) => void;
@@ -115,6 +123,7 @@ function TabContent({
     case 'home':
       return (
         <HomeScreen
+          onLive={onLive}
           rowMemory={memory.rows}
           onPlay={onPlay}
           onOpenDetail={onOpenDetail}
@@ -204,6 +213,10 @@ export function ShellScreen({
   const signOut = useSignOut();
   const tv = useTVCapabilities();
   const missing = useMissingPages(!!tv);
+  const [channel, setChannel] = useState<TVChannel>();
+  if (!tv && channel) setChannel(undefined);
+  const [liveRow, setLiveRow] = useState<TVHomeRow>();
+  const stop = useCallback(() => setChannel(undefined), []);
 
   // The tab that has the focus first; later changes of the selection must not move it.
   const [initialTab] = useState(() => (missing.includes(memory.tab) ? 'home' : memory.tab));
@@ -231,6 +244,10 @@ export function ShellScreen({
 
   const select = useCallback(
     (tab: TabId) => {
+      if (tab !== 'live') {
+        setLiveRow(undefined);
+        setChannel(undefined);
+      }
       selectedRef.current = tab;
       memory.selectTab(tab);
       setSelected(tab);
@@ -279,6 +296,20 @@ export function ShellScreen({
       );
     }
   }, [missing, select]);
+
+  const openLive = useCallback(
+    (row: TVHomeRow, target?: TVChannel) => {
+      if (target) {
+        // Keep Home mounted so the player returns focus to its originating card.
+        setChannel(target);
+      } else {
+        returnFocusTo(tabKey('live'));
+        select('live');
+        setLiveRow(row);
+      }
+    },
+    [select],
+  );
 
   useBackHandler(() => {
     if (offer) {
@@ -349,11 +380,12 @@ export function ShellScreen({
           >
             <FocusTrackerContext.Provider value={report}>
               {selected === 'live' ? (
-                tv && <LiveGuide capabilities={tv} />
+                tv && <LiveGuide capabilities={tv} initialFilter={liveRow} onTune={setChannel} />
               ) : (
                 <TabContent
                   tab={selected}
                   memory={memory}
+                  onLive={tv?.home_rows ? openLive : undefined}
                   onPlay={onPlay}
                   onOpenDetail={onOpenDetail}
                   onExploreSection={onExploreSection}
@@ -412,6 +444,9 @@ export function ShellScreen({
             />
           ) : null}
         </main>
+        {tv && channel ? (
+          <LivePlayer capabilities={tv} channel={channel} onChannel={setChannel} onClose={stop} />
+        ) : null}
       </ShellBarContext.Provider>
     </ShellBackContext.Provider>
   );
