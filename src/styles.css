@@ -3009,12 +3009,6 @@ html {
     height: 22px;
     margin-bottom: 4px;
   }
-
-  .settings-about-attribution + .settings-link {
-    margin: 8px 0 0;
-    padding-top: 10px;
-    padding-bottom: 10px;
-  }
 }
 
 /* The buttons that move a library: an icon in a square 75 px target, dimmed where a press does nothing. */

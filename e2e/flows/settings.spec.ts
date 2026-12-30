@@ -1164,6 +1164,7 @@ test('Settings: About Chute shows attribution, source and the bundled notices, w
   await page.keyboard.press('ArrowRight');
   const entry = pane.getByRole('button', { name: 'Drittanbieterhinweise' });
   await expect(entry).toBeFocused();
+  await expect(entry).toBeInViewport({ ratio: 1 });
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Drittanbieterhinweise' });
   const scroll = dialog.getByTestId('synopsis-scroll');

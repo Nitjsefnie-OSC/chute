@@ -62,14 +62,16 @@ export function AboutRow() {
           {TMDB_NOTICE}
         </p>
       </div>
-      <Button
-        focusKey="settings-about"
-        className="settings-link"
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      >
-        {t('settings.about.notices')}
-      </Button>
+      <div className="settings-row">
+        <Button
+          focusKey="settings-about"
+          className="settings-link"
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+        >
+          {t('settings.about.notices')}
+        </Button>
+      </div>
       {open ? (
         <OverScreen>
           <NoticesDialog onClose={() => setOpen(false)} />
