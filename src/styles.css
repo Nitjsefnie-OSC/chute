@@ -2935,7 +2935,18 @@ html {
 .settings-about-tmdb {
   display: block;
   height: 28px;
+  margin-bottom: 20px;
+}
+
+.settings-about-text {
   margin-bottom: 16px;
+}
+
+/* No focus stop scrolls this section, so in a low window its text has to fit the pane. */
+@media (max-height: 800px) {
+  .settings-about-text {
+    font-size: var(--fs-small);
+  }
 }
 
 /* The buttons that move a library: an icon in a square 75 px target, dimmed where a press does nothing. */

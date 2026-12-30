@@ -12,8 +12,8 @@ export function AboutRow() {
     <>
       <p className="settings-about-version">Chute {__APP_VERSION__}</p>
       <img className="settings-about-tmdb" src={tmdbLogo} alt="TMDB" />
-      <p className="settings-scope">{t('settings.about.tmdb')}</p>
-      <p className="settings-scope" lang="en">
+      <p className="settings-hint settings-about-text">{t('settings.about.tmdb')}</p>
+      <p className="settings-hint settings-about-text" lang="en">
         {TMDB_NOTICE}
       </p>
     </>
