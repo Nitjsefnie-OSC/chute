@@ -265,6 +265,10 @@ describe('Row', () => {
     await waitFor(() => expect(getCurrentFocusKey()).toBe(key('r', 'i9')));
     await act(async () => {});
     expect(track().style.transform).toBe('translateX(0px)');
+    // Nothing lies to the left: a click there leaves the focus on the peeking card.
+    fireEvent.click(screen.getByTestId('page-back'));
+    await act(async () => {});
+    expect(getCurrentFocusKey()).toBe(key('r', 'i9'));
     // The next key moves on from the hovered card and brings the tenth into view.
     await pressKey(KEY.right);
     expect(getCurrentFocusKey()).toBe(key('r', 'i10'));

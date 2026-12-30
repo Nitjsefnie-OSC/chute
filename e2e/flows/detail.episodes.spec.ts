@@ -426,17 +426,20 @@ test('detail page: the pointer alone reaches every season of a long row, and Bac
   await expect(on).toHaveCount(0);
 
   await page.mouse.move(960, 400);
-  await expect(back).toHaveCSS('opacity', '0.35');
+  await expect(on).toBeVisible();
+  await expect(back.locator('svg')).toBeHidden();
   expect(await total.boundingBox()).toEqual(totalAt);
   for (const n of [7, 13, 19]) {
     await on.click();
     await expect.poll(() => place(n)).toBe(first);
   }
   await on.click();
-  await expect(on).toHaveCSS('opacity', '0.35');
+  await expect(on.locator('svg')).toBeHidden();
   await expect(season(29)).toBeInViewport();
   await expect.poll(() => place(24)).toBe(first);
-  // The page's button kept the focus: no turn took it.
+  // The page's button kept the focus: no turn took it, nor does one click too many.
+  await on.click();
+  await page.waitForTimeout(500);
   await expect(page.getByRole('button', { name: 'Ab Folge 1 starten' })).toBeFocused();
 
   await back.click();
@@ -461,13 +464,13 @@ test('detail page: the pointer alone reaches every season of a long row, and Bac
   await expect(season(14)).toBeFocused();
   await expect(season(14)).toBeInViewport();
 
-  // In a small window and the largest text a long title still ends before the arrows.
+  // In a small window and the largest text a long title still ends before the total.
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.evaluate("document.documentElement.style.setProperty('--text-scale', '1.25')");
   await page.mouse.move(640, 360);
   const title = row.getByTestId('row-title');
   await title.evaluate((el) => (el.textContent = 'A long title '.repeat(20)));
-  const edges = await Promise.all([title, back, on, total].map((el) => el.boundingBox()));
+  const edges = await Promise.all([title, total].map((el) => el.boundingBox()));
   const line = edges.flatMap((box) => [box!.x, box!.x + box!.width]);
   expect(line).toEqual([...line].sort((a, b) => a - b));
   expect(line.at(-1)).toBeLessThanOrEqual(1280);

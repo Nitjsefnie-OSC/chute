@@ -1,57 +1,52 @@
-import type { ComponentProps, MouseEvent } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { usePointerInUse } from '../app/nav';
 
-// The arrows that turn a line by a page, for the pointer, which scrolls nothing by moving. They are
-// there while it is in use. Like the play disc on a card they are only the pointer's: the navigation
-// and assistive technology do not know them.
-
-interface ArrowsProps {
+/**
+ * Two arrows that turn a line by a page, for the pointer, which scrolls nothing by moving. They are
+ * there while it is in use. Like the play disc on a card they are only the pointer's: the navigation
+ * and assistive technology do not know them. One that leads nowhere stays in its place: dimmed beside
+ * a line; unseen in a row of cards, where one click too many would otherwise open the card under it.
+ */
+export function PageArrows({
+  atStart,
+  atEnd,
+  onTurn,
+  middle,
+}: {
   atStart: boolean;
   atEnd: boolean;
   onTurn: (forward: boolean) => void;
-}
-
-// Without it the browser takes the focus off the element that has it.
-const keepFocus = (e: MouseEvent) => e.preventDefault();
-
-function Arrow({
-  forward,
-  onTurn,
-  ...rest
-}: { forward: boolean } & Pick<ArrowsProps, 'onTurn'> & ComponentProps<'span'>) {
-  return (
-    <span {...rest} data-testid={forward ? 'page-on' : 'page-back'} onClick={() => onTurn(forward)}>
-      {forward ? <ChevronRight /> : <ChevronLeft />}
-    </span>
-  );
-}
-
-/** The pair beside a line. One that leads nowhere stays in its place, dimmed. */
-export function PageArrows({ atStart, atEnd, onTurn }: ArrowsProps) {
-  // Read here, so that the pointer's coming and going draws the arrows again and not what they turn.
+  /** In a row of cards, before its strip: how far below the strip's top the pictures' middle lies. */
+  middle?: number;
+}) {
+  // Read here, so that the pointer's coming and going draws the pair again and not what it turns.
   if (!usePointerInUse()) return null;
-  const look = 'player-menu-control page-arrow';
+  const inRow = middle !== undefined;
+  const look = inRow ? 'row-arrow' : 'player-menu-control page-arrow';
   return (
-    <span className="page-arrows" aria-hidden="true" onMouseDown={keepFocus}>
-      <Arrow className={look} forward={false} data-dimmed={atStart} onTurn={onTurn} />
-      <Arrow className={look} forward data-dimmed={atEnd} onTurn={onTurn} />
+    <span
+      className={inRow ? 'row-arrows' : 'page-arrows'}
+      style={{ top: middle }}
+      aria-hidden="true"
+      // Without it the browser takes the focus off the element that has it.
+      onMouseDown={(e) => e.preventDefault()}
+    >
+      <span
+        className={look}
+        data-testid="page-back"
+        data-dimmed={atStart}
+        onClick={atStart ? undefined : () => onTurn(false)}
+      >
+        <ChevronLeft />
+      </span>
+      <span
+        className={look}
+        data-testid="page-on"
+        data-dimmed={atEnd}
+        onClick={atEnd ? undefined : () => onTurn(true)}
+      >
+        <ChevronRight />
+      </span>
     </span>
-  );
-}
-
-/**
- * One arrow at each end of a row of cards, over the cards that are cut there, only where the row goes
- * on. It stands before the strip; `middle` is how far below the strip's top the pictures' middle lies.
- */
-export function RowArrows({ atStart, atEnd, onTurn, middle }: ArrowsProps & { middle: number }) {
-  if (!usePointerInUse()) return null;
-  return (
-    <div className="row-arrows" style={{ top: middle }} aria-hidden="true" onMouseDown={keepFocus}>
-      {atStart ? null : (
-        <Arrow className="row-arrow row-arrow-back" forward={false} onTurn={onTurn} />
-      )}
-      {atEnd ? null : <Arrow className="row-arrow row-arrow-on" forward onTurn={onTurn} />}
-    </div>
   );
 }

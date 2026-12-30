@@ -8,7 +8,7 @@ import {
   setFocusFromPointer,
   type ArrowDirection,
 } from '../../app/nav';
-import { RowArrows } from '../PageArrows';
+import { PageArrows } from '../PageArrows';
 import { ExploreAllCard } from './Cards';
 import {
   CARD_SIZE,
@@ -240,12 +240,14 @@ function RowImpl<T>({
         </h2>
         {note === undefined ? null : <span className="row-note">{note}</span>}
       </div>
-      <RowArrows
-        atStart={effectiveScroll === 0}
-        atEnd={effectiveScroll >= count - visible}
-        onTurn={turn}
-        middle={Math.round(STRIP_PADDING + metricsOf(size).height / 2)}
-      />
+      {count > visible ? (
+        <PageArrows
+          atStart={effectiveScroll === 0}
+          atEnd={effectiveScroll === count - visible}
+          onTurn={turn}
+          middle={Math.round(STRIP_PADDING + metricsOf(size).height / 2)}
+        />
+      ) : null}
       {mounted ? (
         <FocusGroup
           focusKey={rowFocusKey(rowId)}

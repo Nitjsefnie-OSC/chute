@@ -136,7 +136,7 @@
   /* The free space at both sides holds the rows' arrows. */
   padding: 12px 72px 0 64px;
   overflow: hidden;
-  --arrow-out: 64px;
+  --arrow-out: 72px;
 }
 
 .lib-pills.search-pills {

@@ -1955,7 +1955,7 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
      it: 16 + 10 px (the 16 of text, so scaled) that the column, with its 32 px title, does not
      need. */
   margin: 0 0 calc(-10px - 16px * var(--text-scale)) -12px;
-  --arrow-out: 76px;
+  --arrow-out: 80px;
 }
 
 .player-end-row .row-strip {
