@@ -761,9 +761,10 @@ describe('the arrow keys between the two columns', () => {
   const SECOND = 'card:player-end-ondeck:x3';
 
   /** Presses the keys one after the other; each leaves the focus on the element named beside it. */
-  async function walk(steps: [keyof typeof KEY, string][]) {
+  async function walk(steps: [keyof typeof KEY, string][], cards = DECK.length) {
     await ready();
-    await waitFor(() => expect(screen.getAllByTestId('card-title')).toHaveLength(DECK.length));
+    await waitFor(() => expect(screen.queryByTestId('row-skeleton')).toBeNull());
+    await waitFor(() => expect(screen.queryAllByTestId('card-title')).toHaveLength(cards));
     const taken: typeof steps = [];
     for (const [key] of steps) {
       await pressKey(KEY[key]);
@@ -796,6 +797,18 @@ describe('the arrow keys between the two columns', () => {
       ['up', 'player-end-close'],
       ['left', 'player-end-mini'],
     ]);
+  });
+
+  it('keep the focus on the mini player where no On Deck row is below it', async () => {
+    setup();
+    await walk(
+      [
+        ['left', 'player-end-mini'],
+        ['down', 'player-end-mini'],
+        ['right', 'player-end-play'],
+      ],
+      0,
+    );
   });
 
   it('lead straight to On Deck once the stream has ended, with nothing above it', async () => {

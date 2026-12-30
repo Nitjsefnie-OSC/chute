@@ -155,16 +155,13 @@ export function EndScreen(props: Props) {
     if (ended && primary !== null && getCurrentFocusKey() === END_MINI_KEY) void setFocus(primary);
   }, [ended, primary]);
 
-  // The right column's rows of controls, each from left to right.
-  const offersShuffle = hasNext && shuffle !== undefined;
+  // The right column's rows of controls, each from left to right. A press towards one that is not
+  // drawn (nothing follows, or that is not known yet) is dropped.
   const rows = [
     [END_CLOSE_KEY],
-    [...(primary === null ? [] : [primary]), ...(offersShuffle ? [END_PICK_KEY] : [])],
-    [
-      ...(hasNext && autoPlay.known ? [END_AUTOPLAY_KEY] : []),
-      ...(offersShuffle ? [END_STOP_KEY] : []),
-    ],
-  ].filter((row) => row.length > 0);
+    [primary, ...(shuffle ? [END_PICK_KEY] : [])],
+    [...(autoPlay.known ? [END_AUTOPLAY_KEY] : []), ...(shuffle ? [END_STOP_KEY] : [])],
+  ];
 
   // Every press is decided here, but for Left and Right between two cards. In the left column Up on
   // the mini player and Down on a card name the place the focus is in, and it stays. A press towards
@@ -311,7 +308,7 @@ export function EndScreen(props: Props) {
                     ) : null}
                   </div>
                 </div>
-                <div className="player-end-actions" data-pair={offersShuffle}>
+                <div className="player-end-actions" data-pair={shuffle !== undefined}>
                   <Focusable
                     focusKey={END_PLAY_KEY}
                     className="player-end-play"

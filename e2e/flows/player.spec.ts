@@ -830,6 +830,12 @@ test('player: the end screen comes 30 s before the end, counts down after it and
   );
 
   // Down reaches the switch, Left the mini player and Down from there the On Deck row ("Laufend").
+  // Right leads nowhere from Play and from the switch, each the last of its line: from the close
+  // button, the nearest thing it could reach, the Down after it would lead to Play.
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  await expect(autoPlay).toBeFocused();
+  await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowDown');
   await expect(autoPlay).toBeFocused();
   await expect(autoPlay).toHaveAttribute('aria-checked', 'true');

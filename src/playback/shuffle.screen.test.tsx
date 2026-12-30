@@ -54,12 +54,17 @@ async function mount(
   options: Parameters<typeof serveShuffle>[1] & {
     watch?: ReturnType<typeof watchDetail>;
     values?: Record<string, unknown>;
+    /** The server does not know the settings contract. */
+    noSettings?: boolean;
     automatic?: boolean;
   } = {},
 ) {
   const watch = options.watch ?? watchDetail();
   const calls = servePlayback(server, { watch });
-  serveSettings(server, { values: options.values });
+  serveSettings(server, {
+    values: options.values,
+    ...(options.noSettings ? { capabilities: 'fail' as const } : {}),
+  });
   serveEndScreenReads(server);
   const shuffles = serveShuffle(server, options);
   const session = new Session(memoryStorage());
@@ -370,12 +375,23 @@ describe('leaving a shuffle', () => {
     // From the second button of a row Up and Down go on as from the first.
     await pressKey(KEY.up);
     expect(play()).toHaveFocus();
+    await pressKey(KEY.right);
     await pressKey(KEY.down);
+    expect(screen.getByTestId('player-end-autoplay')).toHaveFocus();
     await pressKey(KEY.right);
     await pressKey(KEY.enter);
     expect(onExit).toHaveBeenCalledTimes(1);
     await until(() => shuffles.asked.length === 2);
     expect(shuffles.asked).toEqual(['GET sh1', 'DELETE sh1']);
+  });
+
+  it('Down from Play reaches Stop shuffling where the server does not know the switch', async () => {
+    const { at } = await mount({ noSettings: true });
+    at(5380);
+    await offers('Film m2');
+    expect(screen.queryByTestId('player-end-autoplay')).toBeNull();
+    await pressKey(KEY.down);
+    expect(screen.getByTestId('player-end-stop')).toHaveFocus();
   });
 
   it('Back leaves the shuffle on the server', async () => {
