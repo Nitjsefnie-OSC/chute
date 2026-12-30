@@ -52,6 +52,30 @@ Can't decide? **Watch Tonight** on the **For You** page suggests one title at a 
 
 When the suggestions run out, the app says **That's all for now** and offers **Start over**.
 
+## Requests
+
+**Requests** is in the menu of the **Discover** tab. It shows movies and series that your library does not have, and you can ask for them. Your server decides what happens next: often somebody approves a request first.
+
+1. Open a title. Its page shows what it is about, its cast and similar titles.
+2. **Request movie** asks once more before anything is sent. **Request series** opens the list of its seasons: pick the ones you want, or take **All seasons**, **Only the latest** or **Only upcoming**.
+3. The button then says how far your request is: **Requested**, **Approved** or **Processing**. While it waits, **Withdraw request** takes it back.
+
+A title that has arrived has the button **Open in the library**. **Limit reached**, **Blocked** or **Unavailable** mean that your server takes no request for this title right now.
+
+**Yours**, at the right end of the page's title, lists everything that was requested through your account: what needs attention, what is on the way and how far its download is, what has arrived, and what was withdrawn. The button at the end of a row withdraws the request, or removes one that failed. **What do these mean?** explains the states.
+
+**Requests** is in the menu only when your server takes requests. A profile that may not request anything sees only what it asked for before.
+
+## Notifications
+
+**Notifications** is in the menu of the **Discover** tab, with the number of unread ones beside it. You find there when a new episode arrives of a series you are up to date with, when a title from your watchlist or your requests arrives, and what became of a request.
+
+- A dot marks what you have not read. **All** and **Unread** choose what is listed.
+- **OK** opens the title and marks the notification as read. **Mark all as read** does it for the whole list.
+- Several new episodes of a series are one line. **OK** unfolds it.
+
+It is in the menu only when your server offers notifications. Which series notify you is set in Silo's web app for now.
+
 ## Calendar
 
 **Calendar** is in the menu of the **Discover** tab. It shows one week of releases and episodes.

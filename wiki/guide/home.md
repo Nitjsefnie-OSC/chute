@@ -18,7 +18,7 @@ The bar at the top holds, from left to right:
 - the time of day;
 - your avatar, which opens the profile menu.
 
-**OK** on a tab with a small arrow opens a menu. **Discover** holds **For You** and **Calendar**, as far as your server offers them. **Your Stuff** holds your **Favorites**, your **Watchlist** and your **History**.
+**OK** on a tab with a small arrow opens a menu. **Discover** holds **For You**, **Requests**, **Calendar** and **Notifications**, as far as your server offers them. A number beside **Notifications** says how many are unread. **Your Stuff** holds your **Favorites**, your **Watchlist** and your **History**.
 
 ![The menu of the Your Stuff tab with Favorites, Watchlist and History](/img/bar-menu.webp)
 
@@ -72,7 +72,7 @@ The same menu works on cards everywhere: in the libraries, in search and on titl
 
 Point at a card and a play disc appears on it. A click on the disc plays the title. A click beside the disc opens its page. Holding the click opens the card menu.
 
-Two arrows at the right end of a row's title turn a long row by a page. More in [The Magic Remote](remote.md#the-magic-remote).
+At the ends of a long row two arrows turn it by a page. More in [The Magic Remote](remote.md#the-magic-remote).
 
 ## When Home is empty
 
