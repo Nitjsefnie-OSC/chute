@@ -448,11 +448,11 @@ export function useProfileSettings(): {
   // A failed read is tried again for every new reader and counts as pending meanwhile. A reader
   // that already shows the defaults because of it keeps them as known until real values come. A
   // new reader waits, so that nothing starts with the defaults while the values are on their way.
-  const reader = `${baseUrl} ${profileId}`;
-  const [defaultsShownFor, setDefaultsShownFor] = useState<string | null>(null);
-  const showsDefaults = settled && effective.data === undefined ? reader : null;
-  if (settled && showsDefaults !== defaultsShownFor) setDefaultsShownFor(showsDefaults);
-  const known = settled || defaultsShownFor === reader;
+  // No reader outlives its server or profile: changing either opens a screen that is mounted anew.
+  const [showsDefaults, setShowsDefaults] = useState(false);
+  const hasNoValues = effective.data === undefined;
+  if (settled && showsDefaults !== hasNoValues) setShowsDefaults(hasNoValues);
+  const known = settled || showsDefaults;
   const answered =
     capabilities.data !== undefined && (keys.length === 0 || effective.data !== undefined);
   return {

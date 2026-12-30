@@ -637,30 +637,36 @@ describe('useProfileSetting', () => {
       return { gate, release: () => act(async () => release()) };
     }
 
-    it('asks again after failed capabilities, and what is on screen stays known until the values are there', async () => {
-      serveSettings(server, { capabilities: 'fail' });
-      const drawn = mountReaders();
-      await shows('first', 'true|known');
-      const capabilities = heldBack();
-      const values = heldBack();
-      const calls = serveSettings(server, {
-        values: { 'ui.title_art': false },
-        gate: capabilities.gate,
-        effectiveGate: values.gate,
-      });
-      fireEvent.click(screen.getByText('more'));
-      await waitFor(() => expect(calls.capabilities).toHaveLength(1));
-      await shows('later', 'true|unknown');
-      expect(screen.getByTestId('first')).toHaveTextContent('true|known');
-      await capabilities.release();
-      await waitFor(() => expect(calls.effective).toHaveLength(1));
-      await shows('later', 'true|unknown');
-      expect(screen.getByTestId('first')).toHaveTextContent('true|known');
-      await values.release();
-      await shows('first', 'false|known');
-      await shows('later', 'false|known');
-      expect(drawn).toEqual(['true|unknown', 'true|known', 'false|known']);
-    });
+    it.each([
+      ['500', 'fail'],
+      ['503', 'unavailable'],
+    ] as const)(
+      'asks again after failed capabilities (%s), and what is on screen stays known until the values are there',
+      async (_status, failed) => {
+        serveSettings(server, { capabilities: failed });
+        const drawn = mountReaders();
+        await shows('first', 'true|known');
+        const capabilities = heldBack();
+        const values = heldBack();
+        const calls = serveSettings(server, {
+          values: { 'ui.title_art': false },
+          gate: capabilities.gate,
+          effectiveGate: values.gate,
+        });
+        fireEvent.click(screen.getByText('more'));
+        await waitFor(() => expect(calls.capabilities).toHaveLength(1));
+        await shows('later', 'true|unknown');
+        expect(screen.getByTestId('first')).toHaveTextContent('true|known');
+        await capabilities.release();
+        await waitFor(() => expect(calls.effective).toHaveLength(1));
+        await shows('later', 'true|unknown');
+        expect(screen.getByTestId('first')).toHaveTextContent('true|known');
+        await values.release();
+        await shows('first', 'false|known');
+        await shows('later', 'false|known');
+        expect(drawn).toEqual(['true|unknown', 'true|known', 'false|known']);
+      },
+    );
 
     it('asks again after a failed value read, and what is on screen stays known while it does', async () => {
       serveSettings(server, { effective: 'fail' });
