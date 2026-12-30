@@ -86,13 +86,22 @@ test('Live TV opens the timed guide, reads a program, and returns focus without 
   expect(calls().every((call) => call.startsWith('GET '))).toBe(true);
 });
 
-async function checkChannelList(page: Page) {
+/**
+ * Holds the answer to the channel list until the returned function is called. It is set before the
+ * page loads: the first route of a page that has loaded can miss a request made right after it,
+ * which then goes past it to the server.
+ */
+async function holdChannels(page: Page) {
   let answer!: () => void;
   const ready = new Promise<void>((resolve) => (answer = resolve));
   await page.route('**/api/v2/tv/channels?*', async (route) => {
     await ready;
     await route.continue();
   });
+  return answer;
+}
+
+async function checkChannelList(page: Page, answer: () => void) {
   await page.keyboard.press('ArrowDown');
   const list = page.locator('.live-channel-list');
   await expect(key(page, 'live-cancel')).toBeVisible();
@@ -131,6 +140,7 @@ for (const width of [1920, 1280]) {
     'Live TV guide tunes a scheduled library file and Back stops it at ' + width + ' px',
     async ({ page }) => {
       await page.setViewportSize({ width, height: (width * 9) / 16 });
+      const answerChannels = await holdChannels(page);
       const { calls, seen } = await open(page);
       await pressUntilFocused(page, 'ArrowRight', key(page, 'shell-tab-live'));
       await page.keyboard.press('Enter');
@@ -155,7 +165,7 @@ for (const width of [1920, 1280]) {
       });
       expect(request.start_position).toBeGreaterThanOrEqual(600);
       expect(calls().filter((call) => call === 'POST channels/1/tune')).toHaveLength(1);
-      await checkChannelList(page);
+      await checkChannelList(page, answerChannels);
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('live-player')).toHaveCount(0);
       await expect(program).toBeFocused();

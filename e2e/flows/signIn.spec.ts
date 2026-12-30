@@ -394,6 +394,21 @@ test('profile PIN: four digits on screen automatically unlock with remote keys a
       { id: 'profile-2', name: 'Sam', has_pin: true, is_primary: false, is_child: false },
     ],
   });
+  // Hold the first response so the pending appearance is observable, then refuse the PIN.
+  // Set before the page loads: the first route of a loaded page can miss a request made right after it.
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    `${origin}/api/v2/profiles/profile-2/verify-pin`,
+    async (route) => {
+      const response = await route.fetch();
+      await waiting;
+      await route.fulfill({ response, json: { valid: false, expires_at: null } });
+    },
+    { times: 1 },
+  );
   await page.goto(`${distIndexUrl}?server=${origin}`);
   await expect(page.getByLabel('Serveradresse')).toBeFocused();
   await page.keyboard.press('ArrowDown');
@@ -419,20 +434,6 @@ test('profile PIN: four digits on screen automatically unlock with remote keys a
     );
   expect(await allFit()).toBe(true);
 
-  // Hold the first response so the pending appearance is observable, then refuse the PIN.
-  let release!: () => void;
-  const waiting = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route(
-    `${origin}/api/v2/profiles/profile-2/verify-pin`,
-    async (route) => {
-      const response = await route.fetch();
-      await waiting;
-      await route.fulfill({ response, json: { valid: false, expires_at: null } });
-    },
-    { times: 1 },
-  );
   await page.keyboard.type('112');
   await expect(page.getByTestId('pin-dots')).toHaveAttribute('aria-label', '3 Ziffern eingegeben');
   expect(await positions()).toEqual(originalPositions);
