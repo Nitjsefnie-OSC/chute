@@ -42,7 +42,7 @@ const suggests = (...names: string[]) => {
   return () => HttpResponse.json(answer);
 };
 
-it('keeps its rows when a refresh fails, and leaves the focus to the tab once there is nothing to suggest', async () => {
+it('keeps its rows when a refresh fails, and leaves the focus to the switch once there is nothing to suggest', async () => {
   const ignore = () => undefined;
   serveSettings(server);
   serveHome(server);
@@ -50,6 +50,7 @@ it('keeps its rows when a refresh fails, and leaves the focus to the tab once th
   server.use(
     http.get(`${REQUESTS}/status`, () => HttpResponse.json(requestsStatus())),
     http.get(`${REQUESTS}/discover`, suggests('Moss and Signal')),
+    http.get(`${REQUESTS}/mine`, () => HttpResponse.json({ items: [] })),
   );
   const { queryClient } = renderWithSilo(
     <ShellScreen
@@ -74,10 +75,12 @@ it('keeps its rows when a refresh fails, and leaves the focus to the tab once th
     server.use(http.get(`${REQUESTS}/discover`, discover));
     await act(() => queryClient.refetchQueries({ queryKey: ['requests', 'discover'] }));
   };
-  const tab = (name: string) => screen.getByRole('button', { name });
+  const pill = () => screen.getByRole('tab', { name: 'Discover' });
 
   await pickFromGroup('Discover', 'Requests');
   const card = await screen.findByRole('button', { name: /Moss and Signal/ });
+  await pressKey(KEY.down);
+  expect(pill()).toHaveFocus();
   await pressKey(KEY.down);
   expect(card).toHaveFocus();
 
@@ -88,9 +91,9 @@ it('keeps its rows when a refresh fails, and leaves the focus to the tab once th
   await readAgain(suggests());
   expect(await screen.findByText('There is nothing to suggest right now.')).toBeInTheDocument();
   await restoreDelayPassed();
-  expect(tab('Discover')).toHaveFocus();
+  expect(pill()).toHaveFocus();
   await pressKey(KEY.down);
-  expect(tab('Discover')).toHaveFocus();
+  expect(pill()).toHaveFocus();
   await pressKey(KEY.back);
-  expect(tab('Home')).toHaveFocus();
+  expect(screen.getByRole('button', { name: 'Discover' })).toHaveFocus();
 });

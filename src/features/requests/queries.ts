@@ -14,6 +14,8 @@ export type RequestTitle = S['RequestMediaResult'];
 /** What the server knows of one such title, for its page. */
 export type RequestDetail = S['RequestMediaDetail'];
 export type RequestSeason = S['RequestMediaSeason'];
+/** One of the account's own requests. */
+export type MyRequest = S['MediaRequest'];
 export type NewRequest = S['MediaRequestCreate'];
 
 /** What opening the page of a title that is not in the library needs. */
@@ -30,14 +32,9 @@ function useReader() {
   return { client, session, owner: [baseUrl, session.get()?.profileId ?? ''] };
 }
 
-/**
- * Whether this profile may request titles here. Only the server's own yes counts, so there is no page before
- * its first answer. That answer holds while a later read fails, unless the server turns out to have no such
- * route.
- */
-export function useRequestsOffered(): boolean {
+function useRequestStatus() {
   const { client, owner } = useReader();
-  const { data, error } = useQuery({
+  return useQuery({
     queryKey: [ROOT, 'status', ...owner],
     // A server without the route is not asked again.
     retry: retryUnlessMissing,
@@ -48,8 +45,34 @@ export function useRequestsOffered(): boolean {
       return data;
     },
   });
-  return data?.requests_enabled === true && data.allowed && !lacksRoute(error);
 }
+
+/** Everything, or, for a profile that is barred from requests, only what it has requested before. */
+export type RequestAccess = 'all' | 'own';
+
+/**
+ * What this profile may do about requests here. Only the server's own yes counts, so it is null before its
+ * first answer. That answer holds while a later read fails, unless the server turns out to have no such route.
+ */
+export function useRequestAccess(): RequestAccess | null {
+  const { data, error } = useRequestStatus();
+  if (!data?.requests_enabled || lacksRoute(error)) return null;
+  return data.allowed ? 'all' : 'own';
+}
+
+/**
+ * Whether there is a Requests page for this profile. A barred one has it for the requests it has made, and
+ * keeps it while it is open (`open`), also when the last of them goes.
+ */
+export function useRequestsOffered(open: boolean): boolean {
+  const access = useRequestAccess();
+  const barred = access === 'own';
+  const { data: own = [] } = useMyRequests({ enabled: barred });
+  return access === 'all' || (barred && (open || own.length > 0));
+}
+
+/** Whether the server lets an account remove its own failed requests. */
+export const useRemovalOffered = () => useRequestStatus().data?.remove_failed_supported === true;
 
 /**
  * The rows of the Requests page in the server's order. One without titles is left out, and with that the
@@ -66,6 +89,37 @@ export function useRequestRows() {
         const titles = data.items.find(({ key }) => key === row.key)?.results ?? [];
         return titles.length > 0 ? [{ ...row, titles }] : [];
       });
+    },
+  });
+}
+
+const MINE_PAGE = 50;
+const MINE_MOST = 100;
+const DOWNLOAD_POLL_MS = 30_000;
+
+/**
+ * The newest requests of the account, 100 at most, from all its profiles; a barred profile gets its own only.
+ * Whoever shows them (`shown`) has them read again every half minute while something is being downloaded.
+ */
+export function useMyRequests({ shown = false, enabled = true } = {}) {
+  const { client, owner } = useReader();
+  return useQuery({
+    queryKey: [ROOT, 'mine', ...owner],
+    enabled,
+    refetchInterval: ({ state }) =>
+      shown && state.data?.some(({ download }) => download) ? DOWNLOAD_POLL_MS : false,
+    queryFn: async () => {
+      const requests: MyRequest[] = [];
+      let cursor: string | undefined;
+      do {
+        const { data, error, response } = await client.GET('/api/v2/requests/mine', {
+          params: { query: { limit: MINE_PAGE, cursor } },
+        });
+        if (!data) throw toApiError(error, response);
+        requests.push(...data.items);
+        cursor = data.page?.next_cursor;
+      } while (cursor && requests.length < MINE_MOST);
+      return requests;
     },
   });
 }
@@ -149,5 +203,13 @@ export function useWithdrawRequest() {
     (id: string) =>
       client.POST('/api/v2/requests/{id}/cancel', { params: { path: { id } }, body: {} }),
     { done: 'requests.withdraw.done', failed: 'requests.withdraw.failed' },
+  );
+}
+
+export function useRemoveRequest() {
+  const { client } = useSilo();
+  return useRequestChange(
+    (id: string) => client.DELETE('/api/v2/requests/{id}', { params: { path: { id } } }),
+    { done: 'requests.remove.done', failed: 'requests.withdraw.failed' },
   );
 }

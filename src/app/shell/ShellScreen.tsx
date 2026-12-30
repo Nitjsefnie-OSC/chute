@@ -212,7 +212,7 @@ export function ShellScreen({
   const profiles = useProfiles();
   const signOut = useSignOut();
   const tv = useTVCapabilities();
-  const missing = useMissingPages(!!tv);
+  const missing = useMissingPages(!!tv, memory.tab);
   const [channel, setChannel] = useState<TVChannel>();
   if (!tv && channel) setChannel(undefined);
   const [liveRow, setLiveRow] = useState<TVHomeRow>();

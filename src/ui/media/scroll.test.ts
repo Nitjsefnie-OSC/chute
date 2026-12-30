@@ -49,8 +49,10 @@ describe('FocusIndexMemory', () => {
     expect(memory.get('a')).toBeUndefined();
     memory.set('a', 4);
     memory.set('b', 1);
+    memory.setLastRow('b', 2);
     expect(memory.get('a')).toBe(4);
     memory.clear();
+    expect(memory.lastRow).toBeUndefined();
     expect(memory.get('a')).toBeUndefined();
     expect(memory.get('b')).toBeUndefined();
   });

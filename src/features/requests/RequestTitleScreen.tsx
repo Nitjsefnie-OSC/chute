@@ -19,6 +19,7 @@ import { heroSynopsis, orderSeasons } from '../detail/info';
 import { DETAIL_INSET, SEASON_CARDS } from '../detail/layout';
 import { SynopsisDialog } from '../detail/SynopsisDialog';
 import { SeasonCard, useRequestCards, type RequestCardHandlers } from './cards';
+import { EndRequestDialog } from './EndRequestDialog';
 import { castEntries, heroItem } from './heroItem';
 import {
   useRequestTitle,
@@ -233,25 +234,10 @@ function RequestTitleBody({
         />
       ) : null}
       {dialog === 'withdraw' && withdrawId !== null ? (
-        <ChoiceDialog
-          testId="request-withdraw-dialog"
-          label={t('requests.withdraw.title')}
-          title={t('requests.withdraw.title')}
-          choices={[
-            {
-              key: 'request-withdraw-keep',
-              label: t('requests.withdraw.keep'),
-              onSelect: closeDialog,
-            },
-            {
-              key: 'request-withdraw-confirm',
-              label: t('requests.withdraw.confirm'),
-              onSelect: () => {
-                closeDialog();
-                withdraw.mutate(withdrawId);
-              },
-            },
-          ]}
+        <EndRequestDialog
+          action="withdraw"
+          title={title.title}
+          onConfirm={() => withdraw.mutate(withdrawId)}
           onClose={closeDialog}
         />
       ) : null}
