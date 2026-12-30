@@ -61,7 +61,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Fails in the first minute when a release cannot work; without a tag it has nothing to do.
+  # Fails in the first minute when a release cannot work. Without a tag it has nothing to do, except in
+  # the pull request that raises the version, which learns here what the user guide is missing.
   plan:
     name: Plan
     runs-on: ubuntu-24.04
@@ -79,7 +80,7 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
 
-      # No npm ci: the two scripts have no dependencies.
+      # No npm ci: the scripts have no dependencies.
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -108,12 +109,21 @@ jobs:
           TAG: ${{ steps.release.outputs.tag }}
         run: node scripts/release-check.mjs "$TAG"
 
+      # Not for a tag that a run by hand publishes again: its commits cannot be changed any more.
+      - name: Check that the user guide has the new features
+        if: github.event_name == 'pull_request' || steps.release.outputs.tag && (github.event_name == 'push' || steps.release.outputs.create == 'true')
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: node scripts/release-guide.mjs "$TAG"
+
   gate:
     name: Gate
     needs: plan
     uses: ./.github/workflows/gate.yml
     with:
       ref: ${{ needs.plan.outputs.create == 'true' && github.sha || needs.plan.outputs.tag && format('refs/tags/{0}', needs.plan.outputs.tag) }}
+      # Every push to main (the only branch above) that publishes no release.
+      nightly: ${{ github.event_name == 'push' && !needs.plan.outputs.tag }}
 
   assets:
     name: Release assets

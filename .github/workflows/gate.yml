@@ -16,6 +16,10 @@ on:
         description: What to check out; empty means the commit of the calling run
         type: string
         default: ''
+      nightly:
+        description: Whether the .ipk is a nightly build, which then says so in the app
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -38,7 +42,10 @@ jobs:
       - name: Set up
         uses: ./.github/actions/setup
 
+      # The build takes the day and the commit from this checkout (build/appBuild.ts).
       - name: Run the gate without the E2E tests
+        env:
+          NIGHTLY: ${{ inputs.nightly }}
         run: pwsh -NoProfile -File tools/verify.ps1 -Skip e2e
 
       # Not under the name `reports`: that is the whole gate's, from the report job, and a name can be

@@ -1,7 +1,8 @@
 # The only workflow that deploys GitHub Pages. A deployment replaces the whole site, so two
 # workflows deploying would wipe each other's files. ci.yml and mutation.yml only upload artifacts
 # (`ci-status` and `mutation-site`); this one combines the newest of each with the wiki:
-#   <pages url>/                                              the wiki, built from wiki/ on main
+#   <pages url>/                                              the wiki: the pages about the app from the
+#                                                             latest release, contribute/ from main
 #   <pages url>/status/test-results-light.svg and -dark.svg   the README's test results card
 #   <pages url>/mutation/                                     the merged mutation report
 #   <pages url>/badge.json                                    the mutation score badge endpoint
@@ -13,7 +14,8 @@
 # from a pull request does not even trigger a deploy.
 #
 # The wiki's build runs third-party code (npm ci), so it is a job of its own (wiki.yml) whose token can
-# only read; the job that deploys takes the finished files.
+# only read; the job that deploys takes the finished files. A release exists when its own CI run
+# on main ends, so the deploy after that run brings its pages out.
 #
 # It runs after every finished CI or mutation run on main, after a push to main that changes the wiki,
 # and on demand. A missing CI or mutation artifact is not fatal: the card says "no recent run" for that

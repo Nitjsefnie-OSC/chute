@@ -12,6 +12,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   expressionsInScripts,
@@ -149,6 +150,31 @@ describe('plan', () => {
     expect(/\n {8}run: (.*)\n/.exec(step)?.[1]).toBe('node scripts/release-check.mjs "$TAG"');
   });
 
+  // GitHub's expression is one JavaScript understands, so the test asks it for each way to a release.
+  it.each([
+    ['a pull request', 'pull_request', '', '', true],
+    ['a push without a release', 'push', '', 'false', false],
+    ['a push whose tag CI sets', 'push', 'v0.8.0', 'true', true],
+    ['a push that brings its tag', 'push', 'v0.8.0', 'false', true],
+    ['a run by hand that sets the tag', 'workflow_dispatch', 'v0.8.0', 'true', true],
+    ['a run by hand for a tag that exists', 'workflow_dispatch', 'v0.8.0', 'false', false],
+    ['a run by hand without a tag', 'workflow_dispatch', '', '', false],
+  ])(
+    'checks the user guide on %s: %s, tag "%s", create "%s"',
+    (_, event_name, tag, create, runs) => {
+      const step = stepText(job('plan'), 'Check that the user guide has the new features');
+      const condition = /\n {8}if: (.*)\n/.exec(step)?.[1] ?? '';
+      const outputs = { tag, create };
+      expect(
+        Boolean(
+          runInNewContext(condition, { github: { event_name }, steps: { release: { outputs } } }),
+        ),
+      ).toBe(runs);
+      expect(step).toContain('          TAG: ${{ steps.release.outputs.tag }}\n');
+      expect(step).toContain('        run: node scripts/release-guide.mjs "$TAG"\n');
+    },
+  );
+
   it('installs nothing', () => {
     expect(job('plan')).not.toMatch(/run: npm|npx|\.github\/actions\/setup/);
   });
@@ -159,6 +185,12 @@ describe('gate', () => {
     expect(job('gate')).toContain('    uses: ./.github/workflows/gate.yml\n');
     expect(job('gate')).toContain(
       "ref: ${{ needs.plan.outputs.create == 'true' && github.sha || needs.plan.outputs.tag && format('refs/tags/{0}', needs.plan.outputs.tag) }}",
+    );
+  });
+
+  it('builds a nightly on a push without a tag to publish, never for a pull request or by hand', () => {
+    expect(job('gate')).toContain(
+      "nightly: ${{ github.event_name == 'push' && !needs.plan.outputs.tag }}\n",
     );
   });
 });

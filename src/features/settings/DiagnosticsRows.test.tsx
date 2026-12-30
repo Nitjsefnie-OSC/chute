@@ -16,6 +16,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   setPlatformForTests(null);
   localStorage.clear();
 });
@@ -33,6 +34,7 @@ it('leaves a field out of the link that the TV does not tell', () => {
 });
 
 it('shows a code to the bug form with version and model filled in, and says what is in it', async () => {
+  vi.stubGlobal('__APP_BUILD__', '0.15.0+nightly.20261230.07a8a14');
   setPlatformForTests({
     ...getPlatform(),
     manufacturer: 'LG',
@@ -45,10 +47,10 @@ it('shows a code to the bug form with version and model filled in, and says what
   expect(screen.getByRole('dialog', { name: 'Report a problem' })).toBeInTheDocument();
   await waitFor(() => expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus());
   expect(vi.mocked(encode)).toHaveBeenLastCalledWith(
-    `https://github.com/Thazzr/chute/issues/new?template=bug_report.yml&app=${__APP_VERSION__}&tv=LG%20OLED65C2%20%26%20more&webos=11.2.0%20(firmware%2043.22.79)`,
+    `https://github.com/Thazzr/chute/issues/new?template=bug_report.yml&app=0.15.0%2Bnightly.20261230.07a8a14&tv=LG%20OLED65C2%20%26%20more&webos=11.2.0%20(firmware%2043.22.79)`,
     expect.anything(),
   );
-  expect(screen.getByText(`App version: ${__APP_VERSION__}`)).toBeInTheDocument();
+  expect(screen.getByText('App version: 0.15.0+nightly.20261230.07a8a14')).toBeInTheDocument();
   expect(screen.getByText('TV model: LG OLED65C2 & more')).toBeInTheDocument();
   expect(screen.getByText('webOS version: 11.2.0 (firmware 43.22.79)')).toBeInTheDocument();
 });

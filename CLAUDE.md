@@ -124,6 +124,7 @@ These steps hung on the end of a phase until 2026-12-28; with a steady stream of
    - **Docs do not go out of date silently** (user decision 2026-12-30: the tested TVs stood in four files and were wrong in each, and the roadmap called a screen unseen on the TV hours after the user had tried it there):
      - A fact that changes stands in one place, and the others link to it. The tested TVs and webOS versions stand in the README's table.
      - What was tried on a TV goes into the roadmap in the turn in which it is reported, by the user or in a merged pull request, with what was not at hand there.
+     - **The guide's text for a feature comes to `main` with the feature**, or soon after it: the public guide shows the pages of the latest release. A contributor need not write it; the main session does. A release turns red while a `feat` commit since the last one has neither changed the guide nor is named in a commit's body by a line `Guide: <sha> <page or reason>`. The README is seen from `main` at once, so its features change with the release commit.
      - On the Thursday of a release week the session reads the README and the guide's pages for everything that changed since the last release against the app, fixes included: no check can tell whether a sentence is still true.
 2. **Commit with a Conventional Commit.** Format `type(scope): description`, e.g. `feat(player): skip intro`.
    - The subject becomes the changelog line, so **always write a body**: root cause, fix, verification, and for a release the result of the TV test.
