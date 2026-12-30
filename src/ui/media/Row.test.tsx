@@ -252,7 +252,12 @@ describe('Row', () => {
   });
 
   it('focuses a hovered, partly visible card without moving the strip; the next key scrolls as before', async () => {
-    renderWithSilo(<TestRow />);
+    renderWithSilo(
+      <>
+        <TestRow />
+        <TestRow rowId="other" data={items(3)} />
+      </>,
+    );
     await focusAt(key('r', 'i1'));
     // Eight poster cards fit; the ninth is mounted and peeks in at the right edge.
     const peeking = document.querySelector(`[data-focus-key="${key('r', 'i9')}"]`)!;
@@ -264,6 +269,12 @@ describe('Row', () => {
     await pressKey(KEY.right);
     expect(getCurrentFocusKey()).toBe(key('r', 'i10'));
     expect(track().style.transform).toBe('translateX(-410px)');
+    // The row was left on a hovered card: it is entered on that one, not where it last scrolled to.
+    fireEvent.mouseMove(document.querySelector(`[data-focus-key="${key('r', 'i5')}"]`)!);
+    await waitFor(() => expect(getCurrentFocusKey()).toBe(key('r', 'i5')));
+    await focusAt(rowFocusKey('other'));
+    await focusAt(rowFocusKey('r'));
+    expect(getCurrentFocusKey()).toBe(key('r', 'i5'));
   });
 
   it('turns by the cards in view with the pointer, to both ends and no further, Explore all included', async () => {
@@ -316,8 +327,8 @@ describe('Row', () => {
     expect(dimmed()).toEqual(['true', 'false']);
   });
 
-  it('stands at a page of its cards when their number changes after a turn', () => {
-    const counts = [30, 14, 8];
+  it('stands at a page of its cards when their number changes after a turn', async () => {
+    const counts = [30, 14, 8, 5];
     function Changing() {
       const [count, setCount] = useState(20);
       return (
@@ -345,13 +356,38 @@ describe('Row', () => {
       ['translateX(-2460px)', 'false'],
       ['translateX(-1230px)', 'true'],
       ['translateX(0px)', undefined],
+      ['translateX(0px)', undefined],
     ]);
+    // Six cards lie before the last page of fourteen: one turn back shows the first.
+    fireEvent.click(screen.getByText('show 14'));
+    fireEvent.click(screen.getByTestId('page-back'));
+    expect(track().style.transform).toBe('translateX(0px)');
+    // Its card is the eighth now, which a list of five does not have.
+    fireEvent.click(screen.getByText('show 5'));
+    await focusAt(rowFocusKey('r'));
+    expect(getCurrentFocusKey()).toBe(key('r', 'i5'));
   });
 
   it('has no arrows when its cards fit', () => {
     renderWithSilo(<TestRow data={items(7)} onExploreAll={() => {}} />);
     fireEvent.mouseMove(document.body);
     expect(screen.queryByTestId('page-on')).toBeNull();
+  });
+
+  it('has arrows for Explore all alone, and keeps its card as long as a turn leaves it in view', async () => {
+    renderWithSilo(<TestRow data={items(8)} onExploreAll={() => {}} initialIndex={3} />);
+    fireEvent.mouseMove(document.body);
+    const on = screen.getByTestId('page-on');
+    expect(on).toHaveAttribute('data-dimmed', 'false');
+    fireEvent.click(on);
+    expect(track().style.transform).toBe('translateX(-205px)');
+    expect(on).toHaveAttribute('data-dimmed', 'true');
+    await focusAt(rowFocusKey('r'));
+    expect(getCurrentFocusKey()).toBe(key('r', 'i4'));
+    fireEvent.click(screen.getByTestId('page-back'));
+    await act(async () => {});
+    expect(track().style.transform).toBe('translateX(0px)');
+    expect(getCurrentFocusKey()).toBe(key('r', 'i4'));
   });
 
   it('mounts only the cards near the viewport and follows the focus', async () => {
