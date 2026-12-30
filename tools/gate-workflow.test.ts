@@ -1,4 +1,5 @@
-// The reusable gate (gate.yml): the jobs read as text, and the shard's own script run with a stub.
+// The reusable gate (gate.yml): the jobs read as text, the shard's own script run with a stub,
+// and the report's last one with the results it can get.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -134,6 +135,38 @@ describe('the report job', () => {
       .find((text) => text.includes(`\n          name: ${name}\n`));
     expect(step).toContain('if: always()\n        uses: actions/upload-artifact@');
     expect(step).toContain(`path: ${path}\n          retention-days: ${days}\n`);
+  });
+
+  // The rules of main require this job alone.
+  it('ends red, after everything else, unless every job it needs succeeded', () => {
+    const report = job('report');
+    const needs = /^ {4}needs: \[(.+)\]$/m.exec(report)?.[1]?.split(', ') ?? [];
+    const last = [...report.matchAll(/\n {6}- name: (.+)/g)].at(-1)?.[1] ?? '';
+    const step = stepText(report, last);
+    expect(step).toContain('        if: always()\n');
+
+    const variables = [...step.matchAll(/^ {10}(\w+): \$\{\{ needs\.([\w-]+)\.result \}\}$/gm)];
+    expect(variables.map((match) => match[2])).toEqual(needs);
+
+    // Every job succeeded but `other`, which ended in `result`.
+    const run = (other?: string, result = 'success') => {
+      const results = variables.map(([, variable, name]) => [
+        variable,
+        name === other ? result : 'success',
+      ]);
+      return spawnSync('bash', ['-e', '-c', stepScript(report, last)], {
+        encoding: 'utf-8',
+        env: { ...process.env, ...Object.fromEntries(results) },
+      });
+    };
+    expect(run()).toMatchObject({ status: 0, stdout: '' });
+    for (const name of needs) {
+      for (const result of ['failure', 'cancelled', 'skipped']) {
+        const { status, stdout } = run(name, result);
+        expect(status, `${name}: ${result}`).toBe(1);
+        expect(stdout).toMatch(new RegExp(`^::error::.*\\b${name}: ${result}\\b.*\n$`));
+      }
+    }
   });
 });
 
