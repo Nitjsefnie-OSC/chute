@@ -16,6 +16,14 @@ setUpAudits();
 screenTest('movie detail', RICH, openMovie);
 screenTest('movie detail in large text', LARGE_TEXT, openMovie);
 screenTest(
+  'movie detail with its collections, in large text',
+  { ...LARGE_TEXT, alsoIn: 'several' },
+  async (page) => {
+    await openMovie(page);
+    await expect(page.getByTestId('row-also-in')).toBeVisible();
+  },
+);
+screenTest(
   'movie detail resume dialog',
   {},
   async (page) => {
@@ -64,7 +72,7 @@ screenTest(
 );
 const openSeason = async (page: Page) => {
   await openSeries(page);
-  await activate(page, page.getByTestId('season-rail').getByRole('button').first());
+  await activate(page, page.getByTestId('row-seasons').getByRole('button').first());
   await expect(page.getByTestId('episode-grid')).toBeVisible();
   // Shuffle brings the More button.
   await expect(page.getByRole('button', { name: 'Weitere Aktionen' })).toBeVisible();
@@ -86,7 +94,7 @@ screenTest('season page', RICH, openSeason);
 screenTest('season page in large text', { ...LARGE_TEXT, episodeCount: 7 }, openSeason);
 screenTest('episode page', RICH, async (page) => {
   await openSeries(page);
-  await activate(page, page.getByTestId('season-rail').getByRole('button').first());
+  await activate(page, page.getByTestId('row-seasons').getByRole('button').first());
   await activate(page, page.getByTestId('episode-grid').getByRole('button').first());
   await expect(page.getByTestId('detail-title')).toContainText('Episode');
 });
@@ -96,7 +104,7 @@ screenTest(
   { ...LARGE_TEXT, heldEpisodes: 3 },
   async (page) => {
     await openSeries(page);
-    await activate(page, page.getByTestId('season-rail').getByRole('button').first());
+    await activate(page, page.getByTestId('row-seasons').getByRole('button').first());
     await activate(page, page.getByTestId('episode-grid').getByRole('button').nth(1));
     await expect(page.getByTestId('detail-parts')).toBeVisible();
   },

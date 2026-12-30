@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { toApiError } from '../../api/client';
 import { SiloApiError } from '../../api/problem';
+import { catalogRead } from '../../app/catalogReads';
 import { useSilo, type SiloContextValue } from '../../app/SiloContext';
 import { BACKDROP_WIDTH, imageSlots, slotWidth } from '../../ui/media';
 import { DETAIL_LOGO_WIDTH, EPISODE_ROW_CARD, SEASON_CARD } from './layout';
@@ -47,6 +48,7 @@ export function itemDetailOptions(
   const profileId = session.get()?.profileId ?? '';
   return {
     queryKey: itemDetailKey(baseUrl, profileId, itemId),
+    meta: catalogRead('item', baseUrl, profileId),
     // The page comes back after the player: the watch state must be read again, not reused.
     refetchOnMount: 'always' as const,
     retry: retryUnlessMissing,
@@ -72,6 +74,7 @@ export function useSeasons(seriesId: string, enabled: boolean) {
   const profileId = session.get()?.profileId ?? '';
   return useQuery({
     queryKey: ['detail', 'seasons', baseUrl, profileId, seriesId],
+    meta: catalogRead('items', baseUrl, profileId),
     enabled,
     refetchOnMount: 'always',
     retry: retryUnlessMissing,
@@ -93,6 +96,7 @@ export function useSeasonEpisodes(seriesId: string, season: number | undefined) 
   const profileId = session.get()?.profileId ?? '';
   return useQuery({
     queryKey: seasonEpisodesKey(baseUrl, profileId, seriesId, season),
+    meta: catalogRead('items', baseUrl, profileId),
     enabled: season !== undefined,
     refetchOnMount: 'always',
     retry: retryUnlessMissing,
@@ -118,6 +122,7 @@ export function useSimilar(itemId: string, enabled: boolean) {
   const profileId = session.get()?.profileId ?? '';
   return useQuery({
     queryKey: ['detail', 'similar', baseUrl, profileId, itemId],
+    meta: catalogRead('items', baseUrl, profileId),
     enabled,
     retry: false,
     queryFn: async () => {
@@ -132,6 +137,28 @@ export function useSimilar(itemId: string, enabled: boolean) {
       );
       if (!data) throw toApiError(error, response);
       return data.items;
+    },
+  });
+}
+
+/**
+ * The collections that hold a movie or a series and, when there is only one, a few of its other
+ * titles (`items`, as the cache reads a row). A failure just hides the row.
+ */
+export function useItemCollections(itemId: string, enabled: boolean) {
+  const { client, baseUrl, session } = useSilo();
+  const profileId = session.get()?.profileId ?? '';
+  return useQuery({
+    queryKey: ['detail', 'collections', baseUrl, profileId, itemId],
+    meta: catalogRead('row', baseUrl, profileId),
+    enabled,
+    retry: false,
+    queryFn: async () => {
+      const { data, error, response } = await client.GET('/api/v2/catalog/items/{id}/collections', {
+        params: { path: { id: itemId }, query: detailImageQuery() },
+      });
+      if (!data) throw toApiError(error, response);
+      return { collections: data.items, items: data.preview_items };
     },
   });
 }

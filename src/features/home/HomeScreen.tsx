@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { StartIntent } from '../../playback/resume';
 import { useBarAway } from '../../app/shell/ShellBar';
 import { Button } from '../../app/ui';
@@ -10,17 +10,15 @@ import {
   RowSkeleton,
   rowFocusKey,
   sectionCardShape,
-  type CardShape,
   type CatalogItem,
   type FocusIndexMemory,
-  type SectionCollection,
 } from '../../ui/media';
 import type { DetailTarget } from '../detail/detailMemory';
 import { collectionTarget, type CollectionTarget } from '../library/targets';
 import { HERO_KEY } from './Carousel';
 import { useDedupedSections } from './dedupe';
 import { featuredSlides, firstFeatured } from './featured';
-import { Hero, HeroSkeleton, type Featured, type FocusedRowCard } from './Hero';
+import { Hero, HeroSkeleton, useFocusedRowCard, type Featured, type FocusedRowCard } from './Hero';
 import { ROW_ITEM_LIMIT, useFeaturedSection, useHomeSections, type HomeSection } from './queries';
 import { RowStack, useRowStack, type StackRow } from './RowStack';
 import { useItemOpener } from './useItemOpener';
@@ -88,7 +86,7 @@ export function HomeScreen({
   let featured: Featured | null = null;
   if (featuredId !== undefined) {
     if (featuredQuery.isPending) featured = { kind: 'loading' };
-    else if (featuredQuery.isError) {
+    else if (featuredQuery.isLoadingError) {
       featured = {
         kind: 'error',
         text: 'hero.failed',
@@ -113,7 +111,7 @@ export function HomeScreen({
   );
 
   const { activeRow, offset, stack } = useRowStack(rows, rowMemory);
-  const [focusedCard, setFocusedCard] = useState<FocusedRowCard | null>(null);
+  const { focusedCard, cardFocused, collectionFocused } = useFocusedRowCard(rows);
   // Whether the focus is on something in the rows (not in the hero or above it).
   const [focusInRows, setFocusInRows] = useState(false);
   const focusWithin = useKeyFocusWithin(setFocusInRows);
@@ -137,15 +135,6 @@ export function HomeScreen({
   const carouselMode = featured !== null && !inRows;
   const heroCard = carouselMode ? null : card;
 
-  const cardFocused = useCallback(
-    (item: CatalogItem, shape: CardShape) => setFocusedCard({ item, shape }),
-    [],
-  );
-  const collectionFocused = useCallback(
-    (collection: SectionCollection) => setFocusedCard({ collection }),
-    [],
-  );
-
   let body;
   if (query.isPending) {
     body = (
@@ -158,7 +147,7 @@ export function HomeScreen({
         </div>
       </div>
     );
-  } else if (query.isError && !query.data) {
+  } else if (query.isLoadingError) {
     body = (
       <div className="home-message" role="alert" data-testid="home-error">
         <p className="error">{t('home.error')}</p>

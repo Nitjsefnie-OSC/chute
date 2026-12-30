@@ -13,7 +13,6 @@ import {
   sectionCardShape,
   useActiveRow,
   useMeasures,
-  type CardShape,
   type CatalogItem,
   type SectionCollection,
 } from '../../ui/media';
@@ -21,7 +20,7 @@ import type { DetailTarget } from '../detail/detailMemory';
 import { HERO_KEY } from '../home/Carousel';
 import { useDedupedSections } from '../home/dedupe';
 import { featuredSlides, firstFeatured } from '../home/featured';
-import { Hero, type Featured, type FocusedRowCard } from '../home/Hero';
+import { Hero, useFocusedRowCard, type Featured } from '../home/Hero';
 import { ROW_ITEM_LIMIT } from '../home/queries';
 import type { StackRow } from '../home/RowStack';
 import { useItemOpener } from '../home/useItemOpener';
@@ -134,7 +133,7 @@ export function RecommendedView({
   let featured: Featured | null = null;
   if (featuredId !== undefined) {
     if (featuredQuery.isPending) featured = { kind: 'loading' };
-    else if (featuredQuery.isError) {
+    else if (featuredQuery.isLoadingError) {
       featured = {
         kind: 'error',
         text: 'hero.failedLibrary',
@@ -154,7 +153,7 @@ export function RecommendedView({
     rows,
     () => memory.indices.get(lastRowKey(library, kind)) ?? 0,
   );
-  const [focusedCard, setFocusedCard] = useState<FocusedRowCard | null>(null);
+  const { focusedCard, cardFocused, collectionFocused } = useFocusedRowCard(rows);
   const { rowsHeight } = useMeasures();
   // Whether the focus is on something in the rows (not in the hero or above it).
   const [focusInRows, setFocusInRows] = useState(false);
@@ -189,14 +188,6 @@ export function RecommendedView({
     const now = latest.current;
     now.onOpenCollection(collectionTarget(card, isMixed(now.library) ? now.kind : undefined));
   }, []);
-  const cardFocused = useCallback(
-    (item: CatalogItem, shape: CardShape) => setFocusedCard({ item, shape }),
-    [],
-  );
-  const collectionFocused = useCallback(
-    (collection: SectionCollection) => setFocusedCard({ collection }),
-    [],
-  );
   const memoryIndices = memory.indices;
   const rowFocused = useCallback(
     (index: number) => {
@@ -215,7 +206,7 @@ export function RecommendedView({
       </div>
     );
   }
-  if (query.isError) {
+  if (query.isLoadingError) {
     return (
       <div className="library-message" role="alert" data-testid="recommended-error">
         <p className="error">{t('library.error')}</p>

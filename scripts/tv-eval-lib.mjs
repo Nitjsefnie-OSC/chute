@@ -1,6 +1,6 @@
-// Pure helpers for scripts/tv-eval.mjs: argument parsing, ares-inspect output parsing, target
-// selection and a small Chrome DevTools Protocol client over an injected socket, plus the shared
-// connection to the app's Web Inspector (used by tv-eval.mjs and tv-profile.mjs).
+// Pure helpers: argument parsing, ares-inspect output parsing and a small Chrome DevTools Protocol
+// client over an injected socket, plus the connection to the app's Web Inspector that the tv-*.mjs
+// scripts share.
 import { spawn, spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 
@@ -59,18 +59,6 @@ export function parseArgs(argv, env = {}) {
 export function parseInspectorUrl(text) {
   const match = /https?:\/\/[^\s:/]+:\d+/.exec(text);
   return match ? match[0] : null;
-}
-
-/**
- * Chooses the DevTools target of the app: a page whose url mentions index.html or the app id,
- * else the first page.
- */
-export function pickTarget(targets, appId) {
-  const pages = (Array.isArray(targets) ? targets : []).filter((t) => t && t.type === 'page');
-  const own = pages.find(
-    (t) => typeof t.url === 'string' && (t.url.includes('index.html') || t.url.includes(appId)),
-  );
-  return own ?? pages[0] ?? null;
 }
 
 /** Pretty-prints JSON strings, serialises other values, prints undefined as such. */
@@ -160,6 +148,7 @@ export function createCdpClient(socket, { requestTimeoutMs = 15000 } = {}) {
 }
 
 const URL_TIMEOUT_MS = 30_000;
+const PAGE_TIMEOUT_MS = 10_000;
 
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -215,6 +204,22 @@ async function fetchTargets(baseUrl) {
   throw lastError;
 }
 
+/**
+ * Waits for the app's own page: the one whose address holds the app id as a whole folder name.
+ * Other packaged apps are an index.html too, and their id may begin with this one. ares-inspect
+ * starts an app that is not running, so its page may not be listed yet, or only as about:blank.
+ */
+export async function waitForPage(baseUrl, appId) {
+  const deadline = Date.now() + PAGE_TIMEOUT_MS;
+  for (;;) {
+    const targets = await fetchTargets(baseUrl);
+    const own = targets.find((t) => t.type === 'page' && t.url.includes(`/${appId}/`));
+    if (own) return own;
+    if (Date.now() >= deadline) throw new Error(`No page of ${appId} found on the TV`);
+    await sleep(500);
+  }
+}
+
 function openSocket(url) {
   return new Promise((resolveSocket, reject) => {
     const socket = new WebSocket(url);
@@ -227,7 +232,7 @@ function openSocket(url) {
 
 /**
  * Starts ares-inspect for the app on the device and returns { child, connect }. `connect()` waits
- * for the inspector URL, picks the app's page and returns { cdp, socket }
+ * for the inspector URL and the app's page and returns { cdp, socket }
  * (cdpOptions go to createCdpClient). Callers must
  * killTree(child) when done.
  */
@@ -247,9 +252,8 @@ export function startInspector({ root, device, appId }) {
   });
   async function connect(cdpOptions) {
     const baseUrl = await waitForInspectorUrl(child);
-    const target = pickTarget(await fetchTargets(baseUrl), appId);
-    if (!target?.webSocketDebuggerUrl) throw new Error('No debuggable page found on the TV');
-    const socket = await openSocket(target.webSocketDebuggerUrl);
+    const page = await waitForPage(baseUrl, appId);
+    const socket = await openSocket(page.webSocketDebuggerUrl);
     return { cdp: createCdpClient(socket, cdpOptions), socket };
   }
   return { child, connect };
