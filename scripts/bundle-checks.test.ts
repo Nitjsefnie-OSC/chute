@@ -299,6 +299,8 @@ describe('checkStyles', () => {
     ['.row:has(.card){color:red}', '.row:has(.card)', ':has()'],
     ['.screen{inset:var(--top) 0 0}', '.screen', 'inset'],
     ['.screen{inset-inline:var(--side) 0}', '.screen', 'inset-inline'],
+    ['.b{overflow-wrap:anywhere}', '.b', 'overflow-wrap'],
+    ['.b{overflow-wrap:break-word;overflow-wrap:anywhere}', '.b', 'overflow-wrap'],
     ['.a :is(.b,.c){color:red}', '.a :is(.b,.c)', ':is()'],
   ])('rejects %s and names the rule', (css, selector, feature) => {
     const violations = checkStyles(`.x{color:red}@media (max-width:1600px){${css}}`);
@@ -308,6 +310,10 @@ describe('checkStyles', () => {
 
   it('reports every rule and every feature', () => {
     expect(checkStyles('.a:has(.b){aspect-ratio:1}.c:where(.d){inset:var(--x)}')).toHaveLength(4);
+  });
+
+  it('accepts overflow-wrap: break-word', () => {
+    expect(checkStyles('.b{overflow-wrap:break-word}')).toEqual([]);
   });
 
   it('accepts an :is() behind its :-webkit-any() twin', () => {
