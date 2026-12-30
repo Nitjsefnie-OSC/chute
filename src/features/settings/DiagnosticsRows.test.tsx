@@ -38,7 +38,6 @@ it('shows a code to the bug form with version and model filled in, and says what
     manufacturer: 'LG',
     // eslint-disable-next-line no-restricted-syntax
     readModelName: () => 'OLED65C2 & more',
-    // On webOS 26 this is the firmware, which is not what the form asks for.
     readSystemVersion: () => Promise.resolve({ sdkVersion: '11.2.0', firmwareVersion: '43.22.79' }),
   });
   renderWithSilo(<ReportRow />);
