@@ -12,7 +12,7 @@ export function reportDetails(platform: Platform, version: SystemVersion | null)
   // eslint-disable-next-line no-restricted-syntax
   const model = platform.readModelName?.();
   return {
-    app: __APP_VERSION__,
+    app: __APP_BUILD__,
     tv: model ? [platform.manufacturer, model].filter(Boolean).join(' ') : null,
     webos: version && versionText(version),
   };

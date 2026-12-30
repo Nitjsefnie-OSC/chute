@@ -4,6 +4,7 @@
   "settings.section.language": "Language & Subtitles",
   "settings.section.tv": "This TV",
   "settings.section.about": "About Chute",
+  "settings.about.nightly": "Nightly of {date} · {commit}",
   "settings.about.tmdb": "Chute loads pictures of titles that are not in your library from TMDB (themoviedb.org). TMDB does not endorse or review Chute.",
   "settings.sections.label": "Sections",
   "settings.scope.profile": "Applies to this profile on all devices",

@@ -2934,6 +2934,13 @@ html {
   font-weight: var(--fw-semibold);
 }
 
+.settings-about-nightly {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-regular);
+}
+
 .settings-about-tmdb {
   display: block;
   height: 28px;
@@ -2944,8 +2951,10 @@ html {
   margin-bottom: 16px;
 }
 
-/* No focus stop scrolls this section, so in a low window its text has to fit the pane. */
+/* Nothing scrolls the About section or the report dialog, so in a low window their text has to fit. */
 @media (max-height: 800px) {
+  .report p,
+  .settings-about-nightly,
   .settings-about-text {
     font-size: var(--fs-small);
   }

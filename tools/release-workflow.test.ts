@@ -161,6 +161,12 @@ describe('gate', () => {
       "ref: ${{ needs.plan.outputs.create == 'true' && github.sha || needs.plan.outputs.tag && format('refs/tags/{0}', needs.plan.outputs.tag) }}",
     );
   });
+
+  it('builds a nightly on a push without a tag to publish, never for a pull request or by hand', () => {
+    expect(job('gate')).toContain(
+      "nightly: ${{ github.event_name == 'push' && !needs.plan.outputs.tag }}\n",
+    );
+  });
 });
 
 describe('assets and publish', () => {

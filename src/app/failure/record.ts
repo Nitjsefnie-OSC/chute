@@ -40,7 +40,7 @@ export function recordFailure(kind: FailureKind, thrown: unknown): void {
   const failure: Failure = {
     at: new Date().toISOString(),
     kind,
-    version: __APP_VERSION__,
+    version: __APP_BUILD__,
     name,
     message: message.replace(URLS, '<url>').slice(0, MESSAGE_LENGTH),
   };

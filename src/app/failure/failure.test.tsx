@@ -90,6 +90,12 @@ it('replaces every address in a message and cuts it to 200 characters, in the co
   expect(console.error).toHaveBeenCalledWith(`[failure] error Error: ${message}`);
 });
 
+it('names the build of a nightly', () => {
+  vi.stubGlobal('__APP_BUILD__', '0.15.0+nightly.20261230.07a8a14');
+  recordFailure('error', new Error('in a nightly'));
+  expect(record()).toMatchObject([{ version: '0.15.0+nightly.20261230.07a8a14' }]);
+});
+
 it('keeps the last 20 failures: the 21st pushes out the first', () => {
   for (let i = 1; i <= 21; i++) recordFailure('error', new Error(`no. ${i}`));
   expect(record()).toMatchObject(
