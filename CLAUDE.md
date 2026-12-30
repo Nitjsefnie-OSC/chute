@@ -125,12 +125,9 @@ These steps hung on the end of a phase until 2026-12-28; with a steady stream of
    - The subject becomes the changelog line, so **always write a body**: root cause, fix, verification, and for a release the result of the TV test.
    - Type → section: `feat`→Added, `fix`→Fixed, `perf`/`refactor`/`docs`/`test`/`chore`/`build`→Changed, `revert`→Removed, `fix(sec…)`/`sec…`→Security.
 3. **Generate `CHANGELOG.md` when a release is due.**
-   - **A release is due as soon as one of these holds** (user decision 2026-12-28: with pull requests from outside there are no phases any more but a steady stream, and a feature and six fixes lay on `main` without a version):
-     1. a feature is merged and confirmed on a TV (MINOR);
-     2. a fix is merged for a fault a viewer meets (PATCH, without waiting for more);
-     3. a week has passed since the last release and something a viewer can see has come in.
+   - **A release comes once a week, on Friday, from 2027-01-01 on** (user decision 2026-12-30; from 2026-12-28 until then every confirmed feature and every fix a viewer meets started one, up to several a day). Between two releases there is only the nightly build. One fault does not wait for Friday: when the app does not start, nobody can sign in or nothing plays, its fix is released at once. The bump follows *Versioning*: MINOR with a `feat`, otherwise PATCH.
 
-     Changes to docs, tests or the build alone start none. None is made while a merged pull request still owes its proof on a TV (`Refs #n`), while the gate on `main` is red, or before `main` has been installed and walked through on the TV once. The session says when one is due; it is prepared on the user's word.
+     A week that brought only docs, tests or the build has none. None is made while a merged pull request still owes its proof on a TV (`Refs #n`), while the gate on `main` is red, or before `main` has been installed and walked through on the TV once. The session says when one is due and what holds it up; it is prepared on the user's word.
    - Only a release writes the changelog (user decision 2026-12-26: 24 of December's commits were `docs(changelog): update`, each rewritten by the next release anyway). Between releases the commit history is the record.
    - A release, in this order (user decision 2026-12-23: one CI run verifies and publishes a release, and it finds the tag only on the last commit of the push):
      1. raise the version in `package.json`, `package-lock.json`, `public/appinfo.json` and `service/package.json`;
