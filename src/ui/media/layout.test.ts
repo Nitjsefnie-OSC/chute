@@ -5,6 +5,7 @@ import {
   CARD_SIZE,
   captionOffset,
   DEFAULT_GRID,
+  metricsOf,
   rowStep,
   rowVisibleCards,
   WIDE_CAPTION_HEIGHT,
@@ -25,6 +26,8 @@ describe('the card shapes of a row', () => {
   it('fit 8 posters or 5 wide cards between the 80 px insets', () => {
     expect(rowVisibleCards('poster')).toBe(8);
     expect(rowVisibleCards('landscape')).toBe(5);
+    // The cast on a detail page: an eighth card would reach under the pointer's arrow.
+    expect(rowVisibleCards({ ...metricsOf('poster'), gap: 40 }, 100)).toBe(7);
   });
 
   it('give a wide card three caption lines and a poster two', () => {
