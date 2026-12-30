@@ -121,6 +121,7 @@ describe('the Appearance section', () => {
       'Appearance',
       'Home & Libraries',
       'This TV',
+      'About Chute',
     ]);
     expect(screen.getByRole('heading', { level: 2, name: 'Appearance' })).toBeInTheDocument();
     expect(screen.getByTestId('settings-pane-appearance')).toBeInTheDocument();
@@ -134,6 +135,7 @@ describe('the Appearance section', () => {
       'Darstellung',
       'Start & Mediatheken',
       'Dieser TV',
+      'Über Chute',
     ]);
   });
 
@@ -220,7 +222,7 @@ describe('the Appearance section', () => {
     })();
     await waitFor(() => expect(calls.capabilities).toHaveLength(1));
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
-    expect(sections()).toEqual(['This TV']);
+    expect(sections()).toEqual(['This TV', 'About Chute']);
   });
 
   it('shows only the groups whose keys the server knows', async () => {

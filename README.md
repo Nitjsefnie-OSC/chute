@@ -175,4 +175,6 @@ Issues, ideas and pull requests are welcome. Reports from webOS versions other t
 
 [Mozilla Public License 2.0](LICENSE) (`MPL-2.0`). Anyone may use, change and share the app, also through app stores. Whoever shares a modified version must publish the source code of the files they changed under the same license; files of their own may carry another license.
 
+The TMDB logo in the app's settings belongs to TMDB and is not covered by this license. Chute uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
+
 This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.

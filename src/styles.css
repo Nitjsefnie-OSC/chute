@@ -2925,6 +2925,19 @@ html {
   font-size: var(--fs-tab);
 }
 
+/* TMDB's terms want its logo less prominent than the app's own name, so the version stands taller. */
+.settings-about-version {
+  margin: 12px 0 24px;
+  font-size: var(--fs-section-title);
+  font-weight: var(--fw-semibold);
+}
+
+.settings-about-tmdb {
+  display: block;
+  height: 28px;
+  margin-bottom: 16px;
+}
+
 /* The buttons that move a library: an icon in a square 75 px target, dimmed where a press does nothing. */
 .settings-choices .btn.settings-icon {
   display: inline-flex;

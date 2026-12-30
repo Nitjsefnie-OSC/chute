@@ -132,6 +132,7 @@ describe('the Connection section', () => {
       'Home & Libraries',
       'Connection',
       'This TV',
+      'About Chute',
     ]);
     expect(screen.getByRole('heading', { level: 2, name: 'Connection' })).toBeVisible();
   });
@@ -166,7 +167,7 @@ describe('the Connection section', () => {
     });
     await screen.findByRole('button', { name: 'This TV' });
     await settle();
-    expect(sections()).toEqual(['This TV']);
+    expect(sections()).toEqual(['This TV', 'About Chute']);
   });
 
   it('is listed from the same cached capabilities under the direct transport', async () => {
