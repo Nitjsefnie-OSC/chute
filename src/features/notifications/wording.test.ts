@@ -4,7 +4,7 @@ import { translate, type Params } from '../../i18n/translate';
 import { notification } from '../../test/notificationsFixtures';
 import { liveIn } from '../../test/timeZone';
 import type { Notification } from './queries';
-import { agoText, episodesText, targetOf, tmdbPosterPath, wordingOf } from './wording';
+import { agoText, countText, episodesText, targetOf, tmdbPosterPath, wordingOf } from './wording';
 
 afterEach(() => void vi.restoreAllMocks());
 
@@ -138,6 +138,18 @@ it.each<[string, Partial<Notification>, mayRequest: boolean, ReturnType<typeof t
     null,
   ],
   [
+    'nowhere with a broken id',
+    { type: 'request.approved', reason_flags: { ...film, tmdb_id: 1.5 } },
+    true,
+    null,
+  ],
+  [
+    'nowhere with a negative id',
+    { type: 'request.approved', reason_flags: { ...film, tmdb_id: -1 } },
+    true,
+    null,
+  ],
+  [
     'nowhere with an id in words',
     { type: 'request.approved', reason_flags: { ...film, tmdb_id: '102' } },
     true,
@@ -157,6 +169,8 @@ it('says how long ago it was, by calendar days from a day on, and the date after
       '2026-12-29T13:01:00Z',
       '2026-12-29T12:59:31Z',
       '2026-12-29T12:55:00Z',
+      '2026-12-29T12:00:31Z',
+      '2026-12-29T12:00:30Z',
       '2026-12-29T10:00:00Z',
       '2026-12-28T13:30:00Z',
       '2026-12-28T13:00:00Z',
@@ -171,6 +185,8 @@ it('says how long ago it was, by calendar days from a day on, and the date after
     'just now',
     'just now',
     'vor 5 Min.',
+    'vor 59 Min.',
+    'vor 1 Std.',
     'vor 3 Std.',
     'vor 23 Std.',
     'vor 1 Tag',
@@ -180,6 +196,10 @@ it('says how long ago it was, by calendar days from a day on, and the date after
     '22. Dez. 2025',
     '',
   ]);
+});
+
+it('counts up to 99', () => {
+  expect([99, 100].map(countText)).toEqual(['99', '99+']);
 });
 
 it.each<[string, Partial<Notification>, string | undefined]>([

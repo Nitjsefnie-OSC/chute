@@ -255,7 +255,7 @@ describe('live catalog artwork', () => {
   }
 
   it('reads the unread count and the requests once for all that the notifications channel tells at a stroke', async () => {
-    serveData();
+    serveData(BASE_URL, [profile({ id: 'p1' }), profile({ id: 'p2', name: 'Sam' })]);
     signedIn(BASE_URL, 'p1');
     events(['catalog', 'notifications']);
     const reads = { count: 0, requests: 0 };
@@ -291,17 +291,35 @@ describe('live catalog artwork', () => {
       event: 'notification.created',
       data: notification({ type }),
     });
-    await told({ type: 'snapshot', data: [] }, created('episode.available'));
-    await waitFor(() => expect(reads).toEqual({ count: 2, requests: 1 }));
+    await told({ type: 'snapshot', data: [notification({ type: 'request.fulfilled' })] });
+    await waitFor(() => expect(reads).toEqual({ count: 2, requests: 2 }));
+    const read = { type: 'event', event: 'notification.read', data: { all: true } };
+    await told(read);
+    await waitFor(() => expect(reads).toEqual({ count: 3, requests: 2 }));
+    await told(created('episode.available'));
+    await waitFor(() => expect(reads).toEqual({ count: 4, requests: 2 }));
     await told(
       created('request.fulfilled'),
       created('request.declined'),
-      { type: 'event', event: 'notification.read', data: { all: true } },
+      read,
       created('episode.available'),
     );
-    await waitFor(() => expect(reads).toEqual({ count: 3, requests: 2 }));
+    await waitFor(() => expect(reads).toEqual({ count: 5, requests: 3 }));
     await told({ type: 'event', event: 'something.else' });
-    expect(reads).toEqual({ count: 3, requests: 2 });
+    expect(reads).toEqual({ count: 5, requests: 3 });
+
+    // What one profile was told has nothing read again for the next, however fast that one opens.
+    vi.useFakeTimers();
+    act(() => socket.receive({ channel, ...created('request.fulfilled') }));
+    const soon = <T,>(look: () => T) => vi.waitFor(() => act(look), { interval: 1 });
+    fireEvent.click(screen.getByRole('button', { name: /Profile menu for/ }));
+    fireEvent.click(await soon(() => screen.getByRole('menuitem', { name: 'Switch profile' })));
+    fireEvent.click(await soon(() => screen.getByRole('button', { name: /Sam/ })));
+    await soon(() => expect(reads).toEqual({ count: 6, requests: 4 }));
+    await act(async () => vi.advanceTimersByTimeAsync(2000));
+    vi.useRealTimers();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(reads).toEqual({ count: 6, requests: 4 });
   });
 
   it('renews a lost connection and closes it when the profile, server or session ends', async () => {

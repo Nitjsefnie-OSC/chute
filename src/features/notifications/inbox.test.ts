@@ -63,11 +63,21 @@ it('makes the episodes of a series one row per group, where its newest stands, a
     episode('b1', '2026-12-29T10:00:00Z', 's2'),
     episode('a2', '2026-12-29T09:00:00Z'),
     at('nameless', '2026-12-29T08:00:00Z', { type: 'episode.available' }),
+    at('nameless-too', '2026-12-29T07:00:00Z', { type: 'episode.available' }),
     episode('a1', '2026-12-28T12:00:00Z'),
   ];
   const now = Date.parse('2026-12-29T13:00:00Z');
   const rows = inboxRows(items, now, new Set());
-  expect(shape(rows)).toEqual(['# today', 'a3+a2', 'film', 'b1', 'nameless', '# yesterday', 'a1']);
+  expect(shape(rows)).toEqual([
+    '# today',
+    'a3+a2',
+    'film',
+    'b1',
+    'nameless',
+    'nameless-too',
+    '# yesterday',
+    'a1',
+  ]);
 
   // Only what has several episodes unfolds.
   const unfolded = new Set(rows.map(({ id }) => id));
@@ -80,6 +90,7 @@ it('makes the episodes of a series one row per group, where its newest stands, a
     'film',
     'b1',
     'nameless',
+    'nameless-too',
     '# yesterday',
     'a1',
   ]);

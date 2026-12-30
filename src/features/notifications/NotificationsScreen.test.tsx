@@ -85,23 +85,26 @@ it.each<[string, reads: (() => Response)[], offered: boolean]>([
   expect(asked > before).toBe(reads[read]!().status !== 404);
 });
 
+const film = (number: number) =>
+  notification({
+    id: `n${number}`,
+    type: 'request.approved',
+    reason_flags: { title: `Film ${number}` },
+  });
+const page = (cutoff: string, from: number, count: number, next_cursor?: string): Page => ({
+  items: Array.from({ length: count }, (_, i) => film(from + i)),
+  page: { has_more: !!next_cursor, next_cursor },
+  read_cutoff: cutoff,
+});
+
 /** Five films on two pages; one has come in between the two reads, so the second repeats the last one. */
 function serveInbox(render = true) {
-  const film = (number: number) =>
-    notification({
-      id: `n${number}`,
-      type: 'request.approved',
-      reason_flags: { title: `Film ${number}` },
-    });
-  const page = (cutoff: string, from: number, next_cursor?: string): Page => ({
-    items: Array.from({ length: 3 }, (_, i) => film(from + i)),
-    page: { has_more: !!next_cursor, next_cursor },
-    read_cutoff: cutoff,
-  });
   server.use(
     http.get(NOTIFICATIONS, ({ request }) =>
       HttpResponse.json(
-        new URL(request.url).searchParams.has('cursor') ? page('second', 3) : page('first', 1, 'c'),
+        new URL(request.url).searchParams.has('cursor')
+          ? page('second', 3, 3)
+          : page('first', 1, 3, 'c'),
       ),
     ),
     http.get(`${NOTIFICATIONS}/unread-count`, () => HttpResponse.json({ count: 5 })),
@@ -134,7 +137,8 @@ it('marks all as read up to where the first page was read, with the second one l
     }),
   );
   await waitFor(() => expect(button(/Film 5/)).toBeInTheDocument());
-  expect(screen.getAllByRole('button', { name: /Film 3/ })).toHaveLength(1);
+  // The repeated one is one line, and not one that unfolds.
+  expect(button(/Film 3/)).not.toHaveAttribute('aria-expanded');
   act(() => button('Mark all as read').click());
   await waitFor(() => expect(button('Mark all as read')).toHaveAttribute('aria-disabled', 'true'));
   act(() => button('Mark all as read').click());
@@ -183,24 +187,43 @@ it('shows the count from after the marking, not one that was asked for before it
   expect(screen.getByRole('tab', { name: 'Unread (4)' })).toBeInTheDocument();
 });
 
-it('asks for a page that failed again at the next step, and not before', async () => {
+it('asks for the next page near the end of the list, once at a time, and for one that failed at the next step', async () => {
   serveInbox(false);
   let asked = 0;
+  let answer = () => undefined as void;
   server.use(
-    http.get(NOTIFICATIONS, ({ request }) => {
-      if (!new URL(request.url).searchParams.has('cursor')) return undefined;
+    http.get(NOTIFICATIONS, async ({ request }) => {
+      if (!new URL(request.url).searchParams.has('cursor')) {
+        return HttpResponse.json(page('first', 1, 13, 'c'));
+      }
       asked += 1;
-      return asked === 1 ? problemResponse('unavailable', 503) : undefined;
+      // Not at once: the list would not see that the page was on its way.
+      await delay(20);
+      if (asked === 1) return problemResponse('unavailable', 503);
+      await new Promise<void>((resolve) => (answer = resolve));
+      return HttpResponse.json(page('second', 14, 3));
     }),
   );
   renderPage();
-  await waitFor(() => expect(asked).toBe(1));
+  await screen.findByRole('button', { name: /Film 1(?!\d)/ });
+  const stepTo = async (number: number) => {
+    await pressKey(KEY.down);
+    expect(button(new RegExp(`Film ${number}(?!\\d)`))).toHaveFocus();
+    await act(() => delay(50));
+  };
+  for (const number of [1, 2, 3]) await stepTo(number);
+  expect(asked).toBe(0);
+  await stepTo(4);
+  // It fails, and time alone does not ask again.
   await act(() => delay(100));
   expect(asked).toBe(1);
-  await pressKey(KEY.down);
-  await pressKey(KEY.down);
-  expect(button(/Film 2/)).toHaveFocus();
-  expect(await screen.findByRole('button', { name: /Film 5/ })).toBeInTheDocument();
+  await stepTo(5);
+  expect(asked).toBe(2);
+  await stepTo(6);
+  expect(asked).toBe(2);
+  await act(async () => answer());
+  for (const number of [7, 8, 9, 10]) await stepTo(number);
+  expect(await screen.findByRole('button', { name: /Film 14/ })).toBeInTheDocument();
   expect(asked).toBe(2);
 });
 
