@@ -1,109 +1,4 @@
-/* ---- Requests, "Yours": one list over the width of the page. A row is as high as its content needs, and
-   src/features/requests/MyRequests.tsx measures where it stands. ---- */
-/* The safe area over and under the list is its own, so that sliding it to either end keeps it free. The
-   part over it lies behind the page's heading while that shows. */
-.request-list {
-  /* POSTER_WIDTH in src/features/requests/MyRequests.tsx. */
-  --request-poster: 80px;
-  position: relative;
-  box-sizing: border-box;
-  margin-top: calc(-1 * var(--safe-y));
-  padding: var(--safe-y) 80px;
-  transition: transform var(--transition);
-  will-change: transform;
-}
-
-.request-item {
-  padding-bottom: 12px;
-}
-
-.request-group {
-  margin: 0;
-  padding: 8px 0 12px;
-  font-size: var(--fs-row-title);
-  font-weight: var(--fw-semibold);
-  line-height: calc(48px * var(--text-scale));
-}
-
-.request-group > span {
-  margin-left: 8px;
-  color: var(--text-secondary);
-  font-weight: var(--fw-regular);
-}
-
-.request-group.skeleton-title {
-  margin: 8px 0 12px;
-  padding: 0;
-}
-
-/* A row that is not mounted: as high as its poster makes it. */
-.request-strip {
-  min-height: calc(var(--request-poster) * 1.5 + 32px);
-}
-
-.request-line {
-  display: flex;
-  align-items: center;
-}
-
-.request-line .btn {
-  flex: none;
-  margin: 0 0 0 24px;
-}
-
-.request-line .btn.request-row {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  min-width: 0;
-  margin: 0;
-  /* With the border and the poster's margin 16 px around the poster; four lines of text fit as well. */
-  padding: 9px 14px;
-  text-align: left;
-}
-
-.request-poster {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--request-poster);
-  height: calc(var(--request-poster) * 1.5);
-  margin: 5px 28px 5px 0;
-  overflow: hidden;
-  color: var(--text-secondary);
-  background: var(--surface-raised);
-  border-radius: var(--radius-card);
-}
-
-.request-text {
-  flex: 1;
-  min-width: 0;
-  color: var(--text-secondary);
-  font-size: var(--fs-small);
-  font-weight: var(--fw-regular);
-  line-height: calc(30px * var(--text-scale));
-  overflow-wrap: break-word;
-}
-
-.request-text > span {
-  display: block;
-}
-
-.request-text > .request-head {
-  display: flex;
-  align-items: center;
-  margin-bottom: 2px;
-  color: var(--text);
-}
-
-.request-title {
-  min-width: 0;
-  font-size: var(--fs-body);
-  font-weight: var(--fw-semibold);
-  line-height: calc(38px * var(--text-scale));
-}
-
+/* ---- Requests, "Yours": what a line says beside its title. The list is in line-list.css. ---- */
 .request-state {
   display: flex;
   flex: none;
@@ -119,11 +14,11 @@
   margin-right: 8px;
 }
 
-.request-text > .request-facts {
+.line-text > .request-facts {
   font-size: var(--fs-meta);
 }
 
-.request-text > .request-download {
+.line-text > .request-download {
   display: flex;
   align-items: center;
 }
@@ -144,39 +39,11 @@
   background: currentColor;
 }
 
-/* On the white fill of the focus. */
-.request-row:focus .request-text {
-  color: rgba(0, 0, 0, 0.65);
-}
-
-.request-row:focus .request-head {
-  color: inherit;
-}
-
-.request-row:focus .request-title,
-.request-row:focus .request-state {
+.line-row:focus .request-state {
   color: var(--focus-content);
 }
 
-/* ---- The heading's right end, and what the states mean ---- */
-.requests-head {
-  display: flex;
-  flex: none;
-  gap: 24px;
-}
-
-/* The sentence of a barred profile is longer than the others. It gets the whole line, and in a small window
-   at the largest text a second one, for which the heading grows. */
-.requests .for-you-head {
-  height: auto;
-  min-height: var(--for-you-head);
-  padding-bottom: 12px;
-}
-
-.requests .for-you-head p {
-  max-width: none;
-}
-
+/* ---- What the states mean ---- */
 .request-meanings {
   margin: 0;
   padding: 0;

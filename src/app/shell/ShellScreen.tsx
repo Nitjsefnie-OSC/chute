@@ -20,6 +20,8 @@ import type { CollectionTarget, ExploreTarget } from '../../features/library/tar
 import type { BoxSetTarget } from '../../features/boxset/boxSetMemory';
 import type { PersonTarget } from '../../features/person/personMemory';
 import { SEARCH_KEYBOARD_KEY } from '../../features/search/arrows';
+import { NotificationsScreen } from '../../features/notifications/NotificationsScreen';
+import { useUnreadCount } from '../../features/notifications/queries';
 import type { RequestTarget } from '../../features/requests/queries';
 import { RequestsScreen } from '../../features/requests/RequestsScreen';
 import { SearchScreen } from '../../features/search/SearchScreen';
@@ -161,6 +163,14 @@ function TabContent({
           onOpenRequest={onOpenRequest}
         />
       );
+    case 'notifications':
+      return (
+        <NotificationsScreen
+          memory={memory.notifications}
+          onOpenDetail={onOpenDetail}
+          onOpenRequest={onOpenRequest}
+        />
+      );
     case 'yourStuff':
       return <ListsScreen memory={memory.lists} onPlay={onPlay} onOpenDetail={onOpenDetail} />;
     case 'search':
@@ -213,6 +223,7 @@ export function ShellScreen({
   const signOut = useSignOut();
   const tv = useTVCapabilities();
   const missing = useMissingPages(!!tv, memory.tab);
+  const unread = useUnreadCount(!missing.includes('notifications'));
   const [channel, setChannel] = useState<TVChannel>();
   if (!tv && channel) setChannel(undefined);
   const [liveRow, setLiveRow] = useState<TVHomeRow>();
@@ -403,6 +414,7 @@ export function ShellScreen({
               group={menu.group}
               left={menu.left}
               entries={entriesOf(menu.group, missing)}
+              unread={unread}
               first={memory.lastEntry(menu.group, entriesOf(menu.group, missing))}
               onPick={openEntry}
               onClose={() => setMenu(null)}

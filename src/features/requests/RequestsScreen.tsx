@@ -1,16 +1,11 @@
 import { memo, useCallback, useMemo, useState } from 'react';
-import {
-  FocusGroup,
-  getCurrentFocusKey,
-  isInside,
-  setFocus,
-  stackArrows,
-  useKeyFocusWithin,
-} from '../../app/nav';
+import { FocusGroup, getCurrentFocusKey, isInside, setFocus, stackArrows } from '../../app/nav';
 import { useRefreshNotice } from '../../app/notice';
 import { LoadError } from '../../app/shell/LoadError';
 import { useContentBack } from '../../app/shell/ShellBack';
-import { useBarAway, useContentAway } from '../../app/shell/ShellBar';
+import { useBarAway } from '../../app/shell/ShellBar';
+import { useViews } from '../../app/shell/useViews';
+import { ViewsHead } from '../../app/shell/ViewsHead';
 import { Button } from '../../app/ui';
 import { useT, type MessageKey } from '../../i18n';
 import { useSectionTitle } from '../../i18n/sectionTitle';
@@ -66,21 +61,9 @@ export interface RequestsScreenProps extends RequestCardHandlers {
 export function RequestsScreen({ memory, ...handlers }: RequestsScreenProps) {
   const t = useT();
   const barred = useRequestAccess() === 'own';
-  const [chosen, setView] = useState(memory.view);
+  const { view: chosen, show, atHead, toHead, viewFocusWithin } = useViews(memory);
   const view = barred ? 'yours' : chosen;
   const [explaining, setExplaining] = useState(false);
-  const [atHead, setAtHead] = useState(memory.atHead);
-  const show = (next: RequestView) => {
-    memory.show(next);
-    setView(next);
-  };
-  const standAtHead = (head: boolean) => {
-    memory.standAtHead(head);
-    setAtHead(head);
-  };
-  const focusWithin = useKeyFocusWithin((within) => {
-    if (within) standAtHead(false);
-  });
   useContentBack(() => {
     if (explaining) {
       setExplaining(false);
@@ -90,7 +73,7 @@ export function RequestsScreen({ memory, ...handlers }: RequestsScreenProps) {
     void setFocus(VIEWS_KEY);
     return true;
   });
-  const place = { ...handlers, atHead, memory: memory.places[view] };
+  const place = { ...handlers, atHead, memory: memory.placeIn(view) };
   return (
     <FocusGroup
       focusKey="requests"
@@ -98,7 +81,7 @@ export function RequestsScreen({ memory, ...handlers }: RequestsScreenProps) {
       saveLastFocusedChild
       preferredChildFocusKey={barred ? BODY_KEY : HEAD_KEY}
       onArrow={stackArrows([HEAD_KEY, BODY_KEY])}
-      className="for-you requests"
+      className="for-you list-page"
       data-testid="requests"
     >
       <RequestsHead
@@ -106,7 +89,7 @@ export function RequestsScreen({ memory, ...handlers }: RequestsScreenProps) {
         view={view}
         onView={show}
         onExplain={() => setExplaining(true)}
-        onFocused={() => standAtHead(true)}
+        onFocused={toHead}
       />
       <FocusGroup
         focusKey={BODY_KEY}
@@ -114,7 +97,7 @@ export function RequestsScreen({ memory, ...handlers }: RequestsScreenProps) {
         saveLastFocusedChild
         // The view can have nothing to focus (it is loading): the heading keeps it.
         onFocusSelf={() => void setFocus(HEAD_KEY)}
-        onFocusWithin={focusWithin}
+        onFocusWithin={viewFocusWithin}
       >
         {view === 'discover' ? (
           <Discover {...place} />
@@ -178,40 +161,31 @@ function RequestsHead({
     yours: count > 0 ? t('requests.view.yoursCount', { count }) : t('requests.view.yours'),
   };
   return (
-    <header className="for-you-head" data-away={useContentAway()}>
-      <div className="for-you-intro">
-        <div className="for-you-title">
-          <h1>{t('shell.tab.requests')}</h1>
-          <FocusGroup
-            focusKey={HEAD_KEY}
-            enterable
-            saveLastFocusedChild={false}
-            preferredChildFocusKey={barred ? undefined : VIEWS_KEY}
-            className="requests-head"
-          >
-            {view === 'yours' ? (
-              <Button focusKey="requests-meanings" onFocused={onFocused} onClick={onExplain}>
-                {t('requests.meanings')}
-              </Button>
-            ) : null}
-            {barred ? null : (
-              <PillRow
-                focusKey={VIEWS_KEY}
-                keyPrefix={VIEW_KEY_PREFIX}
-                label={t('requests.views')}
-                items={REQUEST_VIEWS.map((id) => ({ id, label: labels[id] }))}
-                selected={view}
-                onPick={(id) => onView(id as RequestView)}
-                onFocused={onFocused}
-                className="lib-switch"
-                testId="requests-views"
-              />
-            )}
-          </FocusGroup>
-        </div>
-        <p>{t(barred ? 'requests.barred.lead' : LEADS[view])}</p>
-      </div>
-    </header>
+    <ViewsHead
+      title={t('shell.tab.requests')}
+      lead={t(barred ? 'requests.barred.lead' : LEADS[view])}
+      focusKey={HEAD_KEY}
+      first={barred ? undefined : VIEWS_KEY}
+    >
+      {view === 'yours' ? (
+        <Button focusKey="requests-meanings" onFocused={onFocused} onClick={onExplain}>
+          {t('requests.meanings')}
+        </Button>
+      ) : null}
+      {barred ? null : (
+        <PillRow
+          focusKey={VIEWS_KEY}
+          keyPrefix={VIEW_KEY_PREFIX}
+          label={t('requests.views')}
+          items={REQUEST_VIEWS.map((id) => ({ id, label: labels[id] }))}
+          selected={view}
+          onPick={(id) => onView(id as RequestView)}
+          onFocused={onFocused}
+          className="lib-switch"
+          testId="requests-views"
+        />
+      )}
+    </ViewsHead>
   );
 }
 

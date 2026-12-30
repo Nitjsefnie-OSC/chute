@@ -64,7 +64,7 @@ export function seasonsThere({ state, season_progress }: MyRequest, t: Translate
 }
 
 /** The day of a moment on this TV; the year only when it is not the one of `now`. */
-function dayText(iso: string, now: number, lang: Language, format: DateFormat): string {
+export function dayText(iso: string, now: number, lang: Language, format: DateFormat): string {
   const date = today(new Date(iso));
   const thisYear = date.year === new Date(now).getFullYear();
   return formatCalendarDate(date, thisYear ? 'short' : 'medium', lang, format);

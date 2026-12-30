@@ -15,6 +15,7 @@ import { libraryArea, type LibraryOptions } from './fake/library.ts';
 import { listsArea, type ListOptions } from './fake/lists.ts';
 import { liveArea, type LiveOptions } from './fake/live.ts';
 import { mediaArea } from './fake/media.ts';
+import { notificationsArea, type NotificationOptions } from './fake/notifications.ts';
 import { peopleArea, type PeopleOptions } from './fake/people.ts';
 import { playbackArea, type PlaybackOptions } from './fake/playback.ts';
 import { recommendationsArea } from './fake/recommendations.ts';
@@ -68,6 +69,7 @@ export interface FakeOptions
     LibraryOptions,
     ListOptions,
     LiveOptions,
+    NotificationOptions,
     PeopleOptions,
     PlaybackOptions,
     RequestOptions,
@@ -102,6 +104,7 @@ const AREAS: Area[] = [
   libraryArea,
   listsArea,
   liveArea,
+  notificationsArea,
   playbackArea,
   recommendationsArea,
   requestsArea,

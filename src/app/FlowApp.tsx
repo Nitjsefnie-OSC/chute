@@ -50,7 +50,7 @@ import { NoticeProvider, QuietNotices } from './notice';
 import { ServerRegistry } from './servers';
 import { ShellMemory, ShellScreen } from './shell';
 import { SiloProvider, useSilo } from './SiloContext';
-import { watchCatalog } from './watchCatalog';
+import { watchProfile } from './watchProfile';
 
 /** One entry of the screen stack. */
 type FlowScreen =
@@ -195,13 +195,13 @@ function SignedOutWatcher({ session, onEnd }: { session: Session | null; onEnd: 
 }
 
 /** A saved profile or a proof from device approval can precede the viewer's choice. */
-function CatalogWatcher() {
+function ProfileWatcher() {
   const silo = useSilo();
   const queryClient = useQueryClient();
   const { current } = useNavigator<FlowScreen>();
   const active = !['add', 'servers', 'signIn', 'password', 'profiles'].includes(current.name);
   useEffect(() => {
-    if (active) return watchCatalog(silo, queryClient);
+    if (active) return watchProfile(silo, queryClient);
   }, [active, silo, queryClient]);
   return null;
 }
@@ -639,7 +639,7 @@ export function FlowApp({
           <SignedOutWatcher session={session} onEnd={clearOffer} />
           <ProfileLockedWatcher session={session} onLocked={clearOffer} />
           <RelaunchWatcher onTitle={openLaunchedTitle} />
-          {session ? <CatalogWatcher /> : null}
+          {session ? <ProfileWatcher /> : null}
         </Navigator>
       </SiloProvider>
     </NoticeProvider>

@@ -16,6 +16,7 @@ import deLibrary from './de/library.json';
 import deLists from './de/lists.json';
 import deLive from './de/live.json';
 import deMedia from './de/media.json';
+import deNotifications from './de/notifications.json';
 import dePassword from './de/password.json';
 import dePerson from './de/person.json';
 import dePin from './de/pin.json';
@@ -51,6 +52,7 @@ import enLibrary from './en/library.json';
 import enLists from './en/lists.json';
 import enLive from './en/live.json';
 import enMedia from './en/media.json';
+import enNotifications from './en/notifications.json';
 import enPassword from './en/password.json';
 import enPerson from './en/person.json';
 import enPin from './en/pin.json';
@@ -94,6 +96,7 @@ export const de = {
   ...deLists,
   ...deLive,
   ...deMedia,
+  ...deNotifications,
   ...dePassword,
   ...dePerson,
   ...dePin,
@@ -132,6 +135,7 @@ export const en = {
   ...enLists,
   ...enLive,
   ...enMedia,
+  ...enNotifications,
   ...enPassword,
   ...enPerson,
   ...enPin,

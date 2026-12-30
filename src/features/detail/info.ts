@@ -425,7 +425,10 @@ export const episodeShort = (number: number, t: Translate) =>
  * "S01E03" (German "S01F03"), or "S01E02–E03" for a file that holds several: the code in front of
  * an episode's title.
  */
-export function episodeCode(episode: Episode, t: Translate): string {
+export function episodeCode(
+  episode: Pick<Episode, 'season_number' | 'episode_number' | 'episode_number_end'>,
+  t: Translate,
+): string {
   const code = t('detail.episodeCode', {
     season: pad2(episode.season_number),
     episode: pad2(episode.episode_number),

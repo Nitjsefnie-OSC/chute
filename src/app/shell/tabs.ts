@@ -1,9 +1,19 @@
-import { CalendarDays, Clock, Heart, List, Send, Sparkles, type LucideIcon } from 'lucide-react';
+import {
+  Bell,
+  CalendarDays,
+  Clock,
+  Heart,
+  List,
+  Send,
+  Sparkles,
+  type LucideIcon,
+} from 'lucide-react';
 import type { MessageKey } from '../../i18n';
 import { CalendarMemory } from '../../features/calendar/calendarMemory';
 import { LibraryMemory } from '../../features/library/libraryMemory';
 import { LIST_LABELS, PERSONAL_LISTS, type PersonalList } from '../../features/lists/lists';
 import { ListsMemory } from '../../features/lists/listsMemory';
+import { NotificationsMemory } from '../../features/notifications/notificationsMemory';
 import { RequestsMemory } from '../../features/requests/requestsMemory';
 import { SearchMemory } from '../../features/search/searchMemory';
 import { WatchTonightMemory } from '../../features/watchTonight/watchTonightMemory';
@@ -18,6 +28,7 @@ export type TabId =
   | 'forYou'
   | 'requests'
   | 'calendar'
+  | 'notifications'
   | 'yourStuff'
   | 'search';
 
@@ -43,6 +54,7 @@ const GROUPS: Record<GroupId, readonly GroupEntry[]> = {
     { page: 'forYou', label: 'shell.tab.forYou', icon: Sparkles },
     { page: 'requests', label: 'shell.tab.requests', icon: Send },
     { page: 'calendar', label: 'shell.tab.calendar', icon: CalendarDays },
+    { page: 'notifications', label: 'shell.tab.notifications', icon: Bell },
   ],
   yourStuff: PERSONAL_LISTS.map((list) => ({
     page: 'yourStuff',
@@ -108,6 +120,7 @@ export class ShellMemory {
   readonly requests = new RequestsMemory();
   /** The week, day and focused cards of the Calendar. */
   readonly calendar = new CalendarMemory();
+  private inbox = new NotificationsMemory();
   /** The library, sub-view, Browse choices and focus of the Movies and Series tabs. */
   readonly library = new LibraryMemory();
   /** The shown list, the sorts, types and focused cards of the viewer's own lists. */
@@ -120,10 +133,20 @@ export class ShellMemory {
   readonly grids = new FocusIndexMemory();
 
   selectTab(tab: TabId): void {
-    if (tab !== this.tab) this.lists.endVisit();
+    if (tab !== this.tab) {
+      this.lists.endVisit();
+      // What is new stands at the top, so the page starts anew there.
+      this.inbox = new NotificationsMemory();
+      delete this.focus.notifications;
+    }
     this.tab = tab;
     const group = groupOf(tab);
     if (group) this.lastPages[group] = tab;
+  }
+
+  /** The filter, the place and the unfolded series of the Notifications, for one stay on the page. */
+  get notifications(): NotificationsMemory {
+    return this.inbox;
   }
 
   /** The entry a group's menu opens on: the one that was shown last, else the first. */

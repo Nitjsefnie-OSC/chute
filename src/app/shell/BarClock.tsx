@@ -1,9 +1,7 @@
-import { useEffect, useState } from 'react';
 import { useProfileSetting } from '../../features/settings/profileSettings';
 import { useLanguage } from '../../i18n';
 import { formatWallClock } from '../../i18n/clock';
-
-const MINUTE = 60_000;
+import { useMinute } from '../useMinute';
 
 /**
  * The time of day in the top bar, in the profile's time format. A component of its own, so that the
@@ -13,14 +11,7 @@ const MINUTE = 60_000;
 export function BarClock() {
   const lang = useLanguage();
   const format = useProfileSetting('ui.time_format').value;
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    // Always read from the clock, never counted on: a timer that was held back in the background
-    // still shows the right time, and the next one is due at a full minute again.
-    const nextMinute = (Math.floor(now.getTime() / MINUTE) + 1) * MINUTE;
-    const id = setTimeout(() => setNow(new Date()), nextMinute - Date.now());
-    return () => clearTimeout(id);
-  }, [now]);
+  const now = useMinute();
   return (
     <time
       className="topbar-clock"

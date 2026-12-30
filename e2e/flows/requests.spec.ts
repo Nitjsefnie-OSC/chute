@@ -162,7 +162,7 @@ test('Requests, Yours: the list by groups, a title and back, one request withdra
   const focused = page.locator(':focus');
   const notice = page.getByTestId('notice');
   const view = (name: string) => page.getByRole('tab', { name, exact: true });
-  const groups = page.getByTestId('request-group');
+  const groups = page.getByTestId('line-group');
   const row = (title: string) =>
     page.getByTestId('my-request').getByRole('button', { name: title });
   const press = (key: string) => page.keyboard.press(key);
@@ -347,7 +347,7 @@ test('Requests of a barred profile: its own list alone, which stays when the las
 
   await openRequests(page, origin);
   await expect(page.getByText(/^Dieses Profil kann nichts anfragen\./)).toBeVisible();
-  await expect(page.getByTestId('request-group')).toHaveText([
+  await expect(page.getByTestId('line-group')).toHaveText([
     'Handlungsbedarf 1',
     'Unterwegs 1',
     'In der Mediathek 1',
@@ -433,7 +433,7 @@ test('Requests, a long list: every step shows its row whole and moves the others
     const empty = (window.empty = new Set());
     const look = (now) => {
       const seen = new Map();
-      for (const [index, item] of document.querySelectorAll('.request-item').entries()) {
+      for (const [index, item] of document.querySelectorAll('.line-item').entries()) {
         const { top, bottom } = item.getBoundingClientRect();
         if (bottom <= 0 || top >= innerHeight) continue;
         seen.set(item, top);
