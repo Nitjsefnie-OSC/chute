@@ -222,7 +222,7 @@ describe('the end screen', () => {
     expect(osd).toHaveAttribute('data-visible', 'true');
     at(5370);
     expect(endScreen()).not.toBeNull();
-    expect(screen.getByTestId('player-end-series')).toHaveTextContent('A Show');
+    expect(screen.getByTestId('player-end-episode')).toHaveTextContent('A Show');
     expect(screen.getByTestId('player-end-code')).toHaveTextContent('S1:E2');
     expect(screen.getByTestId('player-end-title')).toHaveTextContent('Episode 1.2');
     expect(screen.getByTestId('player-end-waits')).toHaveTextContent(
@@ -350,7 +350,7 @@ describe('the end screen', () => {
         .map((c) => c.textContent),
     ).toEqual(['Other Show']);
     await waitFor(() => expect(screen.getByTestId('player-end-play')).toHaveFocus());
-    await pressKey(KEY.down);
+    await pressKey(KEY.left);
     await pressKey(KEY.down);
     await waitFor(() =>
       expect(within(row).getByRole('button', { name: /Other Show/ })).toHaveFocus(),

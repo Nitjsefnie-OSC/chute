@@ -25,7 +25,7 @@ export interface ShufflePlay {
 const NOWHERE: readonly ScopeRequest['kind'][] = [];
 
 /** The width of the end screen's picture, in CSS px (`.player-end-still`). */
-const PICTURE_WIDTH = 640;
+const PICTURE_WIDTH = 736;
 
 /** An episode's still comes as its poster, a movie shows its backdrop. */
 const imageQuery = () => ({
@@ -229,7 +229,7 @@ function nextTitle(
   return {
     contentId: item.content_id,
     title: item.title,
-    heading: headingOf(item),
+    series: item.series_title,
     episode: episode
       ? {
           seasonNumber: item.season_number ?? 0,

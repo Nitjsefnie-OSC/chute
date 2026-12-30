@@ -248,7 +248,7 @@ for (const native of [true, false]) {
       const [a, b, c] = boxes('.detail-ratings li');
       const [menu, nextMenu] = boxes('.player-btn');
       const [tools, action] = boxes('.library-tools, .library-shuffle');
-      // The labels may wrap at large text, but the two buttons must share the 640 px column.
+      // The two buttons share the column's width in large text too.
       const root = body.ownerDocument.documentElement.style;
       const scale = root.getPropertyValue('--text-scale');
       root.setProperty('--text-scale', '1.25');
@@ -295,7 +295,7 @@ for (const native of [true, false]) {
       mood: 24,
       tonight: 14,
       shuffle: 10,
-      pair: [0, 24],
+      pair: [0, 16],
     });
 
     // Make two pills fit exactly in 1724 px, and two chips and one badge in 800 px.

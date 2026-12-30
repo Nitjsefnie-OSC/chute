@@ -85,16 +85,12 @@ export async function expectAudit(page: Page, screen: Screen, knownGaps: KnownGa
 
 /** Walks down the screen from where the focus is; at every stop the focus is on screen and all text is whole and lies free. */
 async function expectTextFits(page: Page, label: string) {
-  // The end screen has no layout of its own for a low window: its column is too wide and too high there
-  // in every text size.
-  const gap = page.viewportSize()!.height < 1080 ? / of player-end$/ : null;
   const focused = () =>
     page.evaluate<string | null>(`document.activeElement?.getAttribute('data-focus-key') ?? null`);
   for (let last: string | null = null, at = await focused(); at !== last; at = await focused()) {
     await page.waitForTimeout(400);
     await expect(page.locator(':focus')).toBeInViewport();
-    const faults = (await textFaults(page)).filter((fault) => !gap?.test(fault));
-    expect(faults, `${label}: text with the focus on ${at}`).toEqual([]);
+    expect(await textFaults(page), `${label}: text with the focus on ${at}`).toEqual([]);
     last = at;
     await page.keyboard.press('ArrowDown');
   }

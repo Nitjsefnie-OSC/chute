@@ -746,8 +746,7 @@ test('player: the end screen comes 30 s before the end, counts down after it and
   const end = page.getByTestId('player-end');
   await expect(end).toBeVisible();
   await expect(end.getByText('Als Nächstes', { exact: true })).toBeVisible();
-  await expect(page.getByTestId('player-end-series')).toHaveText('A Show');
-  await expect(page.getByTestId('player-end-code')).toHaveText('S1:F2');
+  await expect(page.getByTestId('player-end-episode')).toHaveText('A ShowS1:F2');
   await expect(page.getByTestId('player-end-title')).toContainText(
     'The Long Night of the Patrol Car',
   );
@@ -759,17 +758,16 @@ test('player: the end screen comes 30 s before the end, counts down after it and
   const covered = (await end.boundingBox())!;
   expect([covered.x, covered.y, covered.width, covered.height]).toEqual([0, 0, 1920, 1080]);
 
-  // The layout of the web's wide end screen inside the safe area: the finishing episode plays in a
-  // mini player on the left, one column of 640 px sits right of it, and nothing leaves 54..1026.
-  // This is the tallest case: a title of two lines, an overview of two, the German note wrapped
-  // under the button, and cards of three lines.
+  // The finishing episode plays in a mini player on the left with the On Deck row under it, the next
+  // one stands in a column of 736 px on the right, level with it, and nothing leaves 54..1026. This is
+  // the tallest case: a title of two lines, an overview of three and cards of three lines.
   const boxOf = async (locator: Locator) => {
     const box = (await locator.boundingBox())!;
     return [box.x, box.y, box.width, box.height].map(Math.round);
   };
-  expect(await boxOf(page.locator('.player-video'))).toEqual([96, 306, 832, 468]);
+  expect(await boxOf(page.locator('.player-video'))).toEqual([96, 168, 832, 468]);
   const mini = page.getByTestId('player-end-mini');
-  expect(await boxOf(mini)).toEqual([96, 306, 832, 468]);
+  expect(await boxOf(mini)).toEqual([96, 168, 832, 468]);
   const caption = mini.getByText('Läuft noch · OK zum Zurückkehren');
   await expect(caption).toBeVisible();
   // Chromium 79 can centre the caption and its gradient over the credits instead of along the bottom.
@@ -779,21 +777,12 @@ test('player: the end screen comes 30 s before the end, counts down after it and
       return { left, right, bottom };
     });
   expect(await bottomEdge(caption)).toEqual(await bottomEdge(mini));
-  const column = await boxOf(page.locator('.player-end-column'));
-  expect(column[0]).toBeGreaterThanOrEqual(1024);
-  expect(column[0]).toBe(1024);
-  expect(column[2]).toBe(640);
-  // The still is as wide as the column, 16:9 cropped to a capped height.
-  const still = await boxOf(page.getByTestId('player-end-still'));
-  expect(still[0]).toBe(1024);
-  expect(still[2]).toBe(640);
-  expect(still[3]).toBe(270);
-  // The title wraps to two lines at most, and the German note wraps under the button.
-  expect((await boxOf(page.getByTestId('player-end-title')))[3]).toBeLessThanOrEqual(64);
-  const playBox = await boxOf(page.getByTestId('player-end-play'));
-  const noteBox = await boxOf(page.getByTestId('player-end-waits'));
-  expect(noteBox[1]!).toBeGreaterThanOrEqual(playBox[1]! + playBox[3]!);
-  expect(noteBox[3]!).toBeGreaterThanOrEqual(28);
+  expect(await boxOf(page.getByTestId('player-end-still'))).toEqual([1024, 168, 736, 272]);
+  // The title wraps to two lines at most.
+  expect((await boxOf(page.getByTestId('player-end-title')))[3]).toBeLessThanOrEqual(80);
+  const autoPlay = page.getByTestId('player-end-autoplay');
+  const switchBox = await boxOf(autoPlay);
+  expect(switchBox[1]! + switchBox[3]!).toBeLessThanOrEqual(1026);
   // With the focus the button turns white and gets its ring; without it, it stays light (below).
   const playBackground = () =>
     page.evaluate(
@@ -815,52 +804,43 @@ test('player: the end screen comes 30 s before the end, counts down after it and
   expect(progressReads).toHaveLength(1);
   expect(progressReads[0]!.search).toContain('status=in_progress');
   expect(progressReads[0]!.search).toContain('limit=20');
-  // Three whole cards lie inside the column, the fourth waits outside it (the arrow keys bring it).
-  for (let i = 0; i < 3; i += 1) {
-    const card = await boxOf(cards.nth(i));
-    expect(card[0]!).toBeGreaterThanOrEqual(1024);
-    expect(card[0]! + card[2]!).toBeLessThanOrEqual(1024 + 640);
-  }
-  expect((await boxOf(cards.nth(3)))[0]!).toBeGreaterThanOrEqual(1024 + 640);
-  expect((await boxOf(cards.first()))[2]).toBe(204);
+  // Three whole cards are as wide as the mini player; the fourth waits (the arrow keys bring it).
+  const places = await Promise.all([0, 1, 2].map((i) => boxOf(cards.nth(i))));
+  expect(places.map(([x, , width]) => [x, width])).toEqual([
+    [96, 264],
+    [380, 264],
+    [664, 264],
+  ]);
   await expect(ondeck.getByTestId('card-badge')).toHaveCount(0);
   await expect(ondeck.locator('.watch-status')).toHaveCount(0);
   await expect(ondeck.getByTestId('card-progress').first()).toBeVisible();
-  const heading = page.locator('.player-end-heading');
-  const top = (await boxOf(heading))[1]!;
-  expect(top).toBeGreaterThanOrEqual(54);
-  // The last thing in the column is the On Deck row's captions: the bottom of each card's last
-  // line is inside the row's visible box and inside the safe area, nothing is cut.
+  expect((await boxOf(page.locator('.player-end-heading')))[1]!).toBeGreaterThanOrEqual(54);
+  // The bottom of each card's last line is inside the row's visible box and inside the safe area.
   const rowBox = await boxOf(ondeck.locator('.row-strip'));
   const rowBottom = rowBox[1]! + rowBox[3]!;
-  // The whole column: from the heading down to the last card caption, inside the safe area.
   expect(rowBottom).toBeLessThanOrEqual(1026);
   const lines = ondeck.locator('.card-caption > :last-child');
   expect(await lines.count()).toBeGreaterThan(0);
-  for (let i = 0; i < (await lines.count()); i += 1) {
-    const line = await boxOf(lines.nth(i));
-    expect(line[1]! + line[3]!).toBeLessThanOrEqual(rowBottom);
-    expect(line[1]! + line[3]!).toBeLessThanOrEqual(1026);
+  for (const line of await lines.all()) {
+    const [, y, , height] = await boxOf(line);
+    expect(y! + height!).toBeLessThanOrEqual(rowBottom);
   }
-  // The row is as tall as its captions need: the card's art is 115 px, not the wide card's 177.
-  expect((await boxOf(ondeck.locator('.card-art').first()))[3]).toBe(115);
   expect(await page.evaluate('document.documentElement.scrollHeight > window.innerHeight')).toBe(
     false,
   );
 
-  // Down reaches the switch, Down again the On Deck row ("Laufend"), Up returns.
+  // Down reaches the switch, Left the mini player and Down from there the On Deck row ("Laufend").
   await page.keyboard.press('ArrowDown');
-  await expect(page.getByTestId('player-end-autoplay')).toBeFocused();
-  await expect(page.getByTestId('player-end-autoplay')).toHaveAttribute('aria-checked', 'true');
+  await expect(autoPlay).toBeFocused();
+  await expect(autoPlay).toHaveAttribute('aria-checked', 'true');
   expect(await playBackground()).toBe('rgb(245, 243, 239)');
+  await page.keyboard.press('ArrowLeft');
+  await expect(mini).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(page.getByTestId('player-end-ondeck')).toBeVisible();
-  await expect(page.getByTestId('player-end-ondeck').getByText('Laufend')).toBeVisible();
-  await expect(page.getByTestId('player-end-ondeck').locator('[data-focus-key]:focus')).toHaveCount(
-    1,
-  );
-  // The pointer's arrows stand beside the column, clear of a focused card, and the way from the card
-  // to its arrow never loses it.
+  await expect(ondeck.getByText('Laufend')).toBeVisible();
+  await expect(cards.first()).toBeFocused();
+  // The pointer's arrows stand beside the row, clear of a focused card and of the right column, and
+  // the way from the card to its arrow never loses it.
   const reach = async (card: Locator, arrow: Locator) => {
     await card.hover();
     await expect(card).toBeFocused();
@@ -870,6 +850,7 @@ test('player: the end screen comes 30 s before the end, counts down after it and
     const side = Math.sign(box.x - art.x);
     const gap = side > 0 ? box.x - art.x - art.width : art.x - box.x - box.width;
     expect(gap).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(1024);
     for (let x = art.x + art.width / 2; Math.abs(x - box.x - box.width / 2) > 5; x += side * 5) {
       await page.mouse.move(x, box.y + box.height / 2);
       expect(await arrow.locator('svg').isVisible(), `at ${x}`).toBe(true);
@@ -878,14 +859,15 @@ test('player: the end screen comes 30 s before the end, counts down after it and
   const on = ondeck.getByTestId('page-on');
   await reach(cards.nth(2), on);
   await on.click();
-  await expect.poll(async () => (await boxOf(cards.nth(3)))[0]).toBe(1024 + 2 * (204 + 14));
+  await expect.poll(async () => (await boxOf(cards.nth(3)))[0]).toBe(664);
   await expect(on.locator('svg')).toBeHidden();
   // One click too many plays nothing (the starts are counted below) and takes no focus.
   await on.click();
   await expect(cards.nth(2)).toBeFocused();
   await reach(cards.nth(1), ondeck.getByTestId('page-back'));
   await page.keyboard.press('ArrowUp');
-  await page.keyboard.press('ArrowUp');
+  await expect(mini).toBeFocused();
+  await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('button', { name: 'Nächste Folge abspielen' })).toBeFocused();
   // Still waiting for the end: nothing starts by itself.
   await page.waitForTimeout(1500);
@@ -921,8 +903,9 @@ test('player: the end screen comes 30 s before the end, counts down after it and
   await expect(mini).toBeDisabled();
   await expect(page.locator('.player')).toHaveAttribute('data-end', 'ended');
 
-  // The countdown runs and the next episode starts by itself.
+  // The countdown takes the note's place, so nothing moves, and the next episode starts by itself.
   await expect(page.getByTestId('player-end-startsin')).toContainText('Startet in');
+  expect(await boxOf(autoPlay)).toEqual(switchBox);
   await expect.poll(() => starts().length, { timeout: 20_000 }).toBe(2);
   await expect(page.getByTestId('player-detail')).toContainText('EPISODE 1.2');
 
@@ -932,7 +915,7 @@ test('player: the end screen comes 30 s before the end, counts down after it and
   await expect(page.getByTestId('player-end-finished')).toBeVisible();
   await expect(page.getByText('Du hast A Show beendet')).toBeVisible();
   await expect(page.getByTestId('player-end-hint')).toHaveText(
-    'Es sind keine weiteren Folgen verfügbar. Wähle unten etwas anderes aus „Laufend“.',
+    'Es sind keine weiteren Folgen verfügbar. Wähle etwas anderes aus „Laufend“.',
   );
   await expect(page.getByTestId('player-end-back')).toBeFocused();
   await page.keyboard.press('Enter');

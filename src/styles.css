@@ -507,19 +507,27 @@ html:not([data-high-contrast='true'])
   object-fit: contain;
 }
 
-/* The end screen shrinks the picture into its mini player (EndScreen draws the frame and the
-   caption over it). Plain top, left, width and height, no transform: the TV's video plane gets a
-   plain rectangle, and the size changes at once. 96 px safe margin, 306 px = the safe area's
-   centre (540) less half the height; 832 x 468 is 16:9. */
-.player[data-end] .player-video {
+/* The end screen shrinks the picture into its mini player, and EndScreen draws the frame and the
+   caption over it. Plain top, left, width and height, no transform: the TV's video plane gets a
+   plain rectangle, and the size changes at once. 832 x 468 is 16:9. */
+.player[data-end] .player-video,
+.player-end-mini {
   position: absolute;
-  top: 306px;
-  left: 96px;
+  top: var(--end-top);
+  left: var(--safe-x);
   width: 832px;
-  height: 468px;
+  height: var(--end-mini-height);
   border-radius: 16px;
   /* Its own layer for the fade at the stream's end. */
   will-change: opacity;
+}
+
+/* A low window draws the whole end screen smaller. */
+@media (max-height: 800px) {
+  .player[data-end] .player-video,
+  .player-end {
+    zoom: 0.6667;
+  }
 }
 
 .player[data-end='ended'] .player-video {
@@ -1480,10 +1488,10 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   }
 }
 
-/* The end screen, like the web's on a wide screen: the finishing episode in a mini player on the
-   left (the player's own video, moved by `.player[data-end]` above; the opaque backdrop is
-   `.player-end-backdrop`) and one column of 640 px on the right, from x = 1024 (96 + 832 + 96). This layer has no background of its own: nothing semi-transparent is drawn over a
-   full-size video. */
+/* The end screen: on the left the finishing episode in a mini player (the player's own video, moved
+   by `.player[data-end]` above; the opaque backdrop is `.player-end-backdrop`) with the On Deck row
+   under it, on the right, from x = 1024 (96 + 832 + 96), the next title. This layer has no
+   background of its own: nothing semi-transparent is drawn over a full-size video. */
 .player-end {
   position: fixed;
   inset: 0;
@@ -1501,12 +1509,6 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
 /* The frame and the caption over the mini player's picture; the button is the focus target. The
    ring is a shadow, so it follows the radius, and it never scales. */
 .player-end-mini {
-  position: absolute;
-  top: 306px;
-  left: 96px;
-  box-sizing: border-box;
-  width: 832px;
-  height: 468px;
   padding: 0;
   font: inherit;
   color: var(--text);
@@ -1514,14 +1516,12 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   cursor: pointer;
   background: transparent;
   border: 0;
-  border-radius: 16px;
   outline: none;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
   /* Fades with the picture when the stream ends; then it leaves the pointer too. */
   transition:
     opacity var(--end-transition),
     visibility 0s linear var(--end-time);
-  will-change: opacity;
 }
 
 .player-end-mini:focus {
@@ -1548,22 +1548,28 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   border-radius: 0 0 16px 16px;
 }
 
-/* The column: top to bottom the kicker, the next episode, Play now, the switch and the On Deck row,
-   centred in the safe area (54 px top and bottom). */
+/* The column: top to bottom the next title, Play now, what happens by itself and the switch. */
 .player-end-column {
-  --end-column-width: 640px;
   position: absolute;
-  top: var(--safe-y);
+  top: var(--end-top);
   bottom: var(--safe-y);
   left: 1024px;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  width: var(--end-column-width);
+  width: 736px;
+}
+
+/* What the column is about, above its top edge, so the still starts level with the mini player
+   whatever stands here. It ends before the Close button. */
+.player-end-kicker {
+  position: absolute;
+  right: 40px;
+  bottom: calc(100% + 12px);
+  left: 0;
 }
 
 .player-end-heading {
-  margin: 0 0 4px;
+  margin: 0;
   font-size: var(--fs-small);
   font-weight: var(--fw-semibold);
   line-height: calc(28px * var(--text-scale));
@@ -1572,14 +1578,13 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   letter-spacing: 0.18em;
 }
 
-/* What the shuffle draws from: a pill over the kicker. */
+/* What the shuffle draws from: a pill over the heading. */
 .player-end-chip {
   display: flex;
-  flex: none;
   gap: 10px;
   align-items: center;
-  align-self: flex-start;
   box-sizing: border-box;
+  width: fit-content;
   max-width: 100%;
   height: calc(40px * var(--text-scale));
   padding: 0 18px;
@@ -1624,17 +1629,13 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   display: contents;
 }
 
-/* The still, as wide as the column and cropped to 270 px, as the web caps it: the largest height
-   at which the tallest column (a title of two lines, an overview of two, the note under the
-   button, cards of three lines) ends at the safe area's bottom edge, 1026 px. The picture covers
-   the box. A shuffle has more lines and buttons, and its picture shrinks by what they need. */
+/* The still, as wide as the column and cropped, as the web caps it; the picture covers the box. It
+   gives up what larger text and a shuffle's message need below it. */
 .player-end-still {
   position: relative;
-  flex: 0 1 270px;
+  flex: 0 1 272px;
   width: 100%;
-  /* The picture gives up what larger text needs below it. */
-  min-height: calc(675px - 540px * var(--text-scale));
-  margin-bottom: 8px;
+  margin-bottom: 28px;
   overflow: hidden;
   background: var(--surface-raised);
   border-radius: var(--radius-card);
@@ -1655,38 +1656,39 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   display: flex;
   flex: none;
   flex-direction: column;
-  gap: 4px;
-  justify-content: center;
-  min-width: 0;
+  gap: 12px;
 }
 
-.player-end-series {
-  margin: 0;
-  font-size: var(--fs-body);
-  font-weight: var(--fw-semibold);
-  line-height: calc(36px * var(--text-scale));
-}
-
-/* The code, a drawn dot and the title, which wraps to two lines at most. */
+/* The series, a drawn dot and the code; a long series name gives way to the code. */
 .player-end-episode {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   margin: 0;
   font-size: var(--fs-card-title);
   line-height: calc(32px * var(--text-scale));
+  color: var(--text-secondary);
+}
+
+.player-end-series {
+  overflow: hidden;
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .player-end-code {
   flex: none;
   font-weight: var(--fw-medium);
-  color: var(--text-secondary);
 }
 
 .player-end-title {
   display: -webkit-box;
-  min-width: 0;
+  margin: 0;
   overflow: hidden;
+  font-size: calc(32px * var(--text-scale));
   font-weight: var(--fw-bold);
+  line-height: calc(40px * var(--text-scale));
   color: #ffffff;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1704,11 +1706,6 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   border-radius: 50%;
 }
 
-.player-end-episode .player-end-dot {
-  margin-top: calc(14px * var(--text-scale));
-  color: var(--text-secondary);
-}
-
 .player-end-meta {
   margin: 0;
   font-size: var(--fs-small);
@@ -1720,33 +1717,40 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   display: -webkit-box;
   margin: 0;
   overflow: hidden;
-  font-size: var(--fs-small);
-  line-height: calc(27px * var(--text-scale));
+  font-size: var(--fs-meta);
+  line-height: calc(32px * var(--text-scale));
   color: var(--text-secondary);
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
 }
 
+/* The loading block's lines: the series, the title, the facts and the overview. */
 .player-end-ghost {
-  height: calc(40px * var(--text-scale));
+  width: 420px;
+  height: calc(32px * var(--text-scale));
   background: var(--surface-raised);
   border-radius: 12px;
 }
 
-.player-end-ghost:first-child {
-  width: 420px;
+.player-end-ghost:nth-child(2) {
+  width: 100%;
+  height: calc(40px * var(--text-scale));
 }
 
-/* The button and the note or countdown in one row that wraps: beside the button when there is
-   room, under it when there is not. */
+.player-end-ghost:nth-child(3) {
+  height: calc(26px * var(--text-scale));
+}
+
+.player-end-ghost:nth-child(4) {
+  width: 100%;
+  height: calc(96px * var(--text-scale));
+}
+
 .player-end-actions {
-  --end-action-gap: 24px;
   display: flex;
   flex: none;
-  flex-wrap: wrap;
-  gap: 12px var(--end-action-gap);
-  align-items: center;
-  margin-top: 8px;
+  gap: 16px;
+  margin-top: 28px;
 }
 
 .player-end-play {
@@ -1781,27 +1785,12 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   color: #0e0e11;
 }
 
-/* A shuffle has two buttons in a row, which share the column's width: all are set smaller, and in
-   larger text a name that does not fit takes two lines. */
-.player-end-options[data-pair='true'] .player-end-switch {
-  flex-shrink: 1;
-  font-size: var(--fs-card-title);
-  line-height: 1;
-  text-align: left;
-}
-
+/* A shuffle has two buttons in the row, which share the column's width: both are set smaller. */
 .player-end-actions[data-pair='true'] .player-end-play {
   gap: 10px;
   --flex-gap: after svg;
-  /* Share the column in larger text: the margin fallback makes the row one gap wider. */
-  max-width: max(
-    calc((var(--end-column-width) - var(--end-action-gap)) / 2),
-    calc((1.125 - var(--text-scale)) * 100000px)
-  );
   padding: 0 24px;
   font-size: var(--fs-card-title);
-  line-height: 1;
-  text-align: left;
 }
 
 .player-end-problem {
@@ -1812,18 +1801,27 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   color: var(--danger);
 }
 
-/* The switch, and Stop shuffling beside it. */
+/* A line of its own that stays when it is empty: the note becomes the countdown, and goes with
+   auto-play, without moving what is under it. As high as the ring. */
+.player-end-status {
+  flex: none;
+  height: 40px;
+  margin-top: 12px;
+}
+
+/* The switch, and Stop shuffling beside it. The targets are higher than what they show. */
 .player-end-options {
   display: flex;
   flex: none;
   justify-content: space-between;
+  margin-top: 12px;
 }
 
 .player-end-countdown {
   display: flex;
   gap: 16px;
   align-items: center;
-  min-width: 0;
+  height: 100%;
 }
 
 .player-end-note {
@@ -1869,7 +1867,7 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   padding: 0 28px;
   margin: 0 0 0 -28px;
   font: inherit;
-  font-size: var(--fs-body);
+  font-size: var(--fs-card-title);
   font-weight: var(--fw-semibold);
   color: var(--text-secondary);
   cursor: pointer;
@@ -1943,21 +1941,20 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
 }
 
 .player-end-finished .player-end-play {
-  margin: 20px 0 16px;
+  margin-top: 16px;
 }
 
-/* The On Deck row in the column: its strip clips at its own edges, and its arrows stand beside it. It
-   starts 12 px left of the column and its first card 12 px inside (ROW_INSET in EndScreen.tsx), so
-   the focused card's scale and ring are not clipped at either side: 12 + 3 x 204 + 2 x 14 + 12 =
-   664. The cards are 204 x 115 (ROW_CARDS), three in view. The title is a small label. */
+/* The On Deck row under the mini player: its strip clips at its own edges, and its arrows stand
+   beside it, the right one between the two columns. It starts 12 px left of the mini player and its
+   first card 12 px inside (ROW_INSET in EndScreen.tsx), so the focused card's scale is not clipped
+   at either side: 12 + 3 x 264 + 2 x 20 + 12 = 856. The cards are 264 x 149 (ROW_CARDS), three in
+   view. The title is a small label. */
 .player-end-row {
-  flex: none;
-  width: 664px;
-  /* The row's own height is for a 48 px title and ends in ROW_SPACING of space for the page below
-     it: 16 + 10 px (the 16 of text, so scaled) that the column, with its 32 px title, does not
-     need. */
-  margin: 0 0 calc(-10px - 16px * var(--text-scale)) -12px;
-  --arrow-out: 80px;
+  position: absolute;
+  top: calc(var(--end-top) + var(--end-mini-height) + 36px);
+  left: calc(var(--safe-x) - 12px);
+  width: 856px;
+  --arrow-out: 84px;
 }
 
 .player-end-row .row-strip {
@@ -1968,7 +1965,7 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   padding-right: 12px;
 }
 
-/* A label of 32 px instead of the row's 48, which the column's height cannot spare. */
+/* A label of 32 px instead of the row's 48, which the height under the mini player cannot spare. */
 .player-end-row .row-title {
   height: calc(32px * var(--text-scale));
   line-height: calc(32px * var(--text-scale));
@@ -1980,11 +1977,11 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
 }
 
 .player-end-row .card-landscape {
-  width: 204px;
+  width: 264px;
 }
 
 .player-end-row .card-landscape .card-art {
-  height: 115px;
+  height: 149px;
 }
 
 /* Three lines of 20 px. */

@@ -188,11 +188,11 @@ screenTest(
     await expect(page.getByTestId('player-end-waits')).toBeVisible();
     // The third pick has the tallest texts.
     const pick = page.getByTestId('player-end-pick');
-    const title = page.getByTestId('player-end-series');
+    const title = page.getByTestId('player-end-title');
     await activate(page, pick);
     await expect(title).toHaveText('Second Title');
     await activate(page, pick);
-    await expect(title).toHaveText('A Show');
+    await expect(title).toContainText('The Long Night');
     await page.getByTestId('player-end-play').focus();
   },
 );

@@ -149,7 +149,7 @@
   "player.upNext.finishedSeries": "You've finished {series}",
   "player.upNext.endOfPlayback": "End of playback",
   "player.upNext.noMoreEpisodes": "No more episodes available.",
-  "player.upNext.noMoreEpisodesPick": "There are no more episodes available. Pick something else from On Deck below.",
+  "player.upNext.noMoreEpisodesPick": "There are no more episodes available. Pick something else from On Deck.",
   "player.upNext.noPreview": "No preview",
   "player.upNext.stillPlaying": "Still playing · Press OK to return",
   "player.shuffle.start": "Shuffle",

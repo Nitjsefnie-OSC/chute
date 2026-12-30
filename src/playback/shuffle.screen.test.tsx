@@ -1,6 +1,6 @@
 // A shuffle on the real PlayerScreen: when its end screen comes, what each button asks the server,
 // and what the viewer sees of the answers.
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Session } from '../api/session';
@@ -108,7 +108,7 @@ const play = () => screen.getByTestId('player-end-play');
 const pick = () => screen.getByTestId('player-end-pick');
 const seconds = (ms: number) => act(() => void vi.advanceTimersByTime(ms * 1000));
 const shows = (title: string) =>
-  waitFor(() => expect(screen.getByTestId('player-end-series')).toHaveTextContent(title));
+  waitFor(() => expect(within(card()!).getByText(title)).toBeInTheDocument());
 /** The card is up with this title and its first button has the focus. */
 async function offers(title: string) {
   await shows(title);
@@ -161,7 +161,8 @@ describe('the end screen of a shuffle', () => {
     expect(screen.queryByRole('button', { name: 'Episodes', hidden: true })).toBeNull();
     at(5380);
     await offers('Other Show');
-    expect(screen.getByTestId('player-end-episode')).toHaveTextContent('S2:E5Pilot');
+    expect(screen.getByTestId('player-end-episode')).toHaveTextContent('Other ShowS2:E5');
+    expect(screen.getByTestId('player-end-title')).toHaveTextContent('Pilot');
     expect(screen.getByTestId('player-end-still').querySelector('img')).toHaveAttribute(
       'src',
       expect.stringContaining('/img/still-x5.png'),
@@ -185,9 +186,8 @@ describe('the end screen of a shuffle', () => {
     const { at } = await mount({ shuffle: shuffleOf(film('m1'), match) });
     at(5380);
     await offers('NBA');
-    expect(screen.getByTestId('player-end-episode')).toHaveTextContent(
-      'Nov 20, 2026Bulls at Wizards',
-    );
+    expect(screen.getByTestId('player-end-episode')).toHaveTextContent('NBANov 20, 2026');
+    expect(screen.getByTestId('player-end-title')).toHaveTextContent('Bulls at Wizards');
     expect(screen.getByTestId('player-end-meta')).toHaveTextContent(/^45m$/);
   });
 
@@ -263,7 +263,7 @@ describe('Play Next Up in a shuffle', () => {
     seconds(10);
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't continue the shuffle.");
     expect(screen.queryByTestId('player-end-countdown')).toBeNull();
-    expect(screen.getByTestId('player-end-series')).toHaveTextContent('Film m2');
+    expect(screen.getByTestId('player-end-title')).toHaveTextContent('Film m2');
     seconds(60);
     expect(shuffles.asked).toEqual(['GET sh1', 'POST sh1/advance m1']);
     shuffles.failing = null;
@@ -311,7 +311,7 @@ describe('Pick Another', () => {
     shuffles.failing = 500;
     fireEvent.click(pick());
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't pick another.");
-    expect(screen.getByTestId('player-end-series')).toHaveTextContent('Film m2');
+    expect(screen.getByTestId('player-end-title')).toHaveTextContent('Film m2');
     shuffles.failing = null;
     fireEvent.click(pick());
     await shows('Film m3');

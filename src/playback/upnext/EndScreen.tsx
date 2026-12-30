@@ -8,7 +8,6 @@ import {
   isInside,
   moveFocusTo,
   setFocus,
-  stackArrows,
   useBackHandler,
   type ArrowDirection,
 } from '../../app/nav';
@@ -20,7 +19,6 @@ import {
   LandscapeCard,
   Row,
   RowSkeleton,
-  cardFocusKey,
   rowFocusKey,
   useArtUrl,
   useEpisodeNaming,
@@ -31,7 +29,7 @@ import {
 import { useProfileSettingWriter } from '../../features/settings/profileSettingWriter';
 import { useProfileSettings } from '../../features/settings/profileSettings';
 import { episodeLine, episodeMetaParts } from './episodeLine';
-import type { NextSource, NextTitle } from './nextSource';
+import type { NextSource } from './nextSource';
 import { isStillWatchingGated } from './stillWatching';
 import { useCountdown } from './useCountdown';
 import { useOnDeck } from './useOnDeck';
@@ -49,21 +47,20 @@ export const END_MINI_KEY = 'player-end-mini';
 const END_SCREEN_KEY = 'player-end';
 const ON_DECK_ROW = 'player-end-ondeck';
 /**
- * The row sits in a column that clips at its right edge. Its first card starts this far inside the
- * clip, so the focused card's scale and ring are not cut off; the style sheet shifts the row left
- * by the same amount.
+ * The row's strip clips at both ends. Its first card starts this far inside the clip, so the focused
+ * card's scale is not cut off; the style sheet shifts the row left by the same amount.
  */
 const ROW_INSET = 12;
 /**
- * Three cards of 204 px with 14 px between them fill the column's 640 px (the row has ROW_INSET of
- * room on both sides); src/styles.css draws the same numbers.
+ * Three cards of 264 px with 20 px between them are as wide as the mini player above them, 832 px
+ * (the row has ROW_INSET of room on both sides); src/styles.css draws the same numbers.
  */
 const ROW_CARDS = {
-  width: 204,
-  height: 115,
+  width: 264,
+  height: 149,
   captionOffset: 14,
   captionHeight: 78,
-  gap: 14,
+  gap: 20,
 };
 const ROW_VISIBLE_CARDS = 3;
 
@@ -91,14 +88,14 @@ interface Props {
 }
 
 /**
- * The post-roll screen, like the web's "Up next" page on a wide screen: from the moment the
- * profile's "Show Next Up" names (or the end of the stream), a column with the next title, Play
- * now with its countdown, the auto-play switch and the On Deck row, and beside it the finishing
- * title in a mini player (the picture itself, which the player shrinks; this screen only frames
- * it and takes its focus). The countdown runs only after the stream has ended, and only with
- * auto-play on and the still-watching gate open; moving the focus
- * does not stop it. What comes next is the source's: the series' next episode, or a shuffle's pick,
- * which adds Pick Another and Stop shuffling.
+ * The post-roll screen, like the web's "Up next" page on a wide screen, from the moment the
+ * profile's "Show Next Up" names (or the end of the stream): on the left the finishing title in a
+ * mini player (the picture itself, which the player shrinks; this screen only frames it and takes
+ * its focus) with the On Deck row under it, on the right the next title, Play now with its
+ * countdown and the auto-play switch. The countdown runs only after the stream has ended, and only
+ * with auto-play on and the still-watching gate open; moving the focus does not stop it. What comes
+ * next is the source's: the series' next episode, or a shuffle's pick, which adds Pick Another and
+ * Stop shuffling.
  */
 export function EndScreen(props: Props) {
   const { seriesId, source, ended, onPlayNext, onPlayItem, onReturn, onClose } = props;
@@ -158,40 +155,36 @@ export function EndScreen(props: Props) {
     if (ended && primary !== null && getCurrentFocusKey() === END_MINI_KEY) void setFocus(primary);
   }, [ended, primary]);
 
-  // The rows of buttons, each from left to right.
+  // The right column's rows of controls, each from left to right.
   const offersShuffle = hasNext && shuffle !== undefined;
   const rows = [
+    [END_CLOSE_KEY],
     [...(primary === null ? [] : [primary]), ...(offersShuffle ? [END_PICK_KEY] : [])],
     [
       ...(hasNext && autoPlay.known ? [END_AUTOPLAY_KEY] : []),
       ...(offersShuffle ? [END_STOP_KEY] : []),
     ],
   ].filter((row) => row.length > 0);
-  const stops = [
-    END_CLOSE_KEY,
-    ...rows.map((row) => row[0]!),
-    ...(onDeck.items.length > 0 ? [rowFocusKey(ON_DECK_ROW)] : []),
-  ];
 
-  // Left from the column goes to the mini player (from the first button of a row and from the first
-  // On Deck card), Right goes back. Up and Down have nowhere to go from it.
-  const firstDeck = onDeck.items[0];
-  const firstDeckKey =
-    firstDeck === undefined ? null : cardFocusKey(ON_DECK_ROW, contentId(firstDeck));
-  const stack = stackArrows(stops);
+  // Every press is decided here, but for Left and Right between two cards. In the left column Up on
+  // the mini player and Down on a card name the place the focus is in, and it stays. A press towards
+  // the On Deck row is dropped when there is none.
+  const mini = ended ? null : END_MINI_KEY;
+  const deck = rowFocusKey(ON_DECK_ROW);
   const arrows = (direction: ArrowDirection, fromKey: string) => {
-    if (fromKey === END_MINI_KEY) {
-      if (direction === 'right' && primary !== null) moveFocusTo(primary);
-      return true;
-    }
-    const row = rows.find((keys) => keys.includes(fromKey));
-    if (direction === 'left' || direction === 'right') {
-      const beside = row?.[row.indexOf(fromKey) + (direction === 'left' ? -1 : 1)];
-      if (beside !== undefined) return moveFocusTo(beside);
-      const toMini = direction === 'left' && (row !== undefined || fromKey === firstDeckKey);
-      return toMini && moveFocusTo(END_MINI_KEY);
-    }
-    return stack(direction, row?.[0] ?? fromKey);
+    const at = rows.findIndex((keys) => keys.includes(fromKey));
+    const row = rows[at];
+    const column = row?.indexOf(fromKey) ?? 0;
+    const target = row
+      ? {
+          up: rows[at - 1]?.[0],
+          down: rows[at + 1]?.[0],
+          left: row[column - 1] ?? mini ?? deck,
+          right: row[column + 1],
+        }
+      : { up: mini, down: deck, left: null, right: primary };
+    const to = target[direction];
+    return to ? moveFocusTo(to) : true;
   };
 
   const heading =
@@ -199,6 +192,8 @@ export function EndScreen(props: Props) {
       ? t('player.upNext.headingFinished')
       : t(shuffle ? 'player.shuffle.heading' : 'player.upNext.heading');
   const meta = next ? episodeMetaParts(next, lang, values['ui.date_format'], t, nameEpisode) : [];
+  const episode = next?.episode ? episodeLine(next.episode, next, t, nameEpisode) : null;
+  const title = episode ? episode.title : next?.title;
 
   return (
     <SelfFocusing>
@@ -220,6 +215,20 @@ export function EndScreen(props: Props) {
           >
             <span className="player-end-mini-caption">{t('player.upNext.stillPlaying')}</span>
           </Focusable>
+          {onDeck.items.length > 0 ? (
+            <CardPrefsProvider>
+              <OnDeckRow items={onDeck.items} onPlayItem={onPlayItem} />
+            </CardPrefsProvider>
+          ) : onDeck.pending ? (
+            <div className="player-end-row">
+              <RowSkeleton
+                shape="landscape"
+                metrics={ROW_CARDS}
+                inset={ROW_INSET}
+                visibleCards={ROW_VISIBLE_CARDS}
+              />
+            </div>
+          ) : null}
           <Focusable
             focusKey={END_CLOSE_KEY}
             className="player-end-close"
@@ -230,17 +239,20 @@ export function EndScreen(props: Props) {
             <X size={36} aria-hidden="true" />
           </Focusable>
           <div className="player-end-column">
-            {shuffle ? (
-              <p className="player-end-chip" data-testid="player-end-chip">
-                <Shuffle size={24} aria-hidden="true" />
-                <span>{t('player.shuffle.scope', { scope: shuffle.scopeTitle })}</span>
-              </p>
-            ) : null}
-            <p className="player-end-heading">{heading}</p>
+            <div className="player-end-kicker">
+              {shuffle ? (
+                <p className="player-end-chip" data-testid="player-end-chip">
+                  <Shuffle size={24} aria-hidden="true" />
+                  <span>{t('player.shuffle.scope', { scope: shuffle.scopeTitle })}</span>
+                </p>
+              ) : null}
+              <p className="player-end-heading">{heading}</p>
+            </div>
             {!settled ? (
               <div className="player-end-next" role="status" data-testid="player-end-loading">
                 <div className="player-end-still" aria-hidden="true" />
                 <div className="player-end-info" aria-hidden="true">
+                  <div className="player-end-ghost" />
                   <div className="player-end-ghost" />
                   <div className="player-end-ghost" />
                   <div className="player-end-ghost" />
@@ -262,12 +274,24 @@ export function EndScreen(props: Props) {
                     )}
                   </div>
                   <div className="player-end-info">
-                    {next.heading ? (
-                      <p className="player-end-series" data-testid="player-end-series">
-                        {next.heading}
+                    {episode ? (
+                      <p className="player-end-episode" data-testid="player-end-episode">
+                        {next.series ? (
+                          <>
+                            <span className="player-end-series">{next.series}</span>
+                            <span className="player-end-dot" aria-hidden="true" />
+                          </>
+                        ) : null}
+                        <span className="player-end-code" data-testid="player-end-code">
+                          {episode.code}
+                        </span>
                       </p>
                     ) : null}
-                    {next.episode ? <EpisodeName episode={next.episode} next={next} /> : null}
+                    {title ? (
+                      <p className="player-end-title" data-testid="player-end-title">
+                        {title}
+                      </p>
+                    ) : null}
                     {meta.length > 0 ? (
                       <p className="player-end-meta" data-testid="player-end-meta">
                         {meta.map((part, index) => (
@@ -308,17 +332,19 @@ export function EndScreen(props: Props) {
                       {t('player.shuffle.pickAnother')}
                     </Focusable>
                   ) : null}
-                  {armed ? (
-                    // Another next title starts another count.
-                    <Countdown key={next.contentId} ended={ended} onDone={() => onPlayNext(true)} />
-                  ) : null}
                 </div>
                 {shuffle?.problem ? (
                   <p className="player-end-problem" role="alert">
                     {shuffle.problem}
                   </p>
                 ) : null}
-                <div className="player-end-options" data-pair={offersShuffle}>
+                <div className="player-end-status">
+                  {armed ? (
+                    // Another next title starts another count.
+                    <Countdown key={next.contentId} ended={ended} onDone={() => onPlayNext(true)} />
+                  ) : null}
+                </div>
+                <div className="player-end-options">
                   {autoPlay.known ? (
                     <Focusable
                       focusKey={END_AUTOPLAY_KEY}
@@ -348,7 +374,7 @@ export function EndScreen(props: Props) {
               </>
             ) : (
               <div className="player-end-finished" data-testid="player-end-finished">
-                <p className="player-end-series">
+                <p className="player-end-title">
                   {finished
                     ? t('player.upNext.finishedSeries', { series: finished })
                     : t('player.upNext.endOfPlayback')}
@@ -370,20 +396,6 @@ export function EndScreen(props: Props) {
                 </Focusable>
               </div>
             )}
-            {onDeck.items.length > 0 ? (
-              <CardPrefsProvider>
-                <OnDeckRow items={onDeck.items} onPlayItem={onPlayItem} />
-              </CardPrefsProvider>
-            ) : onDeck.pending ? (
-              <div className="player-end-row">
-                <RowSkeleton
-                  shape="landscape"
-                  metrics={ROW_CARDS}
-                  inset={ROW_INSET}
-                  visibleCards={ROW_VISIBLE_CARDS}
-                />
-              </div>
-            ) : null}
           </div>
         </FocusGroup>
       </div>
@@ -429,33 +441,6 @@ function OnDeckRow({
         inset={ROW_INSET}
       />
     </div>
-  );
-}
-
-/** The next episode's name: the code, dimmed, a dot, and the title in bold; the code alone without a title. */
-function EpisodeName({
-  episode,
-  next,
-}: {
-  episode: NonNullable<NextTitle['episode']>;
-  next: NextTitle;
-}) {
-  const t = useT();
-  const { code, title } = episodeLine(episode, next, t, useEpisodeNaming());
-  return (
-    <p className="player-end-episode" data-testid="player-end-episode">
-      <span className="player-end-code" data-testid="player-end-code">
-        {code}
-      </span>
-      {title ? (
-        <>
-          <span className="player-end-dot" aria-hidden="true" />
-          <span className="player-end-title" data-testid="player-end-title">
-            {title}
-          </span>
-        </>
-      ) : null}
-    </p>
   );
 }
 
