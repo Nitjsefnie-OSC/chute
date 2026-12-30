@@ -66,10 +66,11 @@ It works with any Silo server (API v2): you enter the server's address on the TV
 | **Movies and Series** | recommended rows, collections, and a browse grid with sort, filters (genre, decade, content rating, watch state) and a letter rail |
 | **Detail pages** | laid out like Silo's web app: title art, ratings, quality badges, season and episode pages of their own, cast and crew, similar titles, box sets, and person pages with filmography; mark watched, favourite, rate and add to the watchlist; pick the version, audio and subtitles before playing |
 | **Search** | results while you type: box sets, people, movies, series and episodes; the keyboard has ä, ö, ü and ß |
+| **Live TV** | a guide to your server's TV channels: what runs now and what comes next, along a time line or channel by channel, with a search, filters and favourites; watching a channel is still to come |
 | **Your Stuff** | your favourites, your watchlist and your history, picked in the menu of one tab, with the web app's sorts and its type filter; the sort of the favourites and of the watchlist is saved for your profile, as in the web app |
 | **Card actions** | hold OK on a title's card for its menu: play or resume at once, play from the beginning, mark watched, favourite, watchlist, not interested, and take a title out of Continue Watching, Next Up or a list, with Undo where the web app has it; under the Magic Remote's pointer a card shows a play disc |
 | **Playback** | Silo's playback protocol v3: direct play, and HLS remux and transcode through hls.js; resume and start over, with an optional rewind on resume |
-| **The player** | the layout of Silo's web player: a scrubber with buffer, trickplay previews, chapters and coloured intro, recap and credits; skips by your profile's steps; skip intro, recap and credits; previous and next episode; audio and subtitle menus that remember your pick per series or movie, with a subtitle delay; a quality menu that respects your bitrate limit; an Info panel; subtitles in your profile's appearance, set in the web app's dialog with a live preview |
+| **The player** | the layout of Silo's web player: a scrubber with buffer, trickplay previews, chapters and coloured intro, recap and credits; skips by your profile's steps; skip intro, recap and credits; previous and next episode; audio and subtitle menus that remember your pick per series or movie, with a subtitle delay; a quality menu that respects your bitrate limit; an Info panel; while it is paused, what you are watching, with the description and the cast; subtitles in your profile's appearance, set in the web app's dialog with a live preview |
 | **Up Next** | an end screen with the episode still playing in a mini player, the next episode and what you are watching elsewhere; your profile's "Show Next Up" decides when it comes, and auto-play whether the next episode starts by itself |
 | **Extras** | Trailers & More (a YouTube trailer shows its still from YouTube, the one picture the app loads from outside your server, and opens in the TV's YouTube app), theme music, spoiler protection for unwatched episodes, AI translation of descriptions, each when your profile and server turn it on |
 | **Settings like the web app** | your profile's settings on the TV, in the web app's sections: playback (quality, a maximum bitrate, lower quality when buffering, skipping intros, recaps and credits, Next Up and auto-play, the jump intervals), languages and subtitles, appearance (title art, theme music, spoilers, badges, date and time), Home and the libraries shown, and a connection speed test; a change applies to the profile on all devices, as in the web app |
@@ -77,7 +78,8 @@ It works with any Silo server (API v2): you enter the server's address on the TV
 | **Made for the remote** | arrows, OK and Back everywhere, the Magic Remote pointer and wheel, and focus that comes back to where you were; a top bar with the time of day that steps aside while you browse; a start screen from the first moment, and pages you have seen open again at once |
 | **Your server's look** | its name, logo, sign-in background and accent colour |
 | **German and English** | following the TV's language, or the language set for the profile |
-| **Careful with your sign-in** | the access token stays in memory, the sign-in is stored encrypted on the TV, and HLS and subtitles send the token in a header instead of the URL |
+| **Careful with your sign-in** | the access token stays in memory, the sign-in is stored encrypted on the TV, HLS and subtitles send the token in a header instead of the URL, and the app tells you when the address you enter is not encrypted |
+| **When something goes wrong** | a QR code that opens the report form on your phone with the app's version and your TV filled in, and a list of the last unexpected errors; neither holds a title, a server address or a token |
 
 ## Screenshots
 
@@ -122,7 +124,7 @@ Before 1.0 and in active development. It can be used every day for movies and se
 | Player: direct play, HLS, subtitles, skips, Up Next, HDR10 and Dolby Vision | ✅ released |
 | Your profile's settings | 🟨 most of them; the rest is listed in [#154](https://github.com/Thazzr/chute/issues/154) |
 | Requests, Watch Party, notifications, music and audiobooks | ⬜ planned |
-| Live TV | 🟨 the guide is in `main`, from a contributor; watching a channel comes next ([#92](https://github.com/Thazzr/chute/issues/92)) |
+| Live TV | 🟨 the guide, from a contributor; watching a channel comes next ([#92](https://github.com/Thazzr/chute/issues/92)) |
 | [Awesome App Store](https://tolgakurtuluss.github.io/awesome-webos/#io.github.thazzr.chute), a community store for LG TVs | ✅ listed since 2026-12-30 |
 | LG Content Store | ⬜ the goal, not submitted yet |
 | Samsung TVs (Tizen) | ⬜ a first draft, not run on a TV yet |
