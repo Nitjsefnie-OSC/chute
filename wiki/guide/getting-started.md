@@ -47,6 +47,8 @@ The first screen is **Connect to a server**.
 
 ![The Connect to a server screen with the Server address field and the Connect button](/img/connect-to-server.webp)
 
+If the address starts with `http://`, a line below the field says that the connection is not encrypted: anyone listening on the network can see your sign-in and what you watch. You can connect all the same. If your server offers HTTPS, use its `https://` address.
+
 If the address is wrong, the app tells you why:
 
 | Message | What it means |

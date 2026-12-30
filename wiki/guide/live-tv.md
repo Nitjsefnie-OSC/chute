@@ -8,7 +8,7 @@ order: 8
 The **Live** tab shows what is on the TV channels your server offers: what runs now and what comes next.
 
 ::: info The guide comes first
-You can look up what is on, but not watch a channel yet ([issue #92](https://github.com/Thazzr/chute/issues/92)). The tab comes with version 0.14; the [nightly build](../contribute/nightly.md) has it already.
+You can look up what is on, but not watch a channel yet ([issue #92](https://github.com/Thazzr/chute/issues/92)).
 :::
 
 The tab shows only when your server offers TV channels and your profile may see them. The server's owner sets the channels up in Silo's web app; Chute itself takes no playlist and no stream address.

@@ -7,6 +7,61 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 generated automatically from the commit messages with [git-cliff](https://git-cliff.org) –
 **do not edit it by hand**.
 
+## [0.14.0] - 2026-12-30
+
+### Added
+
+- **live**: Add the profile-gated TV guide
+- **settings**: Report a problem with a QR code, and read the error log on the TV
+- **detail**: Show which episodes a file with several of them holds
+- **cards**: Draw the pictures chosen for badges
+- **webos**: Show glass behind the top bar on the LG C1
+- **player**: A pause shows what you are watching
+- **catalog**: Update artwork while a title is on screen
+- **server**: Say that a plain HTTP address is not encrypted
+
+### Changed
+
+- **lists**: A red run names why a write failed
+- **lists**: Whatever a test holds back is answered when it is over
+- **wiki**: New pictures of the top bar, taken on Silo's demo server
+- The Live TV guide
+- **platform**: Let webOS decide when native audio can omit TrueHD
+- **settings**: The dialogs of the rows share one wrapper
+- **roadmap**: The state after the round of 2026-12-29
+- **roadmap**: The pause view, the badge pictures on the TV, and requests with notifications
+- **roadmap**: The app walked on webOS 6 by a contributor
+- **roadmap**: The pause view is in, and how seasons outside the view get in reach
+- **platform**: Only a C1 is taken to leave out a leading TrueHD track
+- **api**: The specification of 2026-12-29, with requests, notifications and missing episodes
+- **roadmap**: Arrows for the pointer on every row of cards, and a question to LG
+- **nav**: Give the buttons of the walk their sizes before they are measured
+- **api**: Generate the Silo event capability and ticket operations
+- **rules**: The glass behind the top bar is also drawn on the LG C1
+- **roadmap**: A new poster shows while the viewer looks at it
+- **readme**: A badge for the listing on Awesome webOS
+- **nav**: A menu closed without a pick is forgotten
+- **api**: Generate the operation for the collections of a title
+- **install**: Chute is in its first app store, the Awesome App Store
+
+### Fixed
+
+- **live**: Keep guide navigation on the same channel
+- **live**: Simplify guide window focus handoff
+- **live**: The focused cell of the guide keeps its size
+- **player**: Pointer movement right after Back no longer brings the bar back
+- **playback**: Map AC-3 tracks when the LG C1 omits leading TrueHD
+- **settings**: The report names the webOS version, with the firmware in brackets
+- **detail**: Give the count of episodes on a card a line of its own
+- **live**: The guide keeps its rows on the time scale, its buttons bright and its labels on one line
+- **player**: The later episode of a double file is named by its own number
+- **nav**: Return to the card after leaving the player quickly
+- **library**: Keep rows and carousels visible when a refresh fails
+- **playback**: Tell the server the version of webOS, not of the firmware
+- **player**: The episode list opened again quickly shows the right season
+- **app**: Back lands on the button whose menu opened the screen
+- **catalog**: Let artwork refreshes finish during library scans
+
 ## [0.13.0] - 2026-12-29
 
 ### Added
