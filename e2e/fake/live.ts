@@ -141,6 +141,11 @@ export const liveArea: Area = ({ live }) => {
           } satisfies TV['TVHomeRowList']);
         case 'GET /api/v2/tv/on-now':
           return send(200, params.has('group') ? { ...now, items: now.items.slice(1) } : now);
+        case 'GET /api/v2/tv/channels':
+          return send(200, {
+            items: now.items.map(({ channel }) => channel),
+            lineup_revision: now.lineup_revision,
+          } satisfies TV['TVChannelList']);
         case 'GET /api/v2/tv/guide':
           return send(200, {
             ...lineup(Date.parse(params.get('start')!)).guide,
