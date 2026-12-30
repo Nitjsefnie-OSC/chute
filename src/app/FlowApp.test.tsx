@@ -1617,6 +1617,28 @@ describe('FlowApp several servers', () => {
     expect(session.get()?.profileId).toBe('p1');
   });
 
+  it.each([
+    ['Settings', 'settings-screen'],
+    ['Switch server', 'server-list'],
+  ])('Back from "%s" of the avatar menu lands on the avatar', async (entry, opened) => {
+    serveData();
+    serveSettings(server);
+    signedIn(BASE_URL, 'p1');
+    flow();
+    await screen.findByRole('button', { name: /Title of/ });
+    fireEvent.click(screen.getByRole('button', { name: /Profile menu for/ }));
+    const item = await screen.findByRole('menuitem', { name: entry });
+    fireEvent.mouseMove(item);
+    await waitFor(() => expect(item).toHaveFocus());
+    fireEvent.click(item);
+    await screen.findByTestId(opened);
+    await restoreDelayPassed();
+    await pressKey(KEY.back);
+    await screen.findByRole('button', { name: /Title of/ });
+    await restoreDelayPassed();
+    expect(screen.getByRole('button', { name: /Profile menu for/ })).toHaveFocus();
+  });
+
   describe("the open profile's reads on the way over the server list", () => {
     /** OK on a server of the list, and on a profile when its picker shows. */
     async function choose(origin: string, name?: string) {
