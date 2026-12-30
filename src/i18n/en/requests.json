@@ -64,6 +64,7 @@
   "requests.download.timeLeft": "about {time} left",
   "requests.asked": "Requested {date}",
   "requests.changed": "changed {date}",
+  "requests.noEpisodes": "no episodes yet",
   "requests.reason": "Reason: {reason}",
   "requests.app": "through {app}",
   "requests.askedSeasons": "Seasons {seasons}",

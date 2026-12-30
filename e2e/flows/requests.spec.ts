@@ -324,12 +324,12 @@ test('Requests, Yours: the list by groups, a title and back, one request withdra
   await pressUntilFocused(page, 'ArrowDown', row('Quiet Machines'));
   const top = async () => (await row('Quiet Machines').boundingBox())!.y;
   // The row stands in the middle of the window.
-  await expect.poll(top).toBe(426);
-  await page.request.delete(`${origin}/api/v2/requests/own-302`);
+  await expect.poll(top).toBe(458);
+  await page.request.delete(`${origin}/api/v2/requests/own-304`);
   await page.clock.fastForward(30_000);
-  await expect(groups.first()).toHaveText('Unterwegs 3');
+  await expect(groups.nth(1)).toHaveText('Unterwegs 2');
   await expect(row('Quiet Machines')).toBeFocused();
-  expect(await top()).toBe(426);
+  expect(await top()).toBe(458);
 });
 
 test('Requests of a barred profile: its own list alone, which stays when the last one goes', async ({
@@ -412,7 +412,7 @@ test('Requests of a barred profile: its own list alone, which stays when the las
   expect(seen.filter(({ path }) => /requests\/(discover|detail)/.test(path))).toEqual([]);
 });
 
-test('Requests, a long list: every step shows its row whole and moves the others with it, also after Back', async ({
+test('Requests, a long list: every step shows its row whole and moves the others with it, none is empty, also after Back', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -430,16 +430,18 @@ test('Requests, a long list: every step shows its row whole and moves the others
     // Not the time now: the first frame can carry an earlier one.
     let then = 0;
     window.highest = Infinity;
+    const empty = (window.empty = new Set());
     const look = (now) => {
       const seen = new Map();
       for (const [index, item] of document.querySelectorAll('.request-item').entries()) {
         const { top, bottom } = item.getBoundingClientRect();
         if (bottom <= 0 || top >= innerHeight) continue;
         seen.set(item, top);
+        if (!item.querySelector('button')) empty.add(index);
         window.highest = Math.min(window.highest, index);
         const moved = Math.abs(top - (last.get(item) ?? top));
-        // The longest step is 440 px.
-        if (moved > 4.4 * (now - then) + 20) {
+        // The longest step is 314 px.
+        if (moved > 3.2 * (now - then) + 20) {
           jumps.push(item.textContent.slice(0, 20) + ': ' + moved + ' px in ' + (now - then) + ' ms');
         }
       }
@@ -486,4 +488,5 @@ test('Requests, a long list: every step shows its row whole and moves the others
   await page.evaluate('window.jumps.length = 0');
   for (let index = 57; index >= 0; index -= 1) await step('ArrowUp', index);
   expect(await jumps()).toEqual([]);
+  expect(await page.evaluate('[...window.empty]')).toEqual([]);
 });

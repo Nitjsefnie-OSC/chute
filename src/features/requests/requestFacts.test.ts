@@ -1,9 +1,10 @@
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import type { components } from '../../api/generated/schema';
 import { translate, type MessageKey } from '../../i18n';
 import type { DateFormat } from '../../i18n/dates';
 import type { Params } from '../../i18n/translate';
 import { mediaRequest } from '../../test/requestsFixtures';
+import { liveIn } from '../../test/timeZone';
 import {
   askedSeasons,
   downloadInfo,
@@ -17,6 +18,10 @@ type S = components['schemas'];
 const t = (key: MessageKey, params?: Params) => translate('en', key, params);
 const NOW = Date.parse('2026-12-20T12:00:00.000Z');
 const minutes = (from: number) => new Date(NOW + from * 60_000).toISOString();
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 it('groups the requests by what happens next, in the order the server gave them', () => {
   const states = [
@@ -88,22 +93,24 @@ it('says of a request that is there in part how much of each season is', () => {
     episodes_available,
     episodes_aired,
   });
-  const season_progress = [season(1, 9, 8), season(2, 0, 1), season(3, 2, 0)];
+  const season_progress = [season(1, 9, 8), season(2, 0, 1), season(3, 2, 0), season(4, 0, 0)];
   const state = 'partially_available';
   expect(seasonsThere(mediaRequest({ state, season_progress }), t)).toBe(
-    'Season 1: 8 of 8 episodes · Season 2: 0 of 1 episode · Season 3: 2 episodes',
+    'Season 1: 8 of 8 episodes · Season 2: 0 of 1 episode · Season 3: 2 episodes · Season 4: no episodes yet',
   );
   expect(seasonsThere(mediaRequest({ season_progress }), t)).toBe('');
 });
 
 it.each<[string, Partial<S['MediaRequest']>, format?: DateFormat]>([
-  ['Requested Dec 1', { updated_at: '2026-12-01T10:01:00.000Z' }],
-  ['Requested Dec 1 · changed Dec 3', { updated_at: '2026-12-03T10:00:00.000Z' }],
+  // Midnight in Berlin is 23:00 in UTC.
+  ['Requested Dec 1', { updated_at: '2026-12-01T22:59:00.000Z' }],
+  ['Requested Dec 1 · changed Dec 2', { updated_at: '2026-12-01T23:00:00.000Z' }],
   [
     'Requested Dec 1, 2025 · changed Dec 1 · through Kitchen Tablet',
     { created_at: '2025-12-01T10:00:00.000Z', requested_by_app: 'Kitchen Tablet' },
   ],
   ['Requested 2026-12-01', {}, 'YYYY-MM-DD'],
 ])('says "%s" of a request', (text, request, format = 'auto') => {
+  liveIn('Europe/Berlin', 1);
   expect(historyText(mediaRequest(request), NOW, { t, lang: 'en', format })).toBe(text);
 });

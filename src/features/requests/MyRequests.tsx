@@ -1,3 +1,4 @@
+import { Film, Tv } from 'lucide-react';
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FocusGroup, useFocusHeir } from '../../app/nav';
 import { useRefreshNotice } from '../../app/notice';
@@ -7,7 +8,6 @@ import { useSilo } from '../../app/SiloContext';
 import { Button } from '../../app/ui';
 import { useLanguage, useT } from '../../i18n';
 import {
-  Artwork,
   rowFocusKey,
   slotWidth,
   tmdbPicture,
@@ -36,14 +36,14 @@ import {
 import { endAction, requestStanding, type EndAction } from './standing';
 
 /** The poster's width: --request-poster in src/styles/requests.css. */
-const POSTER_WIDTH = 120;
+const POSTER_WIDTH = 80;
 /**
- * The window holds five of these rows. The active one stands in its middle, but at the list's ends, where up
- * to four others are on one side of it.
+ * The window shows up to seven of these rows. The active one stands in its middle, but at the list's ends,
+ * where the six others are on one side of it.
  */
-const REACH: RowReach = { moving: [4, 4], resting: [4, 4] };
+const REACH: RowReach = { moving: [6, 6], resting: [6, 6], most: 13 };
 /** The rows under the page's heading, which show while the switch has the focus. */
-const FIRST_ROWS = 4;
+const FIRST_ROWS = 5;
 
 interface ListRow {
   id: string;
@@ -204,32 +204,35 @@ function RequestList({
  * as near to it as the list's ends allow; the list's own padding keeps them inside the safe area. Only a
  * step to another row is animated: when the list changes above that row, the row stays where it is. A step
  * can change it too, because a row that is not drawn has the height of its strip: the slide then starts
- * from where the rows in view are.
+ * from where the rows in view are. A step over more than the window's height (from the page's heading to a
+ * place far down, or back) is not animated either: it would pass rows that are not drawn.
  */
 function useSlide(rows: readonly ListRow[], activeRow: number, away: boolean) {
   const ref = useRef<HTMLDivElement>(null);
-  const stood = useRef<{ row: HTMLElement; top: number; stands: string } | null>(null);
+  const stood = useRef<{ row: HTMLElement; top: number; stands: string; y: number } | null>(null);
   useLayoutEffect(() => {
     const list = ref.current!;
     const row = list.getElementsByClassName('request-item')[activeRow] as HTMLElement;
     const stands = `${rows[activeRow]!.id}:${away}`;
     const place = () => {
-      const before = stood.current;
-      stood.current = { row, top: row.offsetTop, stands };
-      // The list appears at its place: measuring it has given it a first one that it would slide from.
-      const moves = before !== null && before.stands !== stands;
-      const grown = moves && before.row.isConnected ? before.row.offsetTop - before.top : 0;
-      if (grown !== 0) {
-        const { m42: y } = new DOMMatrix(getComputedStyle(list).transform);
-        list.style.transition = 'none';
-        list.style.transform = `translateY(${y - grown}px)`;
-        // Read, so that the slide below starts there.
-        list.getBoundingClientRect();
-      }
       const room = window.innerHeight;
       const centred = (room - row.offsetHeight) / 2 - row.offsetTop;
       const top = Math.min(0, Math.max(room - list.offsetHeight, centred));
-      const transform = `translateY(${away ? Math.round(top - list.offsetTop) : 0}px)`;
+      const y = away ? Math.round(top - list.offsetTop) : 0;
+      const before = stood.current;
+      stood.current = { row, top: row.offsetTop, stands, y };
+      // The list appears at its place: measuring it has given it a first one that it would slide from.
+      const steps = before !== null && before.stands !== stands;
+      const grown = steps && before.row.isConnected ? before.row.offsetTop - before.top : 0;
+      const moves = steps && Math.abs(y - before.y + grown) <= room;
+      if (moves && grown !== 0) {
+        const { m42: drawn } = new DOMMatrix(getComputedStyle(list).transform);
+        list.style.transition = 'none';
+        list.style.transform = `translateY(${drawn - grown}px)`;
+        // Read, so that the slide below starts there.
+        list.getBoundingClientRect();
+      }
+      const transform = `translateY(${y}px)`;
       if (transform === list.style.transform) return;
       list.style.transition = moves ? '' : 'none';
       list.style.transform = transform;
@@ -308,12 +311,7 @@ function RequestLine({
         aria-disabled={!opens}
         onClick={opens ? () => onOpen(request) : undefined}
       >
-        <span className="request-poster">
-          <Artwork
-            src={tmdbPicture(request.poster_path, 'poster', slotWidth(POSTER_WIDTH, 1))}
-            title={request.title}
-          />
-        </span>
+        <RequestPoster request={request} />
         <RequestText request={request} now={now} />
       </Button>
       {action ? (
@@ -325,6 +323,22 @@ function RequestLine({
         />
       ) : null}
     </FocusGroup>
+  );
+}
+
+/** Without a picture an icon stands in, not the title as on a card: that stands beside it. */
+function RequestPoster({ request }: { request: MyRequest }) {
+  const src = tmdbPicture(request.poster_path, 'poster', slotWidth(POSTER_WIDTH, 1));
+  const [failed, setFailed] = useState<string | null>(null);
+  const Icon = request.media_type === 'series' ? Tv : Film;
+  return (
+    <span className="request-poster">
+      {src && src !== failed ? (
+        <img className="art-img" src={src} alt="" decoding="async" onError={() => setFailed(src)} />
+      ) : (
+        <Icon size={32} aria-hidden="true" />
+      )}
+    </span>
   );
 }
 

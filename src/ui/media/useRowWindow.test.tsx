@@ -2,7 +2,7 @@ import { act, fireEvent, renderHook } from '@testing-library/react';
 import { useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KEY } from '../../test/keys';
-import { MAX_MOUNTED_ROWS, ROW_IDLE_MS, useRowWindow } from './useRowWindow';
+import { ROW_IDLE_MS, useRowWindow } from './useRowWindow';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -78,11 +78,10 @@ describe('useRowWindow', () => {
     expect(mountedOf(view.result.current)).toEqual([4, 5, 6, 7, 8, 9]);
   });
 
-  it('never keeps more than MAX_MOUNTED_ROWS and drops the farthest rows first', () => {
+  it('never keeps more than eight rows and drops the farthest rows first', () => {
     const view = setup(0);
     for (let row = 1; row <= 5; row += 1) goTo(view, row);
     expect(mountedOf(view.result.current)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
-    expect(MAX_MOUNTED_ROWS).toBe(8);
     goTo(view, 6);
     expect(mountedOf(view.result.current)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     goTo(view, 7);
@@ -113,14 +112,14 @@ describe('useRowWindow', () => {
   });
 
   it('keeps as many rows around the focus as it is asked to, at rest never more than the maximum', () => {
-    const reach = { moving: [4, 4], resting: [4, 4] } as const;
+    const reach = { moving: [4, 4], resting: [4, 4], most: 7 } as const;
     const { result } = renderHook(() => useRowWindow(9, 10, reach));
     expect(mountedOf(result.current)).toEqual([5, 6, 7, 8, 9]);
     const inTheMiddle = renderHook(() => useRowWindow(10, COUNT, reach)).result;
     act(() => {
       vi.advanceTimersByTime(ROW_IDLE_MS);
     });
-    expect(mountedOf(inTheMiddle.current)).toEqual([7, 8, 9, 10, 11, 12, 13, 14]);
+    expect(mountedOf(inTheMiddle.current)).toEqual([7, 8, 9, 10, 11, 12, 13]);
   });
 
   it('counts only rows that exist', () => {

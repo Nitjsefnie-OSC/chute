@@ -121,9 +121,9 @@ const MANY = Array.from({ length: 60 }, (_, index): (typeof EARLIER)[number] => 
     ...(index === 0
       ? { state: 'failed', outcome: 'failed' }
       : { state: 'declined', outcome: 'declined' }),
-    // None, or some three or nine lines of it.
+    // None, or some three or nine lines of it; the last rows have none, so that many of them fit in the window.
     outcome_reason: 'There is a longer cut of it, and that one comes in spring. '.repeat(
-      [24, 0, 7][index % 3]!,
+      index < 40 ? [24, 0, 7][index % 3]! : 0,
     ),
   },
 ]);

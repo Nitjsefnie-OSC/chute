@@ -55,7 +55,9 @@ export function seasonsThere({ state, season_progress }: MyRequest, t: Translate
               watched: Math.min(there, count),
               count,
             })
-          : episodeCountText(there, t);
+          : there > 0
+            ? episodeCountText(there, t)
+            : t('requests.noEpisodes');
       return `${t('detail.season', { number })}: ${episodes}`;
     })
     .join(' · ');
@@ -74,10 +76,11 @@ export function historyText(
   now: number,
   { t, lang, format }: { t: Translate; lang: Language; format: DateFormat },
 ): string {
-  const changed = Date.parse(updated_at) - Date.parse(created_at) > 60_000;
+  const asked = dayText(created_at, now, lang, format);
+  const changed = dayText(updated_at, now, lang, format);
   return [
-    t('requests.asked', { date: dayText(created_at, now, lang, format) }),
-    changed && t('requests.changed', { date: dayText(updated_at, now, lang, format) }),
+    t('requests.asked', { date: asked }),
+    changed !== asked && t('requests.changed', { date: changed }),
     app && t('requests.app', { app }),
   ]
     .filter(Boolean)

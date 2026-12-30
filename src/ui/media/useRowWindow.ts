@@ -3,8 +3,6 @@ import { whenNavIdle } from '../../app/nav';
 
 /** No arrow key for this long: the window settles to its resting size. */
 export const ROW_IDLE_MS = 450;
-/** The most rows a window keeps mounted, however fast the focus runs. */
-export const MAX_MOUNTED_ROWS = 8;
 
 /** How many rows are kept above and below the focused one. */
 export interface RowReach {
@@ -12,8 +10,10 @@ export interface RowReach {
   moving: readonly [above: number, below: number];
   /** At rest: the next presses find them built. */
   resting: readonly [above: number, below: number];
+  /** The most rows kept mounted, however fast the focus runs. */
+  most: number;
 }
-const CARD_ROWS: RowReach = { moving: [1, 2], resting: [2, 3] };
+const CARD_ROWS: RowReach = { moving: [1, 2], resting: [2, 3], most: 8 };
 
 interface WindowState {
   focused: number;
@@ -28,13 +28,18 @@ function span(focused: number, [before, after]: RowReach['moving']): number[] {
 }
 
 /** The farthest rows go first; of two equally far, the one above (the focus mostly runs down). */
-function capped(rows: Iterable<number>, focused: number, rowCount: number): Set<number> {
+function capped(
+  rows: Iterable<number>,
+  focused: number,
+  rowCount: number,
+  most: number,
+): Set<number> {
   const existing = [...rows].filter((row) => row < rowCount);
-  if (existing.length <= MAX_MOUNTED_ROWS) return new Set(existing);
+  if (existing.length <= most) return new Set(existing);
   const byNearness = existing.sort(
     (a, b) => Math.abs(a - focused) - Math.abs(b - focused) || b - a,
   );
-  return new Set(byNearness.slice(0, MAX_MOUNTED_ROWS));
+  return new Set(byNearness.slice(0, most));
 }
 
 /** The window while the focus moves: what it holds already, and the rows around the focused one. */
@@ -45,7 +50,7 @@ function moving(
   reach: RowReach,
 ): WindowState {
   const rows = new Set([...held, ...span(focused, reach.moving)]);
-  return { focused, rowCount, rows: capped(rows, focused, rowCount) };
+  return { focused, rowCount, rows: capped(rows, focused, rowCount, reach.most) };
 }
 
 function sameRows(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
@@ -66,7 +71,7 @@ export interface RowWindow {
  * rows from 1 above to 2 below the focused one come at once and nothing is taken down (a row that is taken
  * down and built in the frames of the page's slide costs more than the memory it saves). When no
  * arrow key has been pressed for ROW_IDLE_MS the window settles to exactly 2 above to 3 below:
- * rows outside go, rows inside are built while the viewer rests. Never more than MAX_MOUNTED_ROWS.
+ * rows outside go, rows inside are built while the viewer rests. Never more than 8.
  * Rows that arrive late get their window at once too: a screen's first answer can take longer than
  * ROW_IDLE_MS, and the window that settled while there was nothing to show must not hold them back.
  */
@@ -85,7 +90,8 @@ export function useRowWindow(focusedRow: number, rowCount: number, reach = CARD_
       whenNavIdle(ROW_IDLE_MS, () => {
         // Read from the state: this wait can end after new rows were drawn and before it is cancelled.
         setState((now) => {
-          const resting = capped(span(now.focused, reach.resting), now.focused, now.rowCount);
+          const rows = span(now.focused, reach.resting);
+          const resting = capped(rows, now.focused, now.rowCount, reach.most);
           return sameRows(now.rows, resting) ? now : { ...now, rows: resting };
         });
       }),

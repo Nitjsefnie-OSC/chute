@@ -313,7 +313,7 @@ v0.5.0 (2026-12-21) was cut in the middle of this list: the first release under 
     - while something is being downloaded the list is read again every half minute
     - "What do these mean?" explains the eight states
     - a profile that is barred from requests has the entry only when it has made some, and sees only those, to look at and to withdraw
-    - ⬜ a list of a hundred requests on the TV
+    - ⬜ flat rows, so that four or more stand on the screen, on the TV, where a long list moved smoothly with the taller ones (2026-12-30)
   - ⬜ "Explore all" for a row, and the rows of studios, networks and genres
   - ⬜ titles to request below the search results
   - ⬜ the watchlist's titles that are not in the library, and the setting that requests them

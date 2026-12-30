@@ -3,6 +3,8 @@
 /* The safe area over and under the list is its own, so that sliding it to either end keeps it free. The
    part over it lies behind the page's heading while that shows. */
 .request-list {
+  /* POSTER_WIDTH in src/features/requests/MyRequests.tsx. */
+  --request-poster: 80px;
   position: relative;
   box-sizing: border-box;
   margin-top: calc(-1 * var(--safe-y));
@@ -36,7 +38,7 @@
 
 /* A row that is not mounted: as high as its poster makes it. */
 .request-strip {
-  min-height: 216px;
+  min-height: calc(var(--request-poster) * 1.5 + 32px);
 }
 
 .request-line {
@@ -55,27 +57,23 @@
   align-items: center;
   min-width: 0;
   margin: 0;
-  padding: 16px;
+  /* With the border and the poster's margin 16 px around the poster; four lines of text fit as well. */
+  padding: 9px 14px;
   text-align: left;
 }
 
 .request-poster {
-  /* POSTER_WIDTH in MyRequests.tsx. */
-  --request-poster: 120px;
-  position: relative;
+  display: flex;
   flex: none;
+  align-items: center;
+  justify-content: center;
   width: var(--request-poster);
   height: calc(var(--request-poster) * 1.5);
-  margin-right: 28px;
+  margin: 5px 28px 5px 0;
   overflow: hidden;
-  /* The stand-in's own is see-through, and the focus would shine through it. */
+  color: var(--text-secondary);
   background: var(--surface-raised);
   border-radius: var(--radius-card);
-}
-
-.request-poster .art-tile {
-  padding: 6px;
-  font-size: var(--fs-small);
 }
 
 .request-text {
