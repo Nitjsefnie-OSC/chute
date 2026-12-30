@@ -2618,12 +2618,13 @@ html {
 }
 
 .profile-tile {
+  --profile-tile-width: 232px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 20px;
-  width: 232px;
+  width: var(--profile-tile-width);
   padding: 16px 0;
   font: inherit;
   color: var(--text-secondary);
@@ -2665,7 +2666,8 @@ html {
 }
 
 .tile-name {
-  max-width: 100%;
+  /* Chromium 79 ignores a percentage limit inside a column flex button. */
+  max-width: var(--profile-tile-width);
   overflow: hidden;
   font-size: var(--fs-body);
   font-weight: var(--fw-semibold);
