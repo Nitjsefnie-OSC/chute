@@ -761,7 +761,9 @@ test('another profile finds nothing of what the last one chose, typed or stood o
   await expect(page.getByLabel('Serveradresse')).toBeFocused();
   await press('ArrowDown', 'Enter');
   await activate(named('Alex'));
-  await activate(named('Nein'));
+  await expect(named('Ja')).toBeFocused();
+  await press('ArrowRight', 'Enter');
+  await expect(page.getByTestId('launch-offer')).toHaveCount(0);
   const fresh = await lookAround(page);
 
   await activate(named('Suche'));
