@@ -768,10 +768,17 @@ test('player: the end screen comes 30 s before the end, counts down after it and
     return [box.x, box.y, box.width, box.height].map(Math.round);
   };
   expect(await boxOf(page.locator('.player-video'))).toEqual([96, 306, 832, 468]);
-  expect(await boxOf(page.getByTestId('player-end-mini'))).toEqual([96, 306, 832, 468]);
-  await expect(page.getByTestId('player-end-mini')).toContainText(
-    'Läuft noch · OK zum Zurückkehren',
-  );
+  const mini = page.getByTestId('player-end-mini');
+  expect(await boxOf(mini)).toEqual([96, 306, 832, 468]);
+  const caption = mini.getByText('Läuft noch · OK zum Zurückkehren');
+  await expect(caption).toBeVisible();
+  // Chromium 79 can centre the caption and its gradient over the credits instead of along the bottom.
+  const bottomEdge = (locator: Locator) =>
+    locator.evaluate((el) => {
+      const { left, right, bottom } = el.getBoundingClientRect();
+      return { left, right, bottom };
+    });
+  expect(await bottomEdge(caption)).toEqual(await bottomEdge(mini));
   const column = await boxOf(page.locator('.player-end-column'));
   expect(column[0]).toBeGreaterThanOrEqual(1024);
   expect(column[0]).toBe(1024);
@@ -887,11 +894,12 @@ test('player: the end screen comes 30 s before the end, counts down after it and
   // Left reaches the mini player and Right goes back; OK on it returns to the full picture, the
   // 30 s do not bring the end screen back, and the stream's end does.
   await page.keyboard.press('ArrowLeft');
-  await expect(page.getByTestId('player-end-mini')).toBeFocused();
+  await expect(mini).toBeFocused();
+  expect(await bottomEdge(caption)).toEqual(await bottomEdge(mini));
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('button', { name: 'Nächste Folge abspielen' })).toBeFocused();
   await page.keyboard.press('ArrowLeft');
-  await expect(page.getByTestId('player-end-mini')).toBeFocused();
+  await expect(mini).toBeFocused();
   // The video has no media here; its play and pause are counted. One OK is one action: the return
   // must not also toggle the playback it returns to.
   await page.evaluate(`(() => {
@@ -910,7 +918,7 @@ test('player: the end screen comes 30 s before the end, counts down after it and
   await expect(page.getByTestId('player-end')).toHaveCount(0);
   await page.evaluate('window.__endVideo()');
   await expect(page.getByTestId('player-end')).toBeVisible();
-  await expect(page.getByTestId('player-end-mini')).toBeDisabled();
+  await expect(mini).toBeDisabled();
   await expect(page.locator('.player')).toHaveAttribute('data-end', 'ended');
 
   // The countdown runs and the next episode starts by itself.
