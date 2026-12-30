@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { countText } from '../../features/notifications/wording';
 import { useT } from '../../i18n';
 import { Focusable, setFocus } from '../nav';
 import { BarMenu } from './BarMenu';
@@ -12,6 +13,7 @@ export function GroupMenu({
   group,
   left,
   entries,
+  unread,
   first,
   onPick,
   onClose,
@@ -20,6 +22,8 @@ export function GroupMenu({
   /** The left edge of the group's tab, in CSS pixels. */
   left: number;
   entries: readonly GroupEntry[];
+  /** How many notifications the profile has not read. */
+  unread: number;
   /** The entry that has the focus when the menu opens. */
   first: GroupEntry | undefined;
   onPick: (entry: GroupEntry) => void;
@@ -39,18 +43,24 @@ export function GroupMenu({
       left={left}
       onClose={onClose}
     >
-      {entries.map((entry) => (
-        <Focusable
-          key={entryKey(entry)}
-          focusKey={entryKey(entry)}
-          role="menuitem"
-          className="menu-item menu-item-icon"
-          onClick={() => onPick(entry)}
-        >
-          <entry.icon size={32} aria-hidden="true" />
-          {t(entry.label)}
-        </Focusable>
-      ))}
+      {entries.map((entry) => {
+        const count = entry.page === 'notifications' && unread > 0 ? countText(unread) : null;
+        const label = t(entry.label);
+        return (
+          <Focusable
+            key={entryKey(entry)}
+            focusKey={entryKey(entry)}
+            role="menuitem"
+            className="menu-item menu-item-icon"
+            aria-label={count ? t('notifications.menuEntry', { label, count }) : undefined}
+            onClick={() => onPick(entry)}
+          >
+            <entry.icon size={32} aria-hidden="true" />
+            {label}
+            {count ? <span className="menu-count">{count}</span> : null}
+          </Focusable>
+        );
+      })}
     </BarMenu>
   );
 }

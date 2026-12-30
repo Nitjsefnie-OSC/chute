@@ -15,6 +15,7 @@ import { libraryArea, type LibraryOptions } from './fake/library.ts';
 import { listsArea, type ListOptions } from './fake/lists.ts';
 import { liveArea, type LiveOptions } from './fake/live.ts';
 import { mediaArea } from './fake/media.ts';
+import { notificationsArea, type NotificationOptions } from './fake/notifications.ts';
 import { peopleArea, type PeopleOptions } from './fake/people.ts';
 import { playbackArea, type PlaybackOptions } from './fake/playback.ts';
 import { recommendationsArea } from './fake/recommendations.ts';
@@ -68,6 +69,7 @@ export interface FakeOptions
     LibraryOptions,
     ListOptions,
     LiveOptions,
+    NotificationOptions,
     PeopleOptions,
     PlaybackOptions,
     RequestOptions,
@@ -102,6 +104,7 @@ const AREAS: Area[] = [
   libraryArea,
   listsArea,
   liveArea,
+  notificationsArea,
   playbackArea,
   recommendationsArea,
   requestsArea,
@@ -119,7 +122,7 @@ const servers: Server[] = [];
  * Starts a server. A card of a YouTube video loads its still from YouTube, so a server that lists
  * videos needs the test's `page`: the fake then answers YouTube's picture host itself (`stills`
  * records the requests). Without it the start fails, before a request can reach the real host. The
- * same holds for a server that takes requests, whose titles have their pictures from TMDB.
+ * same holds for a server that takes requests or tells what became of them, whose titles have their pictures from TMDB.
  */
 export async function startFakeSilo(
   options: FakeOptions = {},

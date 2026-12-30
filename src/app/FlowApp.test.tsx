@@ -38,6 +38,12 @@ import { homeCapabilities, homeSection, resumeEpisode, serveHome } from '../test
 import { serveLibrary, titles } from '../test/libraryFixtures';
 import { noTVEndpoint } from '../test/liveShellFixtures';
 import { listed, serveLists } from '../test/listsFixtures';
+import {
+  notification,
+  notificationCapabilities,
+  NOTIFICATIONS,
+} from '../test/notificationsFixtures';
+import { REQUESTS, requestsStatus } from '../test/requestsFixtures';
 import { fakeVideo, installFakeMedia } from '../test/fakeVideo';
 import {
   allStopped,
@@ -247,6 +253,74 @@ describe('live catalog artwork', () => {
     });
     return socket;
   }
+
+  it('reads the unread count and the requests once for all that the notifications channel tells at a stroke', async () => {
+    serveData(BASE_URL, [profile({ id: 'p1' }), profile({ id: 'p2', name: 'Sam' })]);
+    signedIn(BASE_URL, 'p1');
+    events(['catalog', 'notifications']);
+    const reads = { count: 0, requests: 0 };
+    server.use(
+      http.get(`${NOTIFICATIONS}/capabilities`, () =>
+        HttpResponse.json(notificationCapabilities()),
+      ),
+      http.get(`${NOTIFICATIONS}/unread-count`, () =>
+        HttpResponse.json({ count: (reads.count += 1) }),
+      ),
+      http.get(`${REQUESTS}/status`, () => {
+        reads.requests += 1;
+        return HttpResponse.json(requestsStatus());
+      }),
+    );
+    flow();
+    await screen.findByTestId('home');
+    await waitFor(() => expect(reads).toEqual({ count: 1, requests: 1 }));
+    await vi.waitFor(() => expect(FakeSocket.instances).toHaveLength(1));
+    const socket = FakeSocket.last();
+    const channel = 'notifications';
+    const told = async (...frames: object[]) => {
+      vi.useFakeTimers();
+      act(() => frames.forEach((frame) => socket.receive({ channel, ...frame })));
+      await act(async () => vi.advanceTimersByTimeAsync(2000));
+      vi.useRealTimers();
+    };
+    socket.open();
+    socket.receive({ type: 'subscribed', channels: ['catalog', channel] });
+
+    const created = (type: string) => ({
+      type: 'event',
+      event: 'notification.created',
+      data: notification({ type }),
+    });
+    await told({ type: 'snapshot', data: [notification({ type: 'request.fulfilled' })] });
+    await waitFor(() => expect(reads).toEqual({ count: 2, requests: 2 }));
+    const read = { type: 'event', event: 'notification.read', data: { all: true } };
+    await told(read);
+    await waitFor(() => expect(reads).toEqual({ count: 3, requests: 2 }));
+    await told(created('episode.available'));
+    await waitFor(() => expect(reads).toEqual({ count: 4, requests: 2 }));
+    await told(
+      created('request.fulfilled'),
+      created('request.declined'),
+      read,
+      created('episode.available'),
+    );
+    await waitFor(() => expect(reads).toEqual({ count: 5, requests: 3 }));
+    await told({ type: 'event', event: 'something.else' });
+    expect(reads).toEqual({ count: 5, requests: 3 });
+
+    // What one profile was told has nothing read again for the next, however fast that one opens.
+    vi.useFakeTimers();
+    act(() => socket.receive({ channel, ...created('request.fulfilled') }));
+    const soon = <T,>(look: () => T) => vi.waitFor(() => act(look), { interval: 1 });
+    fireEvent.click(screen.getByRole('button', { name: /Profile menu for/ }));
+    fireEvent.click(await soon(() => screen.getByRole('menuitem', { name: 'Switch profile' })));
+    fireEvent.click(await soon(() => screen.getByRole('button', { name: /Sam/ })));
+    await soon(() => expect(reads).toEqual({ count: 6, requests: 4 }));
+    await act(async () => vi.advanceTimersByTimeAsync(2000));
+    vi.useRealTimers();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(reads).toEqual({ count: 6, requests: 4 });
+  });
 
   it('renews a lost connection and closes it when the profile, server or session ends', async () => {
     serveData(OTHER, [profile({ id: 'p2' })]);

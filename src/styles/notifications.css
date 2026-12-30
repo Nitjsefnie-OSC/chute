@@ -1,0 +1,94 @@
+/* ---- Notifications: what a line has beside its text, and the episodes under their series. The list is in
+   line-list.css. ---- */
+.notification-text[data-unread='false'] > .line-title {
+  font-weight: var(--fw-regular);
+}
+
+.notification-side {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-left: 28px;
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-regular);
+}
+
+.notification-new {
+  margin-right: 24px;
+  padding: 0 16px;
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+  line-height: calc(34px * var(--text-scale));
+  background: rgba(127, 127, 127, 0.3);
+  border-radius: 999px;
+}
+
+/* The dot and the arrow keep their place on every line, so that the times stand under each other. */
+.notification-dot {
+  width: 14px;
+  margin-left: 20px;
+}
+
+.notification-dot > span {
+  display: block;
+  height: 14px;
+  background: var(--text);
+  border-radius: 50%;
+}
+
+.notification-fold {
+  display: flex;
+  width: 32px;
+  margin-left: 20px;
+  transition: transform var(--transition);
+}
+
+.notification-fold[data-open='true'] {
+  transform: rotate(180deg);
+}
+
+.line-item-inner {
+  /* Under the text of the series, which stands beside its poster. */
+  padding-left: 124px;
+}
+
+.line-item-inner .line-strip {
+  min-height: var(--target);
+}
+
+.line-item-inner .btn.line-row {
+  min-height: var(--target);
+}
+
+.line-item-inner .line-title {
+  font-size: var(--fs-card-title);
+}
+
+/* On the white fill of the focus. */
+.line-row:focus .notification-side {
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.line-row:focus .notification-new {
+  color: var(--focus-content);
+}
+
+.line-row:focus .notification-dot > span {
+  background: var(--focus-content);
+}
+
+/* In a small window at the largest text the page's long name leaves no room for the buttons: they go under it. */
+.notifications .for-you-title {
+  flex-wrap: wrap;
+}
+
+/* "Mark all as read" with nothing to mark. It keeps the focus it has. */
+.list-page-tools .btn[aria-disabled='true'] {
+  color: var(--text-secondary);
+  cursor: default;
+}
+
+.list-page-tools .btn[aria-disabled='true']:focus {
+  color: rgba(0, 0, 0, 0.6);
+}

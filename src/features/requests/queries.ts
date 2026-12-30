@@ -26,6 +26,7 @@ export interface RequestTarget {
 
 /** Every read below starts with it, so that a change to a request has them all read again. */
 const ROOT = 'requests';
+export const REQUEST_READS = [ROOT];
 
 function useReader() {
   const { client, baseUrl, session } = useSilo();
@@ -183,7 +184,7 @@ function useRequestChange<V>(
     onSuccess: () => notify(t(texts.done)),
     onError: () => notify(t(texts.failed)),
     onSettled: async (_, error) => {
-      const readAgain = queryClient.invalidateQueries({ queryKey: [ROOT] });
+      const readAgain = queryClient.invalidateQueries({ queryKey: REQUEST_READS });
       if (!error) await readAgain;
     },
   });
