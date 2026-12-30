@@ -199,7 +199,7 @@ Whatever depends on the TV goes below the two interfaces. The app asks what the 
 | Path | What is there |
 |---|---|
 | `src/api/` | the generated client, the transport layer (direct or through the JS service), sign-in tokens and refresh |
-| `src/app/` | app root, flow and routing, the shell with the top bar, focus navigation (`nav/`), server list |
+| `src/app/` | app root, flow and routing, the shell with the top bar, focus navigation (`nav/`), server list, the connection for the server's events (`eventSocket.ts`) |
 | `src/features/` | the screens: sign-in, profiles, home, library, detail, box sets, person, search, settings, branding |
 | `src/playback/` | the player: engine over the video element and hls.js, the protocol v3 session (`session/`), the overlay (`osd/`), menus, skips, subtitles, the device profile |
 | `src/platform/` | the `Platform` adapter: everything webOS-specific, with a browser implementation (a Tizen one follows in Phase 6); `shared/` holds what both use, among it the encrypted store for sign-ins |
