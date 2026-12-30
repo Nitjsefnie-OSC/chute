@@ -86,7 +86,6 @@
 .live-channel-list .btn:focus {
   outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: 4px;
-  transform: scale(1.04);
 }
 
 .live-control-label {

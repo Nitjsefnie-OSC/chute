@@ -199,6 +199,7 @@ export function ShellScreen({
   const tv = useTVCapabilities();
   const missing = useMissingPages(!!tv);
   const [channel, setChannel] = useState<TVChannel>();
+  if (!tv && channel) setChannel(undefined);
   const [liveRow, setLiveRow] = useState<TVHomeRow>();
   const stop = useCallback(() => setChannel(undefined), []);
 
@@ -283,11 +284,14 @@ export function ShellScreen({
 
   const openLive = useCallback(
     (row: TVHomeRow, target?: TVChannel) => {
-      // The opener is about to disappear. The Live tab takes its place on Back from the player.
-      returnFocusTo(tabKey('live'));
-      select('live');
-      setLiveRow(row);
-      setChannel(target);
+      if (target) {
+        // Keep Home mounted so the player returns focus to its originating card.
+        setChannel(target);
+      } else {
+        returnFocusTo(tabKey('live'));
+        select('live');
+        setLiveRow(row);
+      }
     },
     [select],
   );
@@ -424,7 +428,7 @@ export function ShellScreen({
             />
           ) : null}
         </main>
-        {tv && selected === 'live' && channel ? (
+        {tv && channel ? (
           <LivePlayer capabilities={tv} channel={channel} onChannel={setChannel} onClose={stop} />
         ) : null}
       </ShellBarContext.Provider>

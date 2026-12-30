@@ -146,10 +146,7 @@ test('Live TV from a Home row opens a live session, plays its HLS URL and stops 
   expect(calls()).toContain('POST channels/2/session');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('live-player')).toHaveCount(0);
-  await expect(key(page, 'live-now')).toHaveAttribute('aria-pressed', 'true');
-  await expect(key(page, 'shell-tab-live')).toBeFocused();
-  await pressUntilFocused(page, 'ArrowLeft', key(page, 'shell-tab-home'));
-  await page.keyboard.press('Enter');
+  await expect(card).toBeFocused();
   await expect(key(page, 'shell-tab-home')).toHaveAttribute('aria-current', 'page');
   await expect(page.getByTestId('live-player')).toHaveCount(0);
   await expect.poll(calls).toContain('DELETE sessions/air');

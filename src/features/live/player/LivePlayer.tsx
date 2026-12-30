@@ -67,7 +67,9 @@ export function LivePlayer(props: LivePlayerProps) {
   const retry = () => controller.tune(id, props.capabilities, values['playback.max_bitrate_kbps']);
   const start = useEffectEvent(retry);
   const terminal = useEffectEvent(
-    () => state.kind === 'error' && state.message !== 'live.player.unavailable',
+    () =>
+      state.kind === 'paused-expired' ||
+      (state.kind === 'error' && state.message !== 'live.player.unavailable'),
   );
   useEffect(() => {
     if (!settled) return;
@@ -93,22 +95,36 @@ export function LivePlayer(props: LivePlayerProps) {
         ) : state.kind === 'live' ? (
           <Picture view={view} stream={state} />
         ) : (
-          <PlayerMessage view={view} message={state.kind === 'error' ? state.message : undefined} />
+          <PlayerMessage
+            view={view}
+            paused={state.kind === 'paused-expired'}
+            message={state.kind === 'error' ? state.message : undefined}
+          />
         )}
       </div>
     </SelfFocusing>
   );
 }
 
-function PlayerMessage({ view, message }: { view: PlayerView; message?: MessageKey }) {
+function PlayerMessage({
+  view,
+  message,
+  paused = false,
+}: {
+  view: PlayerView;
+  message?: MessageKey;
+  paused?: boolean;
+}) {
   const t = useT();
   return (
     <>
-      <div className="live-message" role={message ? 'alert' : 'status'}>
-        {!message && <span className="spinner" aria-hidden />}
-        {t(message ?? 'player.loading')}
-      </div>
-      <LiveControls view={view} failed={!!message} />
+      {!paused && (
+        <div className="live-message" role={message ? 'alert' : 'status'}>
+          {!message && <span className="spinner" aria-hidden />}
+          {t(message ?? 'player.loading')}
+        </div>
+      )}
+      <LiveControls view={view} failed={!!message} resume={paused ? view.retry : undefined} />
     </>
   );
 }
@@ -232,9 +248,13 @@ function Picture({
   const onError = useEffectEvent(() => {
     if (playback) playback.onMediaError(engine.current?.error ?? { code: 0, message: '' });
     else
-      void controller.mediaFailed(engine.current?.error?.httpStatus, () => {
-        engine.current?.setSource(mediaUrl, LIVE_HLS);
-      });
+      void controller.mediaFailed(
+        engine.current?.error?.httpStatus,
+        () => {
+          engine.current?.setSource(mediaUrl, LIVE_HLS);
+        },
+        engine.current?.error?.code === 3,
+      );
   });
   const onTime = useEffectEvent(() => {
     if (playback) setPosition(playback.reading()?.position ?? 0);

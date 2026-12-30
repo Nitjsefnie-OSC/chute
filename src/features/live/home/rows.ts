@@ -17,7 +17,9 @@ export interface LiveRow {
 }
 
 function visibleRows(results: UseQueryResult<LiveRow>[]) {
-  return results.flatMap(({ data, isError }) => (!isError && data?.items.length ? [data] : []));
+  return results.flatMap(({ data, isLoadingError }) =>
+    !isLoadingError && data?.items.length ? [data] : [],
+  );
 }
 
 /** TV rows are independent of the library. A slow or empty group never holds up its neighbors. */
@@ -35,7 +37,7 @@ export function useLiveRows(enabled: boolean) {
       return data.items.filter((row) => row.available && !row.hidden);
     },
   });
-  const shown = enabled && !rows.isError ? (rows.data ?? []) : [];
+  const shown = enabled && !rows.isLoadingError ? (rows.data ?? []) : [];
   return useQueries({
     queries: shown.map((row) => ({
       queryKey: [...key, row],

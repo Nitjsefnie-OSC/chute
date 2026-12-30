@@ -14,6 +14,7 @@ const RETRY_DELAYS = [1000, 2000, 4000, 8000, 8000];
 type Recovery = { timer?: ReturnType<typeof setTimeout> };
 export type ChannelState =
   | { kind: 'loading' }
+  | { kind: 'paused-expired' }
   | { kind: 'error'; message: MessageKey }
   | {
       kind: 'scheduled';
@@ -97,6 +98,12 @@ export class ChannelSession {
   private active?: string;
   private opening?: string;
   private paused = false;
+  private restarting = 0;
+  private playingSince?: number;
+  private hevcOffered = false;
+  private hevcDisabled = false;
+  private channelId?: string;
+  private restartWithoutHevc?: () => void;
   private advancing = false;
   private live?: Extract<ChannelState, { kind: 'live' }>;
   private recovery?: Recovery;
@@ -114,6 +121,7 @@ export class ChannelSession {
 
   playback(event: 'playing' | 'waiting' | 'pause' | 'seeking') {
     if (event === 'waiting') {
+      this.playingSince = undefined;
       if (this.advancing && this.waitingSince === undefined) {
         this.waitingSince = Date.now();
         this.stalls++;
@@ -122,7 +130,10 @@ export class ChannelSession {
     }
     this.advancing = event === 'playing';
     if (event !== 'seeking') this.paused = event === 'pause';
-    if (this.advancing) this.resetRecovery();
+    if (this.advancing) {
+      this.playingSince ??= Date.now();
+      this.resetRecovery();
+    } else this.playingSince = undefined;
     this.stalledMs += this.waited();
     this.waitingSince = undefined;
   }
@@ -143,6 +154,8 @@ export class ChannelSession {
   private cancel(replace: boolean) {
     this.revision++;
     this.live = undefined;
+    this.playingSince = undefined;
+    this.restartWithoutHevc = undefined;
     this.resetRecovery();
     clearTimeout(this.timer);
     this.stop(this.opening);
@@ -177,18 +190,47 @@ export class ChannelSession {
   }
 
   /** Check the same session before each reload. Heartbeats keep running on their own timer. */
-  mediaFailed(status: number | undefined, reload: () => void) {
+  mediaFailed(status: number | undefined, reload: () => void, decode = false) {
     const live = this.live;
     if (!live || this.recovery) return;
+    if (decode && this.hevcOffered && !this.hevcDisabled) {
+      this.hevcDisabled = true;
+      if (this.paused) {
+        this.dispose();
+        this.show({ kind: 'paused-expired' });
+      } else this.restartWithoutHevc?.();
+      return;
+    }
     const pending: Recovery = {};
     this.recovery = pending;
+    const postpone = (check: () => void) => {
+      const delay = RETRY_DELAYS[this.retries++];
+      if (!delay) return this.fail('live.player.failed');
+      pending.timer = setTimeout(check, delay);
+    };
     const check = async (waited: boolean) => {
       try {
         const { data, response } = await this.client.GET('/api/v2/tv/sessions/{session_id}', {
           params: { path: { session_id: live.session.id } },
         });
         if (this.recovery !== pending) return;
+        if (response.status === 404 || response.status === 410) {
+          if (this.paused) {
+            this.dispose();
+            this.show({ kind: 'paused-expired' });
+          } else this.fail('live.player.stopped');
+          return;
+        }
+        if (response.status >= 500) {
+          postpone(() => void check(true));
+          return;
+        }
         if (data?.state === 'ended') {
+          if (this.paused && data.end_reason === 'expired' && !data.refusal) {
+            this.dispose();
+            this.show({ kind: 'paused-expired' });
+            return;
+          }
           return this.fail(failure(data.refusal?.type ?? data.end_reason, data.refusal?.code));
         }
         if ([401, 403].includes(response.status) || status === 401 || status === 403) {
@@ -205,9 +247,7 @@ export class ChannelSession {
           data.state === 'starting' ||
           data.state === 'reconnecting'
         ) {
-          const delay = RETRY_DELAYS[this.retries++];
-          if (!delay) return this.fail('live.player.failed');
-          pending.timer = setTimeout(() => void check(true), delay);
+          postpone(() => void check(true));
           return;
         }
         if (data.state !== 'ready') return this.fail('live.player.failed');
@@ -221,7 +261,7 @@ export class ChannelSession {
         }
         this.recovery = undefined;
       } catch {
-        if (this.recovery === pending) this.fail('live.player.failed');
+        if (this.recovery === pending) postpone(() => void check(true));
       }
     };
     void check(false);
@@ -231,9 +271,15 @@ export class ChannelSession {
     id: string,
     capabilities: S['TVCapabilities'] | undefined,
     limit: number | null,
-    recover = true,
+    automatic = false,
   ) {
     this.cancel(true);
+    this.paused = false;
+    if (!automatic) this.restarting = 0;
+    if (this.channelId !== id) {
+      this.channelId = id;
+      this.hevcDisabled = false;
+    }
     this.show({ kind: 'loading' });
     const revision = this.revision;
     const current = () => this.revision === revision;
@@ -290,6 +336,13 @@ export class ChannelSession {
         collectProfileProbe(),
       ]);
       if (!current()) return;
+      const offered = liveCapabilities(
+        probe,
+        capabilities?.live_hevc === true && !this.hevcDisabled,
+        limit,
+      );
+      this.hevcOffered = offered.video_codecs?.includes('hevc') === true;
+      this.restartWithoutHevc = () => this.tune(id, capabilities, limit, true);
       const started = await this.client.POST('/api/v2/tv/channels/{channel_id}/session', {
         params,
         body: {
@@ -297,7 +350,7 @@ export class ChannelSession {
           player_instance_id: this.playerId,
           attempt_id: uuidV4(),
           replace_session_id: this.active,
-          client_capabilities: liveCapabilities(probe, capabilities?.live_hevc === true, limit),
+          client_capabilities: offered,
         },
       });
       if (!current()) {
@@ -313,44 +366,95 @@ export class ChannelSession {
       const sessionId = started.data.id;
       this.opening = sessionId;
       const sessionParams = { path: { session_id: sessionId } };
+      let lastContact = Date.now();
+      let interval = Math.max(1, started.data.heartbeat_interval_seconds) * 1000;
+      const retryRead = (error: unknown, task: () => Promise<void>, delay: number) => {
+        if (!current()) return;
+        if (error instanceof SiloApiError && [401, 403].includes(error.status)) {
+          this.fail('live.player.denied');
+          return;
+        }
+        if (error instanceof SiloApiError && [404, 410].includes(error.status)) {
+          // A missing session is terminal, except that a paused viewer may start again on Play.
+          if (this.paused) {
+            this.dispose();
+            this.show({ kind: 'paused-expired' });
+          } else this.fail('live.player.stopped');
+          return;
+        }
+        if (Date.now() - lastContact >= 45_000) {
+          recoverEnded('upstream_lost');
+          return;
+        }
+        later(delay, task);
+      };
       const read = async () => {
-        const result = await this.client.GET('/api/v2/tv/sessions/{session_id}', {
-          params: sessionParams,
-        });
-        if (!result.data) throw toApiError(result.error, result.response);
-        if (current()) update(result.data);
+        let session: LiveSession;
+        try {
+          const result = await this.client.GET('/api/v2/tv/sessions/{session_id}', {
+            params: sessionParams,
+          });
+          if (!result.data) throw toApiError(result.error, result.response);
+          session = result.data;
+        } catch (error) {
+          retryRead(error, read, 1000);
+          return;
+        }
+        if (current()) update(session);
       };
       const heartbeat = async () => {
         const previous = this.live;
-        const result = await this.client.POST('/api/v2/tv/sessions/{session_id}/heartbeat', {
-          params: sessionParams,
-          body: {
-            is_paused: this.paused,
-            ...(capabilities?.live_stall_reports
-              ? {
-                  stall_count: Math.min(100_000, this.stalls),
-                  stalled_ms: Math.min(86_400_000, this.stalledMs + this.waited()),
-                }
-              : {}),
-          },
-        });
-        if (!current()) return;
-        if (result.response.status === 410) return read();
-        if (!result.data) throw toApiError(result.error, result.response);
-        update(result.data, previous);
+        let session: LiveSession;
+        try {
+          const result = await this.client.POST('/api/v2/tv/sessions/{session_id}/heartbeat', {
+            params: sessionParams,
+            body: {
+              is_paused: this.paused,
+              ...(capabilities?.live_stall_reports
+                ? {
+                    stall_count: Math.min(100_000, this.stalls),
+                    stalled_ms: Math.min(86_400_000, this.stalledMs + this.waited()),
+                  }
+                : {}),
+            },
+          });
+          if (!current()) return;
+          if (result.response.status === 410) {
+            // Let the read distinguish an ended reason from an absent session.
+            later(0, read);
+            return;
+          }
+          if (!result.data) throw toApiError(result.error, result.response);
+          session = result.data;
+        } catch (error) {
+          retryRead(error, heartbeat, Math.min(interval, 5000));
+          return;
+        }
+        update(session, previous);
+      };
+      const recoverEnded = (reason?: string) => {
+        this.dispose();
+        if (this.paused) {
+          this.show({ kind: 'paused-expired' });
+        } else if (this.restarting < 3) {
+          this.restarting++;
+          this.tune(id, capabilities, limit, true);
+        } else this.fail(failure(reason));
       };
       const update = (session: LiveSession, previous = this.live) => {
+        lastContact = Date.now();
+        interval = Math.max(1, session.heartbeat_interval_seconds) * 1000;
+        if (this.playingSince !== undefined && Date.now() - this.playingSince >= 60_000) {
+          this.restarting = 0;
+        }
         if (session.state === 'ended') {
           const reason = session.end_reason;
           if (
-            recover &&
-            !this.recovery &&
             !session.refusal &&
             reason &&
             ['ingest_ended', 'upstream_lost', 'expired', 'server_stopping'].includes(reason)
           ) {
-            this.dispose();
-            this.tune(id, capabilities, limit, false);
+            recoverEnded(reason);
           } else {
             this.fail(failure(session.refusal?.type ?? reason, session.refusal?.code));
           }
@@ -370,7 +474,7 @@ export class ChannelSession {
           this.waitingSince = undefined;
         }
         // A heartbeat must neither race a recovery read nor restore the old master after it.
-        if (!this.recovery && previous === this.live && session.state === 'ready') {
+        if (!this.recovery && previous === this.live && session.state === 'ready' && !this.paused) {
           this.live = {
             kind: 'live',
             session,
@@ -380,7 +484,7 @@ export class ChannelSession {
           };
           this.show(this.live);
         }
-        later(Math.max(1, session.heartbeat_interval_seconds) * 1000, heartbeat);
+        later(interval, heartbeat);
       };
       update(started.data);
     });

@@ -62,7 +62,10 @@ export type FocusedRowCard =
 /** Artwork can change without a focus move. The same title can appear in several different rows. */
 export function useFocusedRowCard(rows: readonly (StackRow | LiveRow)[]) {
   const [focus, setFocus] = useState<
-    { rowId: string; contentId: string } | { rowId: string; channelId: string } | { collection: SectionCollection } | null
+    | { rowId: string; contentId: string }
+    | { rowId: string; channelId: string }
+    | { collection: SectionCollection }
+    | null
   >(null);
   const cardFocused = useCallback(
     (item: CatalogItem, rowId: string) => setFocus({ rowId, contentId: item.content_id }),
@@ -85,7 +88,7 @@ export function useFocusedRowCard(rows: readonly (StackRow | LiveRow)[]) {
     }
     if (!row || 'row' in row || !('contentId' in focus)) return null;
     const item = row.items.find(({ content_id }) => content_id === focus.contentId);
-    return row && item ? { item, shape: row.shape } : null;
+    return item ? { item, shape: row.shape } : null;
   }, [focus, rows]);
   return { focusedCard, cardFocused, collectionFocused, liveFocused };
 }

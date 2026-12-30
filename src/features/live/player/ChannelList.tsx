@@ -72,9 +72,10 @@ interface Options {
   close: () => void;
   previous?: () => void;
   next?: () => void;
+  error?: string;
 }
 
-function OptionsPage({ title, choices, close, previous, next }: Options) {
+function OptionsPage({ title, choices, close, previous, next, error }: Options) {
   const t = useT();
   const selected = Math.max(
     0,
@@ -113,6 +114,11 @@ function OptionsPage({ title, choices, close, previous, next }: Options) {
       }}
     >
       <h2>{title}</h2>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
       {rows.map(({ title, pick, checked, icon: Icon }, i) => (
         <Button key={i} focusKey={key(i)} aria-pressed={checked} onClick={pick}>
           <span>{title}</span>
@@ -198,6 +204,7 @@ export function ChannelList({
     <OptionsPage
       key={JSON.stringify(page)}
       title={t('live.player.channels')}
+      error={query.isLoadingError ? t('live.player.listFailed') : undefined}
       close={close}
       choices={
         choices?.length

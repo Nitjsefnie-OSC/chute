@@ -212,7 +212,7 @@ describe('Live TV in the shell', () => {
     ).toBeNull();
   });
 
-  it('follows a Home channel in the hero and opens it in Live without starting a library video', async () => {
+  it('follows a Home channel in the hero and returns to the exact card without starting a library video', async () => {
     const { onPlay } = open(tvCapabilities({ home_rows: true }), [
       tvRow('Stations', { source: 'group', group: 'News' }),
     ]);
@@ -225,13 +225,27 @@ describe('Live TV in the shell', () => {
     expect(button('8 · Music · No listings')).toHaveFocus();
     expect(screen.getByTestId('live-hero')).toHaveTextContent('No listings');
     await pressKey(KEY.enter);
-    expect(button('Live')).toHaveAttribute('aria-current', 'page');
-    expect(button('Tune News')).toBeInTheDocument();
+    expect(button('Home')).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByTestId('tab-live')).toBeNull();
     await waitFor(() => expect(button('Watching Music')).toHaveFocus());
     await pressKey(KEY.back);
-    await waitFor(() => expect(button('Live')).toHaveFocus());
+    await waitFor(() => expect(button('8 · Music · No listings')).toHaveFocus());
     expect(screen.queryByText('Watching Music')).toBeNull();
     expect(onPlay).not.toHaveBeenCalled();
+  });
+
+  it('keeps a focused On Now card when either background refresh fails', async () => {
+    const { queryClient } = open(tvCapabilities({ home_rows: true }), [tvRow('Stations')]);
+    const card = await screen.findByRole('button', { name: /Local.*Morning Report/ });
+    await pressKey(KEY.down);
+    expect(card).toHaveFocus();
+    server.use(
+      http.get(api + '/home-rows', () => new HttpResponse(null, { status: 503 })),
+      http.get(api + '/on-now', () => new HttpResponse(null, { status: 503 })),
+    );
+    await act(() => queryClient.invalidateQueries({ queryKey: ['tv', 'home'] }));
+    expect(card).toBeInTheDocument();
+    expect(card).toHaveFocus();
   });
 
   it('opens Explore all on the matching group without playing', async () => {

@@ -5,6 +5,7 @@ import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Session } from '../../../api/session';
 import type { S } from '../../../playback/session/types';
+import { getPlatform } from '../../../platform';
 import { collectProfileProbe } from '../../../playback/probe';
 import { HtmlVideoEngine } from '../../../playback/engine/HtmlVideoEngine';
 import { clearInstallationCache } from '../../../playback/session/startSession';
@@ -86,7 +87,12 @@ function live(values: Partial<S['TVLiveSession']> = {}): S['TVLiveSession'] {
   };
 }
 
-function setup(slot = tune(), options: PlaybackServerOptions = {}, reportStalls = false) {
+function setup(
+  slot = tune(),
+  options: PlaybackServerOptions = {},
+  reportStalls = false,
+  hevc = false,
+) {
   const playback = servePlayback(server, options);
   serveSettings(server, {
     values: { 'playback.max_bitrate_kbps': 8000, 'playback.buffering_quality_mode': 'never' },
@@ -140,7 +146,7 @@ function setup(slot = tune(), options: PlaybackServerOptions = {}, reportStalls 
           capabilities={{
             state: 'available',
             allowed: true,
-            live_hevc: false,
+            live_hevc: hevc,
             live_stall_reports: reportStalls,
             supported_modes: ['live', 'scheduled'],
             timeshift_window_seconds: 60,
@@ -169,7 +175,7 @@ function setup(slot = tune(), options: PlaybackServerOptions = {}, reportStalls 
 }
 
 async function picture() {
-  await screen.findByRole('button', { name: 'Pause' });
+  await screen.findByRole('button', { name: 'Pause' }, { timeout: 5000 });
   const video = screen.getByTestId('live-player').querySelector('video')!;
   fakeVideo(video).paused = false;
   fireEvent.loadedMetadata(video);
@@ -377,6 +383,119 @@ describe('Live TV', () => {
     expect(playback.start).toHaveLength(1);
   });
 
+  it('keeps the session after transient startup and heartbeat failures', async () => {
+    const { render, tunes, stops } = setup();
+    let reads = 0;
+    let beats = 0;
+    server.use(
+      http.post(api + '/channels/:id/session', () =>
+        HttpResponse.json(live({ state: 'starting', heartbeat_interval_seconds: 1 })),
+      ),
+      http.get(api + '/sessions/:id', () => {
+        if (++reads === 1) return new HttpResponse(null, { status: 503 });
+        return HttpResponse.json(live({ heartbeat_interval_seconds: 1 }));
+      }),
+      http.post(api + '/sessions/:id/heartbeat', () => {
+        if (++beats === 1) return HttpResponse.error();
+        if (beats === 2) return new HttpResponse(null, { status: 503 });
+        return HttpResponse.json(live({ heartbeat_interval_seconds: 1 }));
+      }),
+    );
+    render();
+    const video = await picture();
+    await waitFor(() => expect(beats).toBeGreaterThanOrEqual(3), { timeout: 5000 });
+    expect(video).toBeInTheDocument();
+    expect(tunes).toEqual(['one']);
+    expect(stops).toEqual([]);
+    await pressKey(413);
+    await waitFor(() => expect(stops).toEqual(['session-one']));
+  }, 10_000);
+
+  it('waits for Play after expiry of a paused session', async () => {
+    const { render, tunes, stops } = setup();
+    let expired = false;
+    server.use(
+      http.post(api + '/channels/:id/session', () =>
+        HttpResponse.json(live({ heartbeat_interval_seconds: 1 })),
+      ),
+      http.post(api + '/sessions/:id/heartbeat', () => {
+        if (!expired) {
+          expired = true;
+          return HttpResponse.json(live({ state: 'ended', end_reason: 'expired' }));
+        }
+        return HttpResponse.json(live({ heartbeat_interval_seconds: 1 }));
+      }),
+    );
+    render();
+    const video = await picture();
+    fireEvent.pause(video);
+    await waitFor(() => expect(video).not.toBeInTheDocument(), { timeout: 2000 });
+    expect(tunes).toEqual(['one']);
+    await pressKey(415);
+    await waitFor(() => expect(tunes).toEqual(['one', 'one']));
+    await picture();
+    await pressKey(413);
+    await waitFor(() => expect(stops).toHaveLength(2));
+  });
+
+  it('retunes three times, with a fresh budget after a stable minute', async () => {
+    const { render, tunes, stops } = setup();
+    let ending = true;
+    let stableBeats = 0;
+    server.use(
+      http.post(api + '/channels/:id/session', () =>
+        HttpResponse.json(live({ heartbeat_interval_seconds: 1 })),
+      ),
+      http.post(api + '/sessions/:id/heartbeat', () => {
+        if (!ending) stableBeats++;
+        return HttpResponse.json(
+          ending
+            ? live({ state: 'ended', end_reason: 'upstream_lost' })
+            : live({ heartbeat_interval_seconds: 1 }),
+        );
+      }),
+    );
+    render();
+    await picture();
+    await waitFor(() => expect(tunes).toHaveLength(2), { timeout: 2000 });
+    ending = false;
+    await picture();
+    const clock = vi.spyOn(Date, 'now');
+    const at = Date.now();
+    clock.mockReturnValue(at + 60_001);
+    await waitFor(() => expect(document.querySelector('video')).not.toBeNull());
+    await waitFor(() => expect(stableBeats).toBeGreaterThanOrEqual(2), { timeout: 3000 });
+    ending = true;
+    await waitFor(() => expect(tunes).toHaveLength(5), { timeout: 5000 });
+    expect(await screen.findByRole('alert', {}, { timeout: 2000 })).toHaveTextContent(
+      'The channel has stopped.',
+    );
+    expect(tunes).toHaveLength(5);
+    await waitFor(() => expect(stops).toHaveLength(5));
+  }, 12_000);
+
+  it('offers HEVC once then retunes without it on a decode error', async () => {
+    const probe = await collectProfileProbe();
+    vi.spyOn(getPlatform(), 'probeMedia').mockReturnValue(
+      probe.media.map((row) => ({ ...row, mse: true, canPlayType: 'probably' })),
+    );
+    const { render, starts, tunes, stops } = setup(tune(), {}, false, true);
+    render();
+    const video = await picture();
+    expect(starts[0]?.client_capabilities?.video_codecs).toContain('hevc');
+    fakeVideo(video).error = { code: 3, message: '' };
+    fireEvent.error(video);
+    await waitFor(() => expect(starts).toHaveLength(2));
+    expect(starts[1]?.client_capabilities?.video_codecs).toBeUndefined();
+    const fallback = await picture();
+    fakeVideo(fallback).error = { code: 3, message: '' };
+    server.use(http.get(api + '/sessions/:id', () => HttpResponse.json(live())));
+    fireEvent.error(fallback);
+    await screen.findByRole('alert');
+    expect(tunes).toHaveLength(2);
+    await waitFor(() => expect(stops).toHaveLength(2));
+  });
+
   it('polls until ready, heartbeats while paused, handles an unknown end reason without restarting', async () => {
     const { render, stops } = setup();
     const events: string[] = [];
@@ -408,6 +527,19 @@ describe('Live TV', () => {
     expect(document.querySelector('video')).toBeNull();
   });
 
+  it('names the channel-list failure and offers retry', async () => {
+    const { render, stops } = setup();
+    server.use(http.get(api + '/channels', () => new HttpResponse(null, { status: 503 })));
+    render();
+    await picture();
+    await pressKey(KEY.up);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/channel list/i);
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    await pressKey(KEY.back);
+    await pressKey(413);
+    await waitFor(() => expect(stops).toEqual(['session-one']));
+  });
+
   it('follows lineup pages and replaces the previous stream on remote channel changes', async () => {
     const { render, starts, stops, tunes, pages } = setup();
     const view = render();
@@ -437,8 +569,9 @@ describe('Live TV', () => {
     await pressKey(34);
     await waitFor(() => expect(tunes).toEqual(['one', 'two', 'one']));
     await picture();
-    view.unmount();
+    await pressKey(413);
     await waitFor(() => expect(stops).toEqual(['session-one', 'session-two', 'session-one']));
+    view.unmount();
   });
 
   it('reloads the same master after a retired epoch but reports the actual reason after a dead master', async () => {

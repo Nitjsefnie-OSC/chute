@@ -37,12 +37,14 @@ export function LiveControls({
   program,
   onVisible,
   failed,
+  resume,
 }: {
   view: LivePlayerProps & { retry: () => void };
   actions?: PlaybackActions;
   program?: S['TVProgram'];
   onVisible?: (visible: boolean) => void;
   failed?: boolean;
+  resume?: () => void;
 }) {
   const t = useT();
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -82,6 +84,7 @@ export function LiveControls({
       else if (name === 'play' || name === 'pause' || name === 'playPause') {
         if (actions && (name === 'playPause' || actions.paused === (name === 'play')))
           actions.toggle();
+        else if (name !== 'pause') resume?.();
       } else if (name === 'rewind' || name === 'fastForward') {
         actions?.step?.(name === 'rewind' ? -10 : 10);
       } else if (visible) return;
@@ -124,7 +127,9 @@ export function LiveControls({
             action: actions.toggle,
           },
         ]
-      : []),
+      : resume
+        ? [{ id: 'toggle', name: t('player.osd.play'), icon: Play, action: resume }]
+        : []),
     ...(actions?.step
       ? [
           {
@@ -160,7 +165,7 @@ export function LiveControls({
     ...(failed ? [{ id: 'retry', name: t('common.retry'), action: view.retry }] : []),
     { id: 'stop', name: t('live.player.stop'), icon: Square, action: view.onClose },
   ];
-  const initial = actions ? 'toggle' : failed ? 'retry' : 'stop';
+  const initial = actions || resume ? 'toggle' : failed ? 'retry' : 'stop';
   const [firstFocus] = useState(initial);
   const [focused, setFocused] = useState(firstFocus);
   useEffect(() => {
