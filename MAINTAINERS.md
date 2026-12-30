@@ -41,7 +41,7 @@ Nobody merges their own pull request without a second pair of eyes, except the o
 
 ## Releases
 
-From 2027-01-01 on a release comes once a week, on Friday, when something a viewer can see has come in.
+From 2027-01-01 on a release comes once a week, on Friday, when something a viewer can see has come in. One fault does not wait: when the app does not start, nobody can sign in or nothing plays, its fix is released at once.
 
 Changes to documentation, tests or the build alone start no release. And none is made while a merged pull request still owes its proof on a TV, while the gate on `main` is red, or before `main` has been installed and walked through on a TV once.
 
