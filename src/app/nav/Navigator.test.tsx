@@ -52,6 +52,20 @@ function Detail({ id, onBack }: { id: string; onBack?: () => void }) {
   );
 }
 
+function Menu({ entry, onPick }: { entry: string; onPick?: () => void }) {
+  useReturnFocus();
+  useEffect(() => {
+    void setFocus(entry);
+  }, [entry]);
+  return (
+    <FocusGroup focusKey={`${entry}-menu`} autoRestoreFocus={false}>
+      <Focusable focusKey={entry} onClick={onPick}>
+        {entry}
+      </Focusable>
+    </FocusGroup>
+  );
+}
+
 function setup(detailBack?: () => void) {
   render(
     <I18nProvider lang="en">
@@ -242,26 +256,13 @@ describe('Navigator focus memory', () => {
   it('restores the element the user came from when a menu closed right before a screen with nothing to focus', async () => {
     // A card's menu starts the player, which has nothing to focus while it loads. The menu goes in
     // one commit and the screen under it in the next, with promise ticks between them but no task.
-    function Menu({ onClose }: { onClose: () => void }) {
-      useReturnFocus();
-      useEffect(() => {
-        void setFocus('play');
-      }, []);
+    function Home() {
+      const [open, setOpen] = useState(false);
       const play = async () => {
-        flushSync(onClose);
+        flushSync(() => setOpen(false));
         for (let i = 0; i < 50; i += 1) await Promise.resolve();
         flushSync(() => nav().push({ name: 'list' }));
       };
-      return (
-        <FocusGroup focusKey="menu" autoRestoreFocus={false}>
-          <Focusable focusKey="play" onClick={play}>
-            play
-          </Focusable>
-        </FocusGroup>
-      );
-    }
-    function Home() {
-      const [open, setOpen] = useState(false);
       return (
         <main data-testid="home">
           <Focusable focusKey="first" autoFocus>
@@ -270,7 +271,7 @@ describe('Navigator focus memory', () => {
           <Focusable focusKey="card" onClick={() => setOpen(true)}>
             card
           </Focusable>
-          {open ? <Menu onClose={() => setOpen(false)} /> : null}
+          {open ? <Menu entry="play" onPick={play} /> : null}
         </main>
       );
     }
@@ -303,19 +304,6 @@ describe('Navigator focus memory', () => {
   ])(
     'restores the opener when the entry of %s opens a screen in the step that closes it',
     async (_, replaced) => {
-      function Menu({ entry, onPick }: { entry: string; onPick: () => void }) {
-        useReturnFocus();
-        useEffect(() => {
-          void setFocus(entry);
-        }, [entry]);
-        return (
-          <FocusGroup focusKey={`${entry}-menu`} autoRestoreFocus={false}>
-            <Focusable focusKey={entry} onClick={onPick}>
-              {entry}
-            </Focusable>
-          </FocusGroup>
-        );
-      }
       function Home() {
         const [open, setOpen] = useState<'more' | 'versions' | null>(null);
         const leave = () => {
@@ -371,6 +359,44 @@ describe('Navigator focus memory', () => {
       expect(screen.getByText('opener')).toHaveFocus();
     },
   );
+
+  it('restores the element the user came from, not the button of a menu they had closed without picking anything', async () => {
+    function Home() {
+      const [open, setOpen] = useState(false);
+      useBackHandler(open ? () => setOpen(false) : undefined);
+      return (
+        <main>
+          <Focusable focusKey="opener" autoFocus onClick={() => setOpen(true)}>
+            opener
+          </Focusable>
+          <Focusable focusKey="other" onClick={() => nav().push({ name: 'list' })}>
+            other
+          </Focusable>
+          {open ? <Menu entry="more" /> : null}
+        </main>
+      );
+    }
+    render(
+      <I18nProvider lang="en">
+        <Navigator<TestScreen>
+          initial={{ name: 'home' }}
+          renderScreen={(s) => (s.name === 'home' ? <Home /> : <Buttons prefix="list" count={1} />)}
+        >
+          <Capture />
+        </Navigator>
+      </I18nProvider>,
+    );
+    await waitFor(() => expect(screen.getByText('opener')).toHaveFocus());
+    await pressKey(KEY.enter);
+    await waitFor(() => expect(screen.getByText('more')).toHaveFocus());
+    await pressKey(KEY.back);
+    expect(screen.getByText('opener')).toHaveFocus();
+    await pressKey(KEY.down);
+    await pressKey(KEY.enter);
+    await waitFor(() => expect(screen.getByText('list 0')).toHaveFocus());
+    await pressKey(KEY.back);
+    await waitFor(() => expect(screen.getByText('other')).toHaveFocus());
+  });
 
   it('restores the element even when it appears after the screen mounted (late data)', async () => {
     function Late() {
