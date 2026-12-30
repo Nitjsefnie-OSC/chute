@@ -304,6 +304,19 @@ describe('Pick Another', () => {
     expect(onEpisode.mock.calls[0]![0]).toMatchObject({ contentId: 'm3' });
   });
 
+  it('before the end lets the count go on, and the title picked starts with the end', async () => {
+    const { at, end, onEpisode } = await mount();
+    at(5380);
+    await offers('Film m2');
+    at(5385);
+    fireEvent.click(pick());
+    await shows('Film m3');
+    expect(screen.getByTestId('player-end-startsin')).toHaveTextContent('Starts in 15s');
+    end();
+    await waitFor(() => expect(onEpisode).toHaveBeenCalledTimes(1));
+    expect(onEpisode.mock.calls[0]![0]).toMatchObject({ contentId: 'm3', automatic: true });
+  });
+
   it('keeps the title and says so when it fails; the next press picks', async () => {
     const { at, shuffles } = await mount();
     at(5380);

@@ -280,18 +280,25 @@ describe('the end screen', () => {
     expect(screen.queryByTestId('player-end-loading')).toBeNull();
   });
 
-  it('waits behind a skeleton while the season lists are read, then shows the next episode', async () => {
+  it.each([
+    ['before the end, and counts what is left', false, 'Starts in 15s'],
+    ['after the end, and counts 10 s', true, 'Starts in 10s'],
+  ])('waits behind a skeleton for season lists that come %s', async (_case, afterTheEnd, count) => {
     let release!: () => void;
     const hold = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const { at } = await mount({ holdEpisodes: hold });
+    const { at, video, state } = await mount({ holdEpisodes: hold });
     at(5380);
     expect(screen.getByTestId('player-end-loading')).toBeInTheDocument();
     expect(screen.queryByTestId('player-end-finished')).toBeNull();
+    at(5385);
+    if (afterTheEnd) endStream(video, state);
+    advance(30_000);
     release();
     await waitFor(() => expect(screen.getByTestId('player-end-play')).toBeInTheDocument());
     expect(screen.queryByTestId('player-end-loading')).toBeNull();
+    expect(screen.getByTestId('player-end-startsin')).toHaveTextContent(count);
   });
 
   it('has the keys: OK is Play now (not a pause), and the picture is not clickable through it', async () => {
@@ -800,6 +807,58 @@ describe('the still-watching gate on the end screen', () => {
   });
 });
 
+describe('the auto-play switch during the count', () => {
+  /** The end screen 20 s before the end, and a server that keeps what the switch writes. */
+  async function counting() {
+    const values: Record<string, unknown> = {};
+    const mounted = await mount({ values });
+    server.use(
+      http.put(`${BASE_URL}/api/v2/settings/values/:key`, async ({ request, params }) => {
+        const { value } = (await request.json()) as { value: unknown };
+        values[String(params.key)] = value;
+        return HttpResponse.json({ key: String(params.key), scope: 'profile', value, revision: 1 });
+      }),
+    );
+    mounted.at(5380);
+    const press = async (on: boolean) => {
+      const button = screen.getByTestId('player-end-autoplay');
+      await waitFor(() => expect(button).toBeEnabled());
+      fireEvent.click(button);
+      await waitFor(() => expect(button).toHaveAttribute('aria-checked', String(on)));
+    };
+    return { ...mounted, press };
+  }
+  const startsIn = () => screen.queryByTestId('player-end-startsin');
+
+  it('takes the count away, and brings back what is left then', async () => {
+    const { at, press, video, state, onEpisode } = await counting();
+    expect(startsIn()).toHaveTextContent('Starts in 20s');
+    await press(false);
+    expect(startsIn()).toBeNull();
+    at(5388);
+    await press(true);
+    expect(startsIn()).toHaveTextContent('Starts in 12s');
+    endStream(video, state);
+    await waitFor(() => expect(onEpisode).toHaveBeenCalledTimes(1));
+    expect(onEpisode.mock.calls[0]![0]).toMatchObject({ contentId: 'e12', automatic: true });
+  });
+
+  it('left off starts nothing at the end, and switched on after it counts 10 s', async () => {
+    const { press, video, state, onEpisode } = await counting();
+    await press(false);
+    endStream(video, state);
+    await waitFor(() => expect(player()).toHaveAttribute('data-end', 'ended'));
+    advance(60_000);
+    expect(onEpisode).not.toHaveBeenCalled();
+    await press(true);
+    expect(startsIn()).toHaveTextContent('Starts in 10s');
+    advance(9000);
+    expect(onEpisode).not.toHaveBeenCalled();
+    advance(1000);
+    expect(onEpisode).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('the credits', () => {
   const MARKED = { ...CREDITS, source: 'scanner', confidence: 0.9 } as const;
   const SHOW_PROVENANCE = {
@@ -850,6 +909,45 @@ describe('the credits', () => {
     expect(onEpisode).toHaveBeenCalledTimes(1);
     expect(onEpisode).toHaveBeenCalledWith({ contentId: 'e12', title: 'Episode 1.2' });
     expect(state.seeks).toEqual([]);
+  });
+
+  it('offer it again after the return from the mini player, and the press that returned does not take it', async () => {
+    vi.useRealTimers();
+    const { at, onEpisode } = await mount({
+      watch: episodeWatch(1, 1, { credits: CREDITS }),
+      pressedOn: 'player-end-mini',
+    });
+    vi.useRealTimers();
+    at(5380);
+    await waitFor(() => expect(screen.getByTestId('player-end-play')).toHaveFocus());
+    await pressKey(KEY.left);
+    await waitFor(() => expect(screen.getByTestId('player-end-mini')).toHaveFocus());
+    await realPress();
+    expect(endScreen()).toBeNull();
+    expect(screen.getByTestId('player-skip')).toHaveTextContent('Next episode');
+    expect(onEpisode).not.toHaveBeenCalled();
+    await realPress();
+    expect(onEpisode.mock.calls).toEqual([[{ contentId: 'e12', title: 'Episode 1.2' }]]);
+  });
+
+  it('turn the pill to the next episode when that becomes known during them, focus and all', async () => {
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { at, onEpisode } = await mount({
+      watch: episodeWatch(1, 1, { credits: CREDITS }),
+      holdEpisodes: hold,
+    });
+    at(5200);
+    const pill = screen.getByTestId('player-skip');
+    expect(pill).toHaveTextContent('Skip credits');
+    expect(pill).toHaveFocus();
+    release();
+    await waitFor(() => expect(pill).toHaveTextContent('Next episode'));
+    expect(pill).toHaveFocus();
+    key(KEY.enter);
+    expect(onEpisode).toHaveBeenCalledWith({ contentId: 'e12', title: 'Episode 1.2' });
   });
 
   it('are skipped to the very end where no next episode is known', async () => {
