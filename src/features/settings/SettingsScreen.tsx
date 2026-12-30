@@ -10,6 +10,7 @@ import {
   getStillWatchingThreshold,
   setStillWatchingThreshold,
 } from '../../playback/upnext/stillWatching';
+import { AboutRow } from './AboutRow';
 import { BadgesRow, DateFormatRow } from './AppearanceRows';
 import {
   NEW_EPISODES_FIRST_KEY,
@@ -736,6 +737,12 @@ export function SettingsScreen({
           { focusKey: FAILURE_LOG_KEY, element: <FailureLogRow /> },
         ]),
       ],
+    },
+    {
+      id: 'about',
+      title: 'settings.section.about',
+      // Text only: no control carries this key, so Right finds nothing to enter and drops the press.
+      rows: [{ focusKey: 'settings-about', element: <AboutRow /> }],
     },
   ];
 

@@ -1127,3 +1127,35 @@ test('Settings: Show Next Up "Aus" writes the switch only, and the end of an epi
     seen.filter((e) => e.method === 'POST' && e.path === '/api/v2/playback/start'),
   ).toHaveLength(1);
 });
+
+test('Settings: About Chute is read without a control in it: OK shows it whole, Right stays on its entry, and Back and Up go on from there', async ({
+  page,
+}) => {
+  // The narrow window in the largest text: nothing in this section can scroll, so all of it has to fit.
+  const { origin } = await startFakeSilo({ subtitles: true, rewatch: true, largeText: true });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openSettingsFromHome(page, origin);
+  const about = page.getByRole('button', { name: 'Über Chute' });
+  await pressUntilFocused(page, 'ArrowDown', about);
+  await page.keyboard.press('Enter');
+
+  const pane = page.getByTestId('settings-pane-about');
+  const logo = pane.getByRole('img', { name: 'TMDB' });
+  await expect
+    .poll(() => logo.evaluate((img: { naturalWidth: number }) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  await expect(logo).toBeInViewport({ ratio: 1 });
+  await expect(
+    pane.getByText(
+      'This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.',
+    ),
+  ).toBeInViewport({ ratio: 1 });
+
+  await page.keyboard.press('ArrowRight');
+  await expect(about).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(page.getByRole('button', { name: 'Dieser TV' })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('home')).toBeVisible();
+});

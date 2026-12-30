@@ -132,6 +132,7 @@ describe('the Home & Libraries section', () => {
       'Appearance',
       'Home & Libraries',
       'This TV',
+      'About Chute',
     ]);
     expect(screen.getByRole('heading', { level: 2, name: 'Home & Libraries' })).toBeInTheDocument();
     expect(screen.getByTestId('settings-pane-home')).toBeInTheDocument();
@@ -167,7 +168,7 @@ describe('the Home & Libraries section', () => {
     })();
     await waitFor(() => expect(calls.capabilities).toHaveLength(1));
     await settle();
-    expect(sections()).toEqual(['This TV']);
+    expect(sections()).toEqual(['This TV', 'About Chute']);
   });
 
   it('shows only the rows whose keys the server knows', async () => {

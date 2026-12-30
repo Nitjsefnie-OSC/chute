@@ -425,7 +425,9 @@ Repository and project:
 - ✅ The first app store: Chute is in [Awesome webOS](https://tolgakurtuluss.github.io/awesome-webos/) since 2026-12-30, a community catalog with a store app for the TV (the Awesome App Store). It takes our latest release by itself once a day. The [install guide](install.md) leads through it, beside the file. Installing Chute with it works on the test TV (2026-12-30: webOS 26 in Developer Mode, without root; the installed app is the one of our release); the first update through it, from 0.13.0 to 0.14.0, is still to be tried
 - 🚧 The official repository of the webOS Homebrew Channel: submitted, waiting for its reviewers ([webosbrew/apps-repo#469](https://github.com/webosbrew/apps-repo/pull/469))
 - ✅ Contribution guidelines, issue forms, a pull request template, a security policy with private reporting, a code of conduct and an accessibility statement; contributions under the same MPL-2.0 with a DCO sign-off (no CLA needed for store distribution)
-- ⬜ An "About" page in the app's settings: version, licence, link to the source code, and the licence notices of the bundled third-party packages. The notices already ship in the `.ipk` as `THIRD_PARTY_NOTICES.txt` and with each release; the page still has to show them. (#49, taken by a contributor)
+- 🟨 An "About" page in the app's settings: version, licence, link to the source code, and the licence notices of the bundled third-party packages. The notices already ship in the `.ipk` as `THIRD_PARTY_NOTICES.txt` and with each release; the page still has to show them. (#49, taken by a contributor)
+  - 🟨 the section itself, with the version and what TMDB asks of an app that shows its pictures: its logo, unchanged and smaller than the app's name, and the notice in its own words (terms read 2026-12-30). Built ahead of the rest, because the next release loads pictures from TMDB (#147, #150)
+  - ⬜ licence, link to the source code and the packages' notices
 
 LG Content Store:
 

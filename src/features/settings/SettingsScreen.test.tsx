@@ -84,7 +84,7 @@ const SHIFTED_AT = 30;
 
 /**
  * Opens the screen for a signed-in profile on a server that knows the app language but none of
- * the Playback section's keys, so Language & Subtitles is the first section and This TV the last.
+ * the Playback section's keys, so Language & Subtitles is the first section, and This TV and About Chute follow.
  * Resolves once the first row of the language section is on the screen.
  */
 async function setup({
@@ -172,14 +172,14 @@ async function toRewind() {
 }
 
 describe('SettingsScreen sections', () => {
-  it('shows the title and the section list: Language & Subtitles and This TV', async () => {
+  it('shows the title and the section list: Language & Subtitles, This TV and About Chute', async () => {
     await setup();
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
     expect(
       sectionList()
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Language & Subtitles', 'This TV']);
+    ).toEqual(['Language & Subtitles', 'This TV', 'About Chute']);
   });
 
   it('shows the rows of the first section at first, the app language on top', async () => {
@@ -193,13 +193,13 @@ describe('SettingsScreen sections', () => {
     ).toEqual(['settings-language']);
   });
 
-  it('shows only the This TV section without a profile, whose settings are not asked', () => {
+  it('shows only This TV and About Chute without a profile, whose settings are not asked', () => {
     renderWithoutProfile();
     expect(
       sectionList()
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['This TV']);
+    ).toEqual(['This TV', 'About Chute']);
     expect(screen.queryByTestId('settings-language')).toBeNull();
   });
 
@@ -292,7 +292,9 @@ describe('SettingsScreen focus', () => {
     await pressKey(KEY.down);
     await waitFor(() => expect(sectionButton('This TV')).toHaveFocus());
     await pressKey(KEY.down);
-    expect(sectionButton('This TV')).toHaveFocus();
+    await waitFor(() => expect(sectionButton('About Chute')).toHaveFocus());
+    await pressKey(KEY.down);
+    expect(sectionButton('About Chute')).toHaveFocus();
   });
 
   it('Right enters the rows on the first row, on its marked pill, and the section stays marked', async () => {
@@ -860,7 +862,7 @@ describe('SettingsScreen subtitle appearance row', () => {
       sectionList()
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['This TV']);
+    ).toEqual(['This TV', 'About Chute']);
   });
 
   /** Runs `body` with the manifest revision that introduced `key` set to `revision`. */
@@ -912,7 +914,7 @@ describe('SettingsScreen subtitle appearance row', () => {
         sectionList()
           .getAllByRole('button')
           .map((b) => b.textContent),
-      ).toEqual(['Language & Subtitles', 'This TV']);
+      ).toEqual(['Language & Subtitles', 'This TV', 'About Chute']);
       await waitFor(() => expect(sectionButton('Language & Subtitles')).toHaveFocus());
     });
   });
@@ -989,7 +991,7 @@ describe('SettingsScreen playback section (auto-play next)', () => {
     });
   }
 
-  it('lists Playback first, then Language & Subtitles and This TV, each with the rows that belong to it', async () => {
+  it('lists Playback first and About Chute last, each with the rows that belong to it', async () => {
     serveSettings(server);
     open();
     await showSection('Playback');
@@ -997,7 +999,14 @@ describe('SettingsScreen playback section (auto-play next)', () => {
       sectionList()
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Playback', 'Language & Subtitles', 'Appearance', 'Home & Libraries', 'This TV']);
+    ).toEqual([
+      'Playback',
+      'Language & Subtitles',
+      'Appearance',
+      'Home & Libraries',
+      'This TV',
+      'About Chute',
+    ]);
     const section = within(screen.getByTestId('settings-pane-playback'));
     expect(section.getByRole('heading', { level: 2, name: 'Playback' })).toBeInTheDocument();
     expect(section.getByText('Auto-play next episode')).toBeInTheDocument();
@@ -1019,7 +1028,7 @@ describe('SettingsScreen playback section (auto-play next)', () => {
     expect(screen.getByTestId('settings-language').closest('.settings-row')).toHaveTextContent(
       'Applies to this profile on all devices',
     );
-    await waitFor(() => expect(sectionList().getAllByRole('button')).toHaveLength(5));
+    await waitFor(() => expect(sectionList().getAllByRole('button')).toHaveLength(6));
   });
 
   it('reads the effective value: On by default', async () => {
