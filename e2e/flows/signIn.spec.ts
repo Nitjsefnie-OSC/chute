@@ -223,8 +223,20 @@ test('profiles: picker with a PIN profile, create a kids profile, choose it, ope
 }) => {
   const { origin, seen } = await startFakeSilo({
     profiles: [
-      { id: 'profile-1', name: 'Alex', has_pin: false, is_primary: true, is_child: false },
-      { id: 'profile-2', name: 'Sam', has_pin: true, is_primary: false, is_child: false },
+      {
+        id: 'profile-1',
+        name: 'Alexandria Example',
+        has_pin: false,
+        is_primary: true,
+        is_child: false,
+      },
+      {
+        id: 'profile-2',
+        name: 'Samantha Greenwood',
+        has_pin: true,
+        is_primary: false,
+        is_child: false,
+      },
     ],
   });
   await page.goto(`${distIndexUrl}?server=${origin}`);
@@ -246,6 +258,25 @@ test('profiles: picker with a PIN profile, create a kids profile, choose it, ope
   await page.keyboard.press('ArrowRight');
   const add = page.getByRole('button', { name: 'Profil hinzufügen' });
   await expect(add).toBeFocused();
+
+  // At 125% even Add profile can spill into the gap on Chromium 79.
+  const labels = await page.getByTestId('profile-list').evaluate(async (list) => {
+    const { documentElement, fonts } = list.ownerDocument;
+    documentElement.style.setProperty('--text-scale', '1.25');
+    await fonts.ready;
+    const bounds = [...list.querySelectorAll('button')].map((button) => {
+      const tile = button.getBoundingClientRect();
+      const { left, right } = button.querySelector('.tile-name')!.getBoundingClientRect();
+      return { left, right, inset: Math.min(left - tile.left, tile.right - right) };
+    });
+    documentElement.style.removeProperty('--text-scale');
+    return bounds;
+  });
+  expect(labels).toHaveLength(3);
+  for (const [index, label] of labels.entries()) {
+    expect(label.inset).toBeGreaterThanOrEqual(0);
+    if (index) expect(label.left - labels[index - 1]!.right).toBeGreaterThanOrEqual(48);
+  }
 
   // New profile: a name, a kids profile, Save with the keyboard only.
   await page.keyboard.press('Enter');

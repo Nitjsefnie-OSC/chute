@@ -1,6 +1,6 @@
 # Contributing to Chute
 
-Thank you for helping. Reports from TVs and webOS versions other than the test TV's are especially useful: the app is tested on webOS 24 and 26, and by a contributor on webOS 6 (an LG C1). It targets webOS 6 and newer, and nobody has reported on 22 and 23 yet.
+Thank you for helping. Reports from TVs and webOS versions other than the test TV's are especially useful: the app targets webOS 6 and newer, and the [README](README.md#before-you-install-it) lists which versions it was tested on so far.
 
 ## Reporting a bug or an idea
 

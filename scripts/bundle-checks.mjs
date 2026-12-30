@@ -79,8 +79,12 @@ export function checkStyles(css) {
     if (selector.includes(':is(') && !hasTwin(rule)) {
       report(rule, ':is() without a :-webkit-any() twin');
     }
-    for (const { type, prop } of rule.nodes) {
-      if (type === 'decl' && /^(aspect-ratio|inset(-.+)?)$/.test(prop)) report(rule, prop);
+    for (const node of rule.nodes) {
+      if (node.type !== 'decl') continue;
+      if (/^(aspect-ratio|inset(-.+)?)$/.test(node.prop)) report(rule, node.prop);
+      if (node.prop === 'overflow-wrap' && node.value === 'anywhere') {
+        report(rule, 'overflow-wrap: anywhere');
+      }
     }
   });
   return violations;

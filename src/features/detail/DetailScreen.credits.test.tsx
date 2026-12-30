@@ -293,7 +293,10 @@ describe('DetailScreen: the Cast & Crew strip of a movie', () => {
     serveDetail(server, { item: () => movie({ crew: [], cast }) });
     setup({ itemId: 'm1' });
     const row = await screen.findByTestId('row-cast');
-    expect(cardTitles(row)).toHaveLength(12);
+    fireEvent.mouseMove(document.body);
+    fireEvent.click(within(row).getByTestId('page-on'));
+    expect(within(row).getByTestId('page-on')).toHaveAttribute('data-dimmed', 'true');
+    expect(cardTitles(row).pop()).toBe('Actor 11');
   });
 });
 

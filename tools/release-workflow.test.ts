@@ -12,6 +12,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   expressionsInScripts,
@@ -43,15 +44,19 @@ describe('when CI runs', () => {
 });
 
 describe('the token', () => {
-  it('is read-only at the top and writes only in the publish job', () => {
+  const WRITERS = ['publish', 'nightly'];
+
+  it('is read-only at the top and writes only in the jobs that publish', () => {
     expect(read()).toMatch(/^permissions:\n {2}contents: read\n/m);
-    expect(read().match(/: write/g)).toHaveLength(1);
-    expect(job('publish')).toContain('    permissions:\n      contents: write\n');
+    expect(read().match(/: write/g)).toHaveLength(WRITERS.length);
+    for (const name of WRITERS)
+      expect(job(name)).toContain('    permissions:\n      contents: write\n');
   });
 
-  it('reaches exactly two places: the env of the steps that set the tag and create the release', () => {
-    expect(read().match(/GH_TOKEN/g)).toHaveLength(2);
-    expect(read().match(/github\.token/g)).toHaveLength(2);
+  it('reaches only the env of the steps that set the tag, create the release and update the nightly one', () => {
+    expect(read().match(/GH_TOKEN/g)).toHaveLength(3);
+    expect(read().match(/github\.token/g)).toHaveLength(3);
+    expect(stepText(job('nightly'), 'Update the nightly release')).toContain('GH_TOKEN');
     expect(read()).not.toMatch(/secrets[.:]/);
     for (const name of ['Set the tag', 'Create the release']) {
       const step = stepText(job('publish'), name);
@@ -62,23 +67,25 @@ describe('the token', () => {
     }
   });
 
-  it('never meets third-party code: publish has no checkout, no set-up and no npm', () => {
-    const publish = job('publish');
-    expect(publish).not.toContain('actions/checkout');
-    expect(publish).not.toContain('actions/setup');
-    expect(publish).not.toMatch(/\b(npm|npx|node)\b/);
-  });
+  it.each(WRITERS)(
+    'never meets third-party code: %s has no checkout, no set-up and no npm',
+    (name) => {
+      expect(job(name)).not.toContain('actions/checkout');
+      expect(job(name)).not.toContain('actions/setup');
+      expect(job(name)).not.toMatch(/\b(npm|npx|node)\b/);
+    },
+  );
 
   it('is not left in the working copy by any checkout', () => {
     const checkouts = read().match(/uses: actions\/checkout@/g) ?? [];
-    expect(checkouts).toHaveLength(3);
+    expect(checkouts).toHaveLength(4);
     expect(read().match(/persist-credentials: false/g)).toHaveLength(checkouts.length);
   });
 });
 
 describe('the jobs', () => {
-  it('are plan, gate, assets and publish, each waiting for what it needs', () => {
-    expect(jobNames(read())).toEqual(['plan', 'gate', 'assets', 'publish']);
+  it('of a release are plan, gate, assets and publish, each waiting for what it needs', () => {
+    expect(jobNames(read()).slice(0, 4)).toEqual(['plan', 'gate', 'assets', 'publish']);
     expect(job('plan')).not.toContain('needs:');
     expect(job('gate')).toContain('    needs: plan\n');
     expect(job('assets')).toContain('    needs: [plan, gate]\n');
@@ -87,13 +94,15 @@ describe('the jobs', () => {
 
   // An `always()` would let a release past a failed gate; without one a job waits for success.
   it('publish nothing after a failed gate, and nothing without a tag', () => {
-    expect(read()).not.toMatch(/always\(\)|failure\(\)|cancelled\(\)|continue-on-error/);
+    for (const name of ['plan', 'gate', 'assets', 'publish'])
+      expect(job(name)).not.toMatch(/always\(\)|failure\(\)|cancelled\(\)|continue-on-error/);
     expect(job('assets')).toContain('    if: needs.plan.outputs.tag\n');
   });
 
   it('are bounded in time', () => {
     const minutes = (name: string) => /^ {4}timeout-minutes: (\d+)$/m.exec(job(name))?.[1];
-    expect(['plan', 'assets', 'publish'].map(minutes)).toEqual(['5', '10', '10']);
+    const names = ['plan', 'assets', 'publish', 'nightly-assets', 'nightly'];
+    expect(names.map(minutes)).toEqual(['5', '10', '10', '10', '10']);
   });
 });
 
@@ -141,6 +150,31 @@ describe('plan', () => {
     expect(/\n {8}run: (.*)\n/.exec(step)?.[1]).toBe('node scripts/release-check.mjs "$TAG"');
   });
 
+  // GitHub's expression is one JavaScript understands, so the test asks it for each way to a release.
+  it.each([
+    ['a pull request', 'pull_request', '', '', true],
+    ['a push without a release', 'push', '', 'false', false],
+    ['a push whose tag CI sets', 'push', 'v0.8.0', 'true', true],
+    ['a push that brings its tag', 'push', 'v0.8.0', 'false', true],
+    ['a run by hand that sets the tag', 'workflow_dispatch', 'v0.8.0', 'true', true],
+    ['a run by hand for a tag that exists', 'workflow_dispatch', 'v0.8.0', 'false', false],
+    ['a run by hand without a tag', 'workflow_dispatch', '', '', false],
+  ])(
+    'checks the user guide on %s: %s, tag "%s", create "%s"',
+    (_, event_name, tag, create, runs) => {
+      const step = stepText(job('plan'), 'Check that the user guide has the new features');
+      const condition = /\n {8}if: (.*)\n/.exec(step)?.[1] ?? '';
+      const outputs = { tag, create };
+      expect(
+        Boolean(
+          runInNewContext(condition, { github: { event_name }, steps: { release: { outputs } } }),
+        ),
+      ).toBe(runs);
+      expect(step).toContain('          TAG: ${{ steps.release.outputs.tag }}\n');
+      expect(step).toContain('        run: node scripts/release-guide.mjs "$TAG"\n');
+    },
+  );
+
   it('installs nothing', () => {
     expect(job('plan')).not.toMatch(/run: npm|npx|\.github\/actions\/setup/);
   });
@@ -151,6 +185,12 @@ describe('gate', () => {
     expect(job('gate')).toContain('    uses: ./.github/workflows/gate.yml\n');
     expect(job('gate')).toContain(
       "ref: ${{ needs.plan.outputs.create == 'true' && github.sha || needs.plan.outputs.tag && format('refs/tags/{0}', needs.plan.outputs.tag) }}",
+    );
+  });
+
+  it('builds a nightly on a push without a tag to publish, never for a pull request or by hand', () => {
+    expect(job('gate')).toContain(
+      "nightly: ${{ github.event_name == 'push' && !needs.plan.outputs.tag }}\n",
     );
   });
 });
@@ -190,7 +230,8 @@ describe('assets and publish', () => {
 
   it('set the tag on GitHub only in publish, only when it is to be created, and before the release', () => {
     const publish = job('publish');
-    expect(read().match(/git\/(tags|refs)"/g)).toEqual(['git/tags"', 'git/refs"']);
+    expect(publish.match(/git\/(tags|refs)"/g)).toEqual(['git/tags"', 'git/refs"']);
+    expect(job('assets')).not.toContain('gh api');
     const step = stepText(publish, 'Set the tag');
     expect(step.match(/git\/(tags|refs)"/g)).toHaveLength(2);
     expect(step).toContain("        if: needs.plan.outputs.create == 'true'\n");

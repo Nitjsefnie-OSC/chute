@@ -1,5 +1,5 @@
 # The same gate as on the developer's machine (tools/verify.ps1), on every push to main and every pull
-# request, and the release of a version, in one run.
+# request, the release of a version and the nightly build, in one run.
 #
 # How a release happens: raise the version, write the changelog (tools/update-changelog.ps1 -Tag vX.Y.Z)
 # and commit both as `chore(release): X.Y.Z`. Then the version tag, in one of three ways:
@@ -26,10 +26,15 @@
 # service and the lock file must agree (scripts/release-check.mjs), and the full gate must be green: a
 # release never ships without it.
 #
+# The nightly build is the .ipk of the newest green push to main, a release's push included. It is one
+# release with the tag `nightly` that every such run updates in place: a new one each time would send a
+# notice to everyone who watches the repository. It is always marked as a pre-release, because the
+# community store that lists the app takes GitHub's latest normal release.
+#
 # The token that can write to the repository never meets third-party code: everything that runs npm ci
 # (install scripts), the tests, the build or git-cliff has read-only permissions and no token at all;
-# "publish" only downloads the finished files and calls gh (which also sets the tag), with no checkout
-# and no npm.
+# "publish" and "nightly" only download the finished files and call gh (which also sets the tags), with no
+# checkout and no npm.
 # No secrets are used or needed beyond that token (live checks skip themselves without .env.local).
 name: CI
 
@@ -56,7 +61,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Fails in the first minute when a release cannot work; without a tag it has nothing to do.
+  # Fails in the first minute when a release cannot work. Without a tag it has nothing to do, except in
+  # the pull request that raises the version, which learns here what the user guide is missing.
   plan:
     name: Plan
     runs-on: ubuntu-24.04
@@ -74,7 +80,7 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
 
-      # No npm ci: the two scripts have no dependencies.
+      # No npm ci: the scripts have no dependencies.
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -103,12 +109,21 @@ jobs:
           TAG: ${{ steps.release.outputs.tag }}
         run: node scripts/release-check.mjs "$TAG"
 
+      # Not for a tag that a run by hand publishes again: its commits cannot be changed any more.
+      - name: Check that the user guide has the new features
+        if: github.event_name == 'pull_request' || steps.release.outputs.tag && (github.event_name == 'push' || steps.release.outputs.create == 'true')
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: node scripts/release-guide.mjs "$TAG"
+
   gate:
     name: Gate
     needs: plan
     uses: ./.github/workflows/gate.yml
     with:
       ref: ${{ needs.plan.outputs.create == 'true' && github.sha || needs.plan.outputs.tag && format('refs/tags/{0}', needs.plan.outputs.tag) }}
+      # Every push to main (the only branch above) that publishes no release.
+      nightly: ${{ github.event_name == 'push' && !needs.plan.outputs.tag }}
 
   assets:
     name: Release assets
@@ -236,3 +251,132 @@ jobs:
           esac
           gh release create "$TAG" --verify-tag --title "Chute $version" --notes-file notes.md "${channel[@]}" \
             out/*.ipk out/*.ipk.sha256 out/*.manifest.json dist/THIRD_PARTY_NOTICES.txt
+
+  # With a version to release, only once that is out: the nightly build is never older than the release.
+  # The condition is spelled out because the release jobs are skipped on most pushes, and a job without
+  # one is skipped with them.
+  nightly-assets:
+    name: Nightly assets
+    needs: [plan, gate, publish]
+    if: >-
+      !cancelled() && github.event_name == 'push' && needs.gate.result == 'success' &&
+      (needs.publish.result == 'success' || needs.plan.outputs.tag == '')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # git-cliff reads the tags and the history, so the checkout must not be shallow.
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up
+        uses: ./.github/actions/setup
+
+      - name: Download the .ipk the gate built
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ipk
+          path: out
+
+      - name: Download the third-party notices
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: third-party-notices
+          path: out
+
+      # The names never change, so links to the files stay good. mv fails unless there is exactly one .ipk.
+      - name: Name and checksum the .ipk
+        run: |
+          file=io.github.thazzr.chute_nightly_all.ipk
+          mv out/*.ipk "out/$file"
+          cd out
+          sha256sum "$file" > "$file.sha256"
+
+      # git-cliff's section without its "Unreleased" heading; it has no lines when nothing came in.
+      - name: Write the title and the text
+        run: |
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          version=$(node -p "require('./package.json').version")
+          changes=$(npx --no-install git-cliff -c cliff.toml --unreleased --strip header)
+          TZ=UTC git log -1 --date=format-local:%F --format="Nightly %cd · ${GITHUB_SHA::7}" > title.txt
+          {
+            echo '> [!WARNING]'
+            echo "> Nobody has tried this build on a TV. For everyday use, take the [latest release]($repo/releases/latest)."
+            echo
+            echo "Built from commit [\`${GITHUB_SHA::7}\`]($repo/commit/$GITHUB_SHA). It carries the version number of the last release, $version, and the TV offers the next release as an update as usual."
+            echo
+            echo "## Changes since $version"
+            echo
+            grep -E '^(###|-) ' <<< "$changes" || echo "No changes since $version."
+          } > notes.md
+
+      - name: Upload the nightly assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-assets
+          path: |
+            out/
+            title.txt
+            notes.md
+          retention-days: 7
+          if-no-files-found: error
+
+  nightly:
+    name: Publish the nightly build
+    needs: nightly-assets
+    if: ${{ !cancelled() && needs.nightly-assets.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    # Runs overlap, and two must not write at once. By default GitHub keeps only the last one that waits
+    # and cancels the others, and the last to arrive may be the older commit; `max` lets all of them wait.
+    concurrency:
+      group: nightly
+      queue: max
+    steps:
+      - name: Download the nightly assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nightly-assets
+          path: nightly
+
+      # The tag moves first, and only forward: from then on no older run can write here, even when a later
+      # call fails. The files come last, so a failed upload leaves them missing or one build behind in a
+      # release that is marked as a pre-release, until this job or the next push repairs it.
+      - name: Update the nightly release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd nightly
+          current=$(gh api "repos/$GH_REPO/git/matching-refs/tags/nightly" \
+            --jq '.[] | select(.ref == "refs/tags/nightly") | .object.sha')
+          if [ -z "$current" ]; then
+            gh api --method POST "repos/$GH_REPO/git/refs" --silent -f ref=refs/tags/nightly -f sha="$GITHUB_SHA"
+          else
+            order=$(gh api "repos/$GH_REPO/compare/$current...$GITHUB_SHA" --jq .status)
+            case "$order" in
+              ahead | identical) ;;
+              behind)
+                echo "::notice::The nightly build is already newer than this commit."
+                exit 0
+                ;;
+              *)
+                echo "::error::The tag nightly is on $current, which is not in this commit's history ($order)."
+                exit 1
+                ;;
+            esac
+            gh api --method PATCH "repos/$GH_REPO/git/refs/tags/nightly" --silent -f sha="$GITHUB_SHA" -F force=true
+          fi
+
+          release=(--prerelease --latest=false --title "$(cat title.txt)" --notes-file notes.md)
+          if gh release view nightly > /dev/null; then
+            # GitHub makes a draft of a release whose tag was deleted; --draft=false brings it back.
+            gh release edit nightly --draft=false "${release[@]}"
+            gh release upload nightly --clobber out/*
+          else
+            gh release create nightly "${release[@]}" out/*
+          fi

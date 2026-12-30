@@ -79,10 +79,13 @@ export function metricsOf(shape: CardShape | CardMetrics): CardMetrics {
 
 const gapOf = (shape: CardShape | CardMetrics) => metricsOf(shape).gap ?? CARD_GAP;
 
-/** Cards that fit across the screen between the insets, the next one only partly. */
-export function rowVisibleCards(shape: CardShape | CardMetrics): number {
+/**
+ * Cards that fit across the screen between the insets, the next one only partly. `before` is the
+ * space the cards do not have: the row's left inset, and what else its cards leave free.
+ */
+export function rowVisibleCards(shape: CardShape | CardMetrics, before = ROW_INSET): number {
   const step = rowStep(shape);
-  return Math.floor((SCREEN_WIDTH - 2 * ROW_INSET + gapOf(shape)) / step);
+  return Math.floor((SCREEN_WIDTH - before - ROW_INSET + gapOf(shape)) / step);
 }
 
 /** Distance between the left edges of two neighbouring cards. */

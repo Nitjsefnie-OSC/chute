@@ -5,7 +5,7 @@ order: 2
 
 # Testing on your TV
 
-Chute is tested on two TVs: a 2024 LG with webOS 24 and 26, and a contributor's LG C1 with webOS 6. Every other model is new ground, above all TVs with webOS 22 and 23. An hour with your TV tells the project things no other test can.
+Chute is tested on a handful of TVs. The project's page lists [which webOS versions](https://github.com/Thazzr/chute#before-you-install-it) that covers; every other one is new ground. An hour with your TV tells the project things no other test can.
 
 ## You need
 
@@ -30,7 +30,7 @@ Follow the [install guide](https://github.com/Thazzr/chute/blob/main/docs/instal
 
 Note the version in the file's name. You need it for the report.
 
-To try what comes after the latest release, install the [nightly build](nightly.md) instead.
+To try what comes after the latest release, install the [nightly build](nightly.md) instead. Releases come on Fridays, so a report about the nightly build helps most until Thursday.
 
 ### With LG's command line
 
@@ -78,6 +78,15 @@ If you have them, try a 4K title, an HDR or Dolby Vision title, and one with sur
 - On Home's tab, does **Back** ask **Exit the app?**
 - If you have a Magic Remote: point and click, use the wheel, hold the click on a card.
 - If your remote has Play, Pause or colour keys, try them. See [The remote](../guide/remote.md).
+
+### 5. What only some servers have
+
+The maintainer's server does not have everything Silo can do, so these need yours:
+
+- **Live TV:** open the guide. With the nightly build, or from version 0.16.0 on, also start a channel, change it, pause and choose **Go live**.
+- **Badges of your own** and **rows of collections**, if your server's owner has set them up.
+
+The [open test issue](https://github.com/Thazzr/chute/issues?q=is%3Aissue+is%3Aopen+%22What+to+test+on+your+TV%22+in%3Atitle) lists what the current version needs tried most.
 
 ## What to report
 

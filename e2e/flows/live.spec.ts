@@ -86,6 +86,46 @@ test('Live TV opens the timed guide, reads a program, and returns focus without 
   expect(calls().every((call) => call.startsWith('GET '))).toBe(true);
 });
 
+async function checkChannelList(page: Page) {
+  let answer!: () => void;
+  const ready = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/api/v2/tv/channels?*', async (route) => {
+    await ready;
+    await route.continue();
+  });
+  await page.keyboard.press('ArrowDown');
+  const list = page.locator('.live-channel-list');
+  await expect(key(page, 'live-cancel')).toBeVisible();
+  await expect(list.getByRole('button')).toHaveCount(1);
+  const placeholders = list.locator('.skeleton');
+  await expect(placeholders).toHaveCount(8);
+  const rows = await placeholders.evaluateAll((items) =>
+    items.map((item) => {
+      const { width, height, top, bottom } = item.getBoundingClientRect();
+      const win = item.ownerDocument.defaultView!;
+      const style = win.getComputedStyle(item);
+      const visible =
+        top >= 0 &&
+        bottom <= win.innerHeight &&
+        item.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) &&
+        style.backgroundColor !== 'rgba(0, 0, 0, 0)';
+      const inert = item.tabIndex < 0 && style.pointerEvents === 'none';
+      return { width, height, top, visible, inert };
+    }),
+  );
+  answer();
+  const channels = list.locator('button[aria-pressed]');
+  await expect(channels.first()).toBeFocused();
+  const { width, height, y } = (await channels.first().boundingBox())!;
+  const step = (await channels.nth(1).boundingBox())!.y - y;
+  for (const [i, row] of rows.entries()) {
+    const top = rows[0]!.top + i * step;
+    expect(row).toEqual({ width, height, top, visible: true, inert: true });
+  }
+  await page.keyboard.press('Escape');
+  await expect(key(page, 'live-toggle')).toBeFocused();
+}
+
 for (const width of [1920, 1280]) {
   test(
     'Live TV guide tunes a scheduled library file and Back stops it at ' + width + ' px',
@@ -115,6 +155,7 @@ for (const width of [1920, 1280]) {
       });
       expect(request.start_position).toBeGreaterThanOrEqual(600);
       expect(calls().filter((call) => call === 'POST channels/1/tune')).toHaveLength(1);
+      await checkChannelList(page);
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('live-player')).toHaveCount(0);
       await expect(program).toBeFocused();

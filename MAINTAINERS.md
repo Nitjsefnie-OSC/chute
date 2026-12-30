@@ -27,7 +27,7 @@ Every pull request needs a green gate. Beyond that:
 | is a fix whose checks prove it (`Fixes #n`) | once a maintainer has read the diff |
 | is a fix of what is shown, whose proof is owed on a TV (`Refs #n`) | once a maintainer has read the diff and the report of a run on a TV, the author's included |
 | is any other fix whose proof is owed on a TV (`Refs #n`) | by the owner, after it ran on a TV |
-| adds a feature or a screen | by the owner; a new screen is looked at on a TV, or in pictures from its author, before it is hardened |
+| adds a feature or a screen | by the owner, after it ran on a TV; a new screen is looked at there, or in pictures from its author, before it is hardened |
 | touches the playback session or the protocol | by the owner, after it ran on a TV with the screen on |
 | changes tooling, a workflow, `CLAUDE.md` or this page | by the owner |
 
@@ -41,13 +41,15 @@ Nobody merges their own pull request without a second pair of eyes, except the o
 
 ## Releases
 
-A release is made as soon as one of these holds:
+From 2027-01-01 on a release comes once a week, on Friday, when something a viewer can see has come in. One fault does not wait: when the app does not start, nobody can sign in or nothing plays, its fix is released at once.
 
-1. a feature is merged and confirmed on a TV (a MINOR version);
-2. a fix is merged for a fault a viewer meets (a PATCH version, without waiting for more);
-3. a week has passed since the last release and something a viewer can see has come in.
+Changes to documentation, tests or the build alone start no release. A week runs like this:
 
-Changes to documentation, tests or the build alone start no release. And none is made while a merged pull request still owes its proof on a TV, while the gate on `main` is red, or before `main` has been installed and walked through on a TV once.
+- Features come in until Wednesday evening, after that only fixes.
+- On Thursday `main` is installed and walked through on a TV. That state is what Friday releases.
+- What is still unproven on a TV or broken by then is taken out again and comes a week later. It does not hold up the rest.
+
+A release always carries all of `main`, so all of it is walked through before a fix that does not wait, too. And none is made while the gate on `main` is red.
 
 Between releases, the [nightly build](https://thazzr.github.io/chute/contribute/nightly) carries what is on `main`.
 

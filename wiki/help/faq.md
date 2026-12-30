@@ -17,7 +17,7 @@ Nothing. You need your own Silo server, or access to one.
 
 ### Which TVs does it run on?
 
-LG TVs from 2021 on (webOS 6 and newer). It is developed and tested on webOS 24 and 26, and a contributor tests it on webOS 6 (an LG C1). webOS 22 and 23 are untested, and on older TVs some screens may not look right yet.
+LG TVs from 2021 on (webOS 6 and newer). The project's page lists [which webOS versions it was tested on](https://github.com/Thazzr/chute#before-you-install-it). On older TVs some screens may not look right yet.
 
 ### Is it in the LG Content Store?
 

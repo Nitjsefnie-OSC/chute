@@ -4,6 +4,7 @@
   "settings.section.language": "Language & Subtitles",
   "settings.section.tv": "This TV",
   "settings.section.about": "About Chute",
+  "settings.about.nightly": "Nightly of {date} · {commit}",
   "settings.about.license": "License",
   "settings.about.source": "Source code",
   "settings.about.qrLabel": "QR code for the source repository",
