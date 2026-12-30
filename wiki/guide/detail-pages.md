@@ -35,7 +35,7 @@ Press OK on a pill to change it. **Auto** follows your profile's settings. **Res
 
 ## Series, seasons and episodes
 
-A series page shows its seasons. Each season has a page of its own with its episodes. When a series has more seasons than fit on the screen, **Left** and **Right** reach them all, and so do the two arrows beside "total" while you use the Magic Remote's pointer.
+A series page shows its seasons. Each season has a page of its own with its episodes. When a series has more seasons than fit on the screen, **Left** and **Right** reach them all, and so do the arrows at the ends of the row while you point at it with the Magic Remote.
 
 ![A series page with the Resume button and the episodes of a season](/img/detail-series-episodes.webp)
 

@@ -89,9 +89,9 @@ The server ends a playback that stays paused for a long time. Choose **Resume fr
 
 That is spoiler protection. Turn it off under **Settings → Appearance**: **Blur unwatched episode images**.
 
-### For You or Calendar is missing.
+### For You, Requests, Calendar or Notifications is missing.
 
-Both are in the menu of the **Discover** tab, and only when your server offers them.
+They are in the menu of the **Discover** tab, and only when your server offers them. For **Requests** your profile also needs the permission to make them.
 
 ### How do I get a card's menu?
 
@@ -105,11 +105,11 @@ That is intended. Most settings belong to your profile and apply on all devices.
 
 ### Is there Live TV?
 
-Half of it. The [guide](../guide/live-tv.md) shows what is on; watching a channel is still to come.
+Yes, when your server offers TV channels. See [Live TV](../guide/live-tv.md).
 
 ### What else is planned but not there yet?
 
-Requests for titles that are missing from your library, Watch Party, notifications, and music and audiobooks. The [roadmap](https://github.com/Thazzr/chute/blob/main/docs/roadmap.md) has the full list.
+Watch Party, and music and audiobooks. The [roadmap](https://github.com/Thazzr/chute/blob/main/docs/roadmap.md) has the full list.
 
 ### What is not planned?
 
@@ -122,7 +122,7 @@ Requests for titles that are missing from your library, Watch Party, notificatio
 
 ### What does Chute send, and where?
 
-Chute talks to your Silo server and nowhere else, with one exception: the still pictures of YouTube trailers come from YouTube's image host, because the server has no picture for them. The app sends no sign-in and no title along with those requests. YouTube sees your IP address, as with any picture on the web.
+Chute talks to your Silo server and nowhere else, with two exceptions, both for pictures the server does not have: the stills of YouTube trailers come from YouTube's image host, and the pictures of titles you can [request](../guide/personal.md#requests) come from TMDB's. The app sends no sign-in and no title along with them. Both hosts see your IP address, as with any picture on the web.
 
 ### Where is my sign-in kept?
 
