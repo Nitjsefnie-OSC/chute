@@ -12,7 +12,7 @@ order: 1
 - A phone or computer, to confirm the sign-in.
 
 ::: warning Older TVs are less tested
-Chute is developed and tested on a 2024 LG TV (webOS 24 and 26). It is built to run on TVs from 2021 on, but those are less tested, and some screens may not look right there yet. If you have such a TV, your [report](../contribute/testing-on-your-tv.md) helps a lot.
+Chute is built to run on TVs from 2021 on. The project's page lists [which webOS versions it was tested on](https://github.com/Thazzr/chute#before-you-install-it); on older TVs some screens may not look right yet. If you have such a TV, your [report](../contribute/testing-on-your-tv.md) helps a lot.
 :::
 
 ## Install the app
@@ -76,8 +76,8 @@ The **Sign in** screen shows a web address, a QR code and a short code.
 
 If your account has more than one profile, the app asks **Who's watching?**
 
-- Choose your profile with OK. A profile with a PIN asks for it.
-- **Add profile** creates a new one, with an optional PIN.
+- Choose your profile with OK. A profile with a PIN asks for its four digits and opens after the last one.
+- **Add profile** creates a new one, with an optional PIN of four digits. A longer or shorter PIN set in another Silo app does not work here; change it there to four digits.
 - After you pick a profile, the app may ask whether to open it automatically next time. You can change that later under **Profile at launch** in the profile menu.
 
 ![The Who's watching screen with the profiles of the account](/img/profile-picker.webp)

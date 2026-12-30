@@ -3,8 +3,8 @@
 # rest together:
 #   checks   every step but e2e
 #   e2e      the Playwright tests in shards, each with a build of its own
-#   report   merges the shards into the reports a single run writes, and writes the job summary and
-#            the status for the README's test results card
+#   report   merges the shards into the reports a single run writes, writes the job summary and the
+#            status for the README's test results card, and ends red unless both jobs above are green
 # The jobs run third-party code (npm ci with its install scripts, the build, the tests), so they are
 # read-only and get no token and no secret. A release publishes the .ipk that "checks" built.
 name: Gate
@@ -200,3 +200,16 @@ jobs:
           path: playwright-report/
           retention-days: 30
           if-no-files-found: warn
+
+      # The rules of main require this job alone, so it answers for the whole gate. Last, because a red
+      # run is to show its reports too.
+      - name: Fail unless the whole gate is green
+        if: always()
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          E2E: ${{ needs.e2e.result }}
+        run: |
+          if [ "$CHECKS" != success ] || [ "$E2E" != success ]; then
+            echo "::error::The gate is not green (checks: $CHECKS, e2e: $E2E)."
+            exit 1
+          fi
