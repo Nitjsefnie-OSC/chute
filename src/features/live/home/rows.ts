@@ -9,6 +9,8 @@ export type OnNowItem = components['schemas']['TVOnNowItem'];
 
 export interface LiveRow {
   id: string;
+  /** As the server names it; it can be empty. */
+  title: string;
   shape: 'landscape';
   row: TVHomeRow;
   items: OnNowItem[];
@@ -57,6 +59,7 @@ export function useLiveRows(enabled: boolean) {
         if (!data) throw toApiError(error, response);
         return {
           id: `tv:${row.id}`,
+          title: row.title,
           shape: 'landscape',
           row,
           items: data.items.slice(0, row.item_limit),

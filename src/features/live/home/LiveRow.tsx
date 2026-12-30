@@ -8,7 +8,7 @@ import {
   useMediaUrl,
   useSpoilerSettings,
   type CardContext,
-  type FocusIndexMemory,
+  type RowPlace,
 } from '../../../ui/media';
 import { onPlayKey } from '../../detail/playKey';
 import type { TVChannel, TVHomeRow } from '../capabilities';
@@ -135,23 +135,18 @@ export function LiveHero({ item }: { item: OnNowItem }) {
 
 export const OnNowRow = memo(function OnNowRow({
   live,
-  memory,
-  mounted,
   rowIndex,
   onRowFocused,
   onCardFocused,
   onLive,
-}: {
+  ...place
+}: RowPlace & {
   live: LiveRow;
-  memory: FocusIndexMemory;
-  mounted: boolean;
-  rowIndex: number;
-  onRowFocused: (index: number) => void;
   onCardFocused: (rowId: string, channelId: string) => void;
   onLive: (row: TVHomeRow, channel?: TVChannel) => void;
 }) {
   const t = useT();
-  const { row, id } = live;
+  const { row } = live;
   const renderCard = useCallback(
     (item: OnNowItem, ctx: CardContext) => (
       <LiveCard
@@ -165,16 +160,14 @@ export const OnNowRow = memo(function OnNowRow({
   );
   return (
     <Row
-      rowId={id}
-      title={row.title || t('home.live.onNow')}
+      {...place}
+      title={place.title || t('home.live.onNow')}
       shape="landscape"
       items={live.items}
       getKey={channelId}
-      memory={memory}
-      mounted={mounted}
       onExploreAll={live.hasMore ? () => onLive(row) : undefined}
       onRowFocused={() => onRowFocused(rowIndex)}
-      onCardFocused={(item) => onCardFocused(id, item.channel.id)}
+      onCardFocused={(item) => onCardFocused(place.rowId, item.channel.id)}
       renderCard={renderCard}
     />
   );

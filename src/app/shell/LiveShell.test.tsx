@@ -113,6 +113,7 @@ function open(
       onOpenDetail={vi.fn()}
       onExploreSection={vi.fn()}
       onWatchTonight={vi.fn()}
+      onOpenRequest={vi.fn()}
       onOpenCollection={vi.fn()}
       onOpenPerson={vi.fn()}
       onOpenBoxSet={vi.fn()}

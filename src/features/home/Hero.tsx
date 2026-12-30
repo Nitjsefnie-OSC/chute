@@ -17,10 +17,10 @@ import {
   type SectionCollection,
 } from '../../ui/media';
 import { itemDetailOptions } from '../detail/queries';
-import { Carousel, HeroError } from './Carousel';
-import { heroMeta } from './heroMeta';
-import type { StackRow } from './RowStack';
 import type { LiveRow, OnNowItem } from '../live/home/rows';
+import { Carousel, HeroError } from './Carousel';
+import type { CatalogStackRow } from './catalogRows';
+import { heroMeta } from './heroMeta';
 
 /** How long the focus must rest on a card before the hero follows it. */
 export const HERO_REST_MS = 250;
@@ -60,7 +60,7 @@ export type FocusedRowCard =
   | { live: OnNowItem; item?: undefined; shape?: undefined; collection?: undefined };
 
 /** Artwork can change without a focus move. The same title can appear in several different rows. */
-export function useFocusedRowCard(rows: readonly (StackRow | LiveRow)[]) {
+export function useFocusedRowCard(rows: readonly (CatalogStackRow | LiveRow)[]) {
   const [focus, setFocus] = useState<
     | { rowId: string; contentId: string }
     | { rowId: string; channelId: string }

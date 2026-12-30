@@ -83,6 +83,7 @@ async function open() {
       onOpenDetail={nothing}
       onExploreSection={nothing}
       onWatchTonight={() => undefined}
+      onOpenRequest={() => undefined}
       onOpenCollection={nothing}
       onOpenPerson={nothing}
       onOpenBoxSet={nothing}

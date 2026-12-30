@@ -1,12 +1,14 @@
 import { act, screen, waitFor } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { Profiler } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Session } from '../../api/session';
 import { getCurrentFocusKey, setFocus } from '../../app/nav';
-import { account } from '../../test/apiFixtures';
+import { account, BASE_URL } from '../../test/apiFixtures';
 import { homeSection, resumeEpisode, serveHome } from '../../test/homeFixtures';
 import { KEY, pressKey } from '../../test/keys';
+import { onNow, tvRow } from '../../test/liveShellFixtures';
 import { memoryStorage, renderWithSilo } from '../../test/renderFlow';
 import { cardFocusKey, FocusIndexMemory } from '../../ui/media';
 import type { RowProps } from '../../ui/media';
@@ -143,6 +145,39 @@ describe('HomeScreen: focus moves', () => {
     expect(getCurrentFocusKey()).toBe(cardFocusKey('cw', 'e2'));
     // The row moved its own focus; the screen, which rendered too, gave no row a new prop.
     expect(commits.get('cw') ?? 0).toBeGreaterThan(0);
+    expect(rowDraws).toEqual([]);
+  });
+
+  it('gives no row a new prop when the focus moves along an On Now row', async () => {
+    serveHome(server, { sections: [homeSection('a', 5)] });
+    server.use(
+      http.get(`${BASE_URL}/api/v2/tv/home-rows`, () =>
+        HttpResponse.json({ items: [tvRow('stations')] }),
+      ),
+      http.get(`${BASE_URL}/api/v2/tv/on-now`, () => HttpResponse.json(onNow())),
+    );
+    const view = renderWithSilo(
+      <HomeScreen
+        rowMemory={new FocusIndexMemory()}
+        onLive={() => {}}
+        onPlay={() => {}}
+        onOpenDetail={() => {}}
+        onExploreSection={() => {}}
+        onOpenCollection={() => {}}
+      />,
+      { session: signedIn() },
+    );
+    await screen.findByTestId('row-tv:stations');
+    await screen.findByTestId('row-a');
+    await waitFor(() => expect(view.queryClient.isFetching()).toBe(0));
+    await act(async () => {
+      await setFocus(cardFocusKey('tv:stations', 'one'));
+    });
+    rowDraws.length = 0;
+
+    await pressKey(KEY.right);
+    expect(getCurrentFocusKey()).toBe(cardFocusKey('tv:stations', 'two'));
+    expect(screen.getByTestId('live-hero')).toHaveTextContent('Music');
     expect(rowDraws).toEqual([]);
   });
 
