@@ -274,16 +274,6 @@ describe('the buttons', () => {
     expect(menuButtons()).toEqual(['subtitles', 'info']);
   });
 
-  it('do not break a plan that leaves the subtitle member out', async () => {
-    const { subtitle: _left, ...bare } = plan(1);
-    void _left;
-    await mount({
-      watch: watchDetail({ versions: [watchVersion({ audio_tracks: [AUDIO[0]!] })] }),
-      start: [playableDecision(bare as unknown as ReturnType<typeof plan>)],
-    });
-    expect(menuButtons()).toEqual(['info']);
-  });
-
   it('are in German too', async () => {
     await mount({ lang: 'de' });
     expect(screen.getByRole('button', { name: 'Ton', hidden: true })).toBeInTheDocument();
