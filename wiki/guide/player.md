@@ -40,6 +40,8 @@ All keys are listed under [The remote](remote.md#in-the-player).
 
 When the server knows where an intro, a recap or the credits are, a button appears at the bottom right: **Skip intro**, **Skip recap** or **Skip credits**. It has the focus as it appears, so one press on **OK** skips. **Back** hides it.
 
+Where only the credits are left of an episode, the button says **Next episode** and starts that at once.
+
 In the settings you choose whether intros are skipped **Never**, on request (**Ask**) or **Automatically**. After an automatic skip, **Watch intro** takes you back for a few seconds.
 
 ## The menus
@@ -86,7 +88,7 @@ Shortly before an episode ends, the **Up next** screen appears. The episode keep
 
 ![The Up next screen with the episode still playing in a small picture and the next episode beside it](/img/player-up-next.webp)
 
-- **Play Next Up** starts the next episode now. When the episode has ended, a countdown starts it by itself.
+- **Play Next Up** starts the next episode now. Otherwise it starts by itself as this one ends; the countdown shows how long that is.
 - **Auto-play** switches that off and on.
 - **Close** stays with the current episode.
 - **On Deck**, under the small picture, shows other titles you are in the middle of. **Left** leads there, **Right** back to the next episode.
