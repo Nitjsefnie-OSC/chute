@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toApiError } from '../../api/client';
 import { getPlatform } from '../../platform';
@@ -358,6 +358,9 @@ function useManifestRevision(profileId: string) {
         '/api/v2/settings/contract/capabilities',
         {},
       );
+      // A server without the contract answers 404. That is an answer, not a failed read: asking
+      // again would change nothing.
+      if (response.status === 404) return null;
       if (!data) throw toApiError(error, response);
       // Not offered (or not for this account): everything stays at its default.
       return data.state === 'available' && data.allowed !== false ? data.manifest_revision : null;
@@ -440,8 +443,16 @@ export function useProfileSettings(): {
   const values = effective.data ?? DEFAULTS;
   // Without a profile there is nothing to ask. Otherwise the capabilities settle first; the
   // values are awaited only when the server has something to say about them.
-  const known =
+  const settled =
     profileId === '' || (!capabilities.isPending && (keys.length === 0 || !effective.isPending));
+  // A failed read is tried again for every new reader and counts as pending meanwhile. A reader
+  // that already shows the defaults because of it keeps them as known until real values come. A
+  // new reader waits, so that nothing starts with the defaults while the values are on their way.
+  const reader = `${baseUrl} ${profileId}`;
+  const [defaultsShownFor, setDefaultsShownFor] = useState<string | null>(null);
+  const showsDefaults = settled && effective.data === undefined ? reader : null;
+  if (settled && showsDefaults !== defaultsShownFor) setDefaultsShownFor(showsDefaults);
+  const known = settled || defaultsShownFor === reader;
   const answered =
     capabilities.data !== undefined && (keys.length === 0 || effective.data !== undefined);
   return {

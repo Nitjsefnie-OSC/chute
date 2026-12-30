@@ -69,8 +69,8 @@ export interface SettingsServe {
   manifestRevision?: number;
   /** Introduced-in revision per key, as the server's manifest has them. */
   introducedIn?: Record<string, number>;
-  /** Overrides of the capability document, or `fail` for a 500. */
-  capabilities?: Partial<S['SettingsContractCapabilities']> | 'fail';
+  /** Overrides of the capability document, `missing` for a 404 (no settings contract), or `fail` for a 500. */
+  capabilities?: Partial<S['SettingsContractCapabilities']> | 'missing' | 'fail';
   /** The stored values of the profile (any key; the rest answer the contract default). */
   values?: Record<string, unknown>;
   /** The languages the server suggests per key (`suggested_values` of the effective answer). */
@@ -156,6 +156,7 @@ export function serveSettings(server: SetupServer, options: SettingsServe = {}):
     http.get(`${BASE_URL}/api/v2/settings/contract/capabilities`, async ({ request }) => {
       calls.capabilities.push(request.clone());
       await options.gate;
+      if (options.capabilities === 'missing') return new HttpResponse(null, { status: 404 });
       if (options.capabilities === 'fail') return new HttpResponse(null, { status: 500 });
       const document: S['SettingsContractCapabilities'] = {
         api_version: 1,
