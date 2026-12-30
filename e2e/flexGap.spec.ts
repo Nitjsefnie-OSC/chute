@@ -1,9 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import postcss from 'postcss';
+import { fakeNotification } from './fake/notifications.ts';
 import { startFakeSilo, stopFakeServers } from './fakeSilo.ts';
+import { pressUntilFocused } from './flows/support.ts';
 import { pickEntry } from './bar.ts';
 import { distIndexUrl } from './paths.ts';
+import { tab, toHome } from './reachability/harness.ts';
 
 test.afterAll(stopFakeServers);
 
@@ -36,6 +39,125 @@ test('every built flex gap has a child margin in the same scope', async ({ page 
 });
 
 for (const native of [true, false]) {
+  const mode = native ? 'with native flex gap' : 'without native flex gap';
+
+  // Suppress gaps only on flex boxes in the measured subtree. The old engine still spaces Grid items.
+  async function prepareLayout(container: Locator) {
+    await container.evaluate(async (el, native) => {
+      const doc = el.ownerDocument;
+      await doc.fonts.ready;
+      if (native) return;
+      doc.documentElement.classList.add('no-flex-gap');
+      const boxes = [el, ...el.querySelectorAll('*')];
+      const flex = boxes.filter((box) =>
+        doc.defaultView!.getComputedStyle(box).display.endsWith('flex'),
+      );
+      for (const box of flex) box.style.gap = '0';
+    }, native);
+  }
+
+  for (const width of [1920, 1280]) {
+    test(`Guide time controls and On Now spacing at ${width}px ${mode}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: (width * 9) / 16 });
+      const { origin } = await startFakeSilo({ live: 'allowed' });
+      await toHome(page, origin);
+      await pressUntilFocused(page, 'ArrowRight', tab(page, 'Live'));
+      await page.keyboard.press('Enter');
+      const tools = page.locator('.live-guide-tools');
+      await prepareLayout(tools);
+      const times = await tools.evaluate((row) => {
+        const [earlier, today, later] = [...row.querySelectorAll('button')]
+          .slice(-3)
+          .map((button) => button.getBoundingClientRect());
+        return {
+          inset: row.getBoundingClientRect().right - later!.right,
+          gaps: [today!.left - earlier!.right, later!.left - today!.right],
+        };
+      });
+      const gap = width === 1920 ? 14 : 6;
+      expect.soft(times).toEqual({ inset: 0, gaps: [gap, gap] });
+
+      await page.keyboard.press('ArrowDown');
+      await expect(page.getByRole('button', { name: 'TV-Programm' })).toBeFocused();
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('Enter');
+      const cell = page.locator('.live-guide-on-now').first();
+      await expect(cell.locator('.live-guide-progress')).toBeVisible();
+      await prepareLayout(cell);
+      const spacing = await cell.evaluate((button) => {
+        const [now, next] = button.querySelectorAll('.live-guide-label');
+        const fill = button.querySelector('.live-guide-progress')!.getBoundingClientRect();
+        return {
+          origin: fill.left - button.getBoundingClientRect().left - button.clientLeft,
+          labels: next!.getBoundingClientRect().left - now!.getBoundingClientRect().right,
+        };
+      });
+      expect(spacing).toEqual({ origin: 0, labels: width === 1920 ? 14 : 8 });
+    });
+  }
+
+  test(`720p PIN keys are equal and line up in columns ${mode}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const { origin } = await startFakeSilo({
+      profiles: [
+        { id: 'profile-1', name: 'Alex', has_pin: true, is_primary: true, is_child: false },
+      ],
+    });
+    await page.goto(`${distIndexUrl}?server=${origin}`);
+    await expect(page.getByLabel('Serveradresse')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: /Alex/ })).toBeFocused({ timeout: 10_000 });
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: '1', exact: true })).toBeFocused();
+    const pad = page.getByTestId('pin-entry').locator('.pad');
+    await prepareLayout(pad);
+    const layout = await pad.getByRole('button').evaluateAll((keys) => {
+      const boxes = keys.map((key) => key.getBoundingClientRect());
+      return {
+        widths: [...new Set(boxes.map((box) => box.width))],
+        shifts: [...new Set(boxes.map((box, i) => box.left - boxes[i % 3]!.left))],
+        gap: boxes[1]!.left - boxes[0]!.right,
+      };
+    });
+    expect(layout).toEqual({ widths: [120], shifts: [0], gap: 8 });
+  });
+
+  test(`Discover fits the bell, German label and 99+ at 125% text ${mode}`, async ({ page }) => {
+    const notifications = Array.from({ length: 100 }, (_, i) =>
+      fakeNotification(`n${i}`, Date.now()),
+    );
+    const { origin } = await startFakeSilo({ notifications, largeText: true }, page);
+    await toHome(page, origin);
+    await pressUntilFocused(page, 'ArrowRight', tab(page, 'Entdecken'));
+    await page.keyboard.press('Enter');
+    const entry = page.getByRole('menuitem', { name: /^Benachrichtigungen/ });
+    await expect(entry).toContainText(/Benachrichtigungen\s*99\+/);
+    await prepareLayout(entry);
+    const layout = await entry.evaluate((item) => {
+      const icon = item.querySelector('svg')!;
+      const bell = icon.getBoundingClientRect();
+      const range = item.ownerDocument.createRange();
+      range.selectNodeContents(icon.nextSibling!);
+      const label = range.getBoundingClientRect();
+      range.selectNodeContents(item.lastChild!);
+      const count = range.getBoundingClientRect();
+      return {
+        icon: bell.width,
+        beforeLabel: label.left - bell.right,
+        afterLabel: count.left - label.right,
+        rightInset: item.getBoundingClientRect().right - count.right,
+        visible: label.width > 0 && count.width > 0,
+      };
+    });
+    const gaps = `${layout.beforeLabel}px and ${layout.afterLabel}px`;
+    expect.soft(layout.icon, `Bell width with label gaps of ${gaps}`).toBe(32);
+    expect.soft(layout.beforeLabel).toBeGreaterThanOrEqual(20);
+    expect.soft(layout.afterLabel).toBeGreaterThanOrEqual(20);
+    expect.soft(layout.rightInset).toBeGreaterThanOrEqual(0);
+    expect(layout.visible).toBe(true);
+  });
+
   test(`flex spacing from sign-in to details ${native ? 'with' : 'without'} native flex gap`, async ({
     page,
   }) => {
