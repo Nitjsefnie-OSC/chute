@@ -109,6 +109,8 @@ jobs:
     uses: ./.github/workflows/gate.yml
     with:
       ref: ${{ needs.plan.outputs.create == 'true' && github.sha || needs.plan.outputs.tag && format('refs/tags/{0}', needs.plan.outputs.tag) }}
+      # Every push to main (the only branch above) that publishes no release.
+      nightly: ${{ github.event_name == 'push' && !needs.plan.outputs.tag }}
 
   assets:
     name: Release assets

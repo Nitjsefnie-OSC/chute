@@ -35,7 +35,9 @@ describe('the jobs of the gate', () => {
 
   it('checks runs every step but e2e and keeps the .ipk, the notices and the reports', () => {
     const checks = job('checks');
-    expect(checks).toContain('run: pwsh -NoProfile -File tools/verify.ps1 -Skip e2e\n');
+    expect(checks).toContain(
+      'NIGHTLY: ${{ inputs.nightly }}\n        run: pwsh -NoProfile -File tools/verify.ps1 -Skip e2e\n',
+    );
     expect(checks).toMatch(/name: ipk\n {10}path: out\/\*\.ipk\n/);
     expect(checks).toMatch(
       /name: third-party-notices\n {10}path: dist\/THIRD_PARTY_NOTICES\.txt\n/,

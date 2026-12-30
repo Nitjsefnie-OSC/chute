@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { appBuild } from './build/appBuild.ts';
 import { flexGap } from './build/flexGap.ts';
 import { webosHtml } from './build/webosHtml.ts';
 
@@ -20,12 +21,16 @@ const ci = Boolean(process.env.CI);
 // stryker.config.mjs sets this: a mutation run only needs the tests of src/ (see there).
 const mutation = Boolean(process.env.SILO_MUTATION);
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ command, mode }) => ({
   base: './',
   plugins: [react(), webosHtml()],
   css: { postcss: { plugins: [flexGap] } },
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
+    // Tests and the dev server are never a nightly, also where the gate builds one.
+    __APP_BUILD__: JSON.stringify(
+      command === 'build' ? appBuild(pkg.version, process.env.NIGHTLY) : pkg.version,
+    ),
   },
   server: siloServer
     ? { proxy: { '/api': { target: siloServer, changeOrigin: true, secure: true } } }

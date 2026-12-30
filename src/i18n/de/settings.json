@@ -4,6 +4,7 @@
   "settings.section.language": "Sprache & Untertitel",
   "settings.section.tv": "Dieser TV",
   "settings.section.about": "Über Chute",
+  "settings.about.nightly": "Nightly vom {date} · {commit}",
   "settings.about.tmdb": "Bilder von Titeln, die nicht in deiner Mediathek sind, lädt Chute von TMDB (themoviedb.org). TMDB unterstützt oder prüft Chute nicht.",
   "settings.sections.label": "Bereiche",
   "settings.scope.profile": "Gilt für dieses Profil auf allen Geräten",
