@@ -60,6 +60,7 @@ function setup(target: DetailTarget, lang: Language = 'en') {
         onOpenDetail={(next) => nav.push({ name: 'detail', target: next })}
         onOpenPerson={(next) => nav.push({ name: 'person', target: next })}
         onOpenBoxSet={() => undefined}
+        onOpenCollection={() => undefined}
         onBack={() => nav.pop()}
       />
     ) : (
@@ -787,7 +788,7 @@ describe('DetailScreen: the order of the sections under the hero', () => {
     });
     setup({ itemId: 's1' });
     await screen.findByTestId('row-similar');
-    await screen.findByTestId('season-rail');
+    await screen.findByTestId('row-seasons');
     expect(zones()).toEqual(['seasons', 'extras', 'trailers', 'cast', 'similar']);
     const order = [
       'card:extras-trailer:local-1',
@@ -798,7 +799,7 @@ describe('DetailScreen: the order of the sections under the hero', () => {
     ];
     await focusKeyIs('detail-play');
     await pressKey(KEY.down);
-    await waitFor(() => expect(getCurrentFocusKey()).toMatch(/^season:/));
+    await waitFor(() => expect(getCurrentFocusKey()).toMatch(/^card:seasons:/));
     for (const key of order) {
       await pressKey(KEY.down);
       await focusKeyIs(key);

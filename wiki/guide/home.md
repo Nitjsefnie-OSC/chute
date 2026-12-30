@@ -46,6 +46,8 @@ The rows are your server's: **Continue Watching**, **Next Up**, **Recently Added
 
 Cards in **Continue Watching** and **Next Up** resume where you stopped.
 
+When a poster is changed in Silo, the new one appears on the TV by itself: on Home, in the libraries, in search, in your lists and on title pages.
+
 ## The card menu: hold OK
 
 Hold **OK** on any title's card for its menu. The yellow key on the remote opens it too.

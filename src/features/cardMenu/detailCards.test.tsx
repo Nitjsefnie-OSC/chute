@@ -62,7 +62,7 @@ const EPISODE: Card = {
 const SIBLING: Card = { ...EPISODE, page: 'e11', key: 'card:more-episodes:e12' };
 const SEASON: Card = {
   page: 'ser',
-  key: 'season:2',
+  key: 'card:seasons:2',
   title: 'Season 2',
   id: 'season-2',
   plays: 'e21',
@@ -122,6 +122,7 @@ async function open(card: Card, first: Partial<Show> = {}, fails = false) {
       onOpenDetail={onOpenDetail}
       onOpenPerson={vi.fn()}
       onOpenBoxSet={vi.fn()}
+      onOpenCollection={vi.fn()}
       onBack={vi.fn()}
     />,
     { session: signedInSession() },

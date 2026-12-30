@@ -23,10 +23,11 @@ import { catalogItem } from '../../test/flowFixtures';
 import { KEY, pressKey } from '../../test/keys';
 import { memoryStorage, newQueryClient, testDevice, withCardMenu } from '../../test/renderFlow';
 import type { BoxSetTarget } from '../boxset/boxSetMemory';
+import type { CollectionTarget } from '../library/targets';
 import type { PersonTarget } from '../person/personMemory';
 import { DetailMemory, type DetailTarget } from './detailMemory';
 import { DetailScreen, type PlayRequest } from './DetailScreen';
-import { CARD_SIZE, CardPrefsProvider } from '../../ui/media';
+import { CARD_SIZE, CardPrefsProvider, type SectionCollection } from '../../ui/media';
 import { DETAIL_LOGO_WIDTH, EPISODE_ROW_CARD, SEASON_CARD } from './layout';
 import { stubPixelRatio } from '../../test/pixelRatio';
 
@@ -45,7 +46,8 @@ type Screen =
   | { name: 'detail'; target: DetailTarget }
   | { name: 'player'; request: PlayRequest }
   | { name: 'person'; target: PersonTarget }
-  | { name: 'boxSet'; target: BoxSetTarget };
+  | { name: 'boxSet'; target: BoxSetTarget }
+  | { name: 'collection'; target: CollectionTarget };
 
 /**
  * The detail page on a screen stack with a stub player: Play and OK on an episode push the stub,
@@ -72,6 +74,10 @@ function setup(
       <div data-testid="boxset-stub">
         {current.target.boxSetId}|{current.target.libraryId}|{current.target.boxSetTitle}
       </div>
+    ) : current.name === 'collection' ? (
+      <div data-testid="collection-stub">
+        {current.target.collectionId}|{current.target.libraryId}|{current.target.title}
+      </div>
     ) : current.name === 'person' ? (
       <div data-testid="person-stub">
         {current.target.personId}|{current.target.personName}
@@ -87,6 +93,7 @@ function setup(
         onOpenDetail={(next) => nav.push({ name: 'detail', target: next })}
         onOpenPerson={(next) => nav.push({ name: 'person', target: next })}
         onOpenBoxSet={(next) => nav.push({ name: 'boxSet', target: next })}
+        onOpenCollection={(next) => nav.push({ name: 'collection', target: next })}
         onBack={() => {
           onBack();
           nav.pop();
@@ -971,6 +978,152 @@ describe('DetailScreen: the box set row of a movie', () => {
   });
 });
 
+describe('DetailScreen: the collections that hold the title', () => {
+  const similar = [catalogItem({ content_id: 'x1', title: 'Similar One' })];
+  const saga: SectionCollection = {
+    id: 'c1',
+    source: 'library',
+    library_id: 'lib-1',
+    title: 'Great Saga',
+    poster_url: '',
+    poster_is_collage: false,
+    item_count: 7,
+  };
+  const rainy: SectionCollection = {
+    ...saga,
+    id: 'u1',
+    source: 'user',
+    library_id: undefined,
+    title: 'Rainy Days',
+    item_count: 2,
+  };
+  const others = [
+    catalogItem({ content_id: 'o1', title: 'Saga One' }),
+    catalogItem({ content_id: 'o2', title: 'Saga Two' }),
+  ];
+  const capabilities = { item_collections: true };
+  const row = () => screen.findByTestId('row-also-in');
+  /** From Play down past the pills to the first card of the row; the movie has no cast. */
+  async function toRow(first: string) {
+    await focusKeyIs('detail-play');
+    await pressKey(KEY.down);
+    await focusKeyIs('detail-pill-subtitles');
+    await pressKey(KEY.down);
+    await focusKeyIs(first);
+  }
+
+  it('shows the other titles of the only collection under its name, before More like this', async () => {
+    const calls = serveDetail(server, {
+      capabilities,
+      collections: { items: [saga], preview_items: others },
+      similar,
+    });
+    setup({ itemId: 'm1' });
+    expect(within(await row()).getByRole('heading', { name: 'Great Saga' })).toBeInTheDocument();
+    expect(
+      within(await row())
+        .getAllByTestId('card-title')
+        .map((el) => el.textContent),
+    ).toEqual(['Saga One', 'Saga Two']);
+    expect(calls.collections.map(({ id }) => id)).toEqual(['m1']);
+    await screen.findByTestId('row-similar');
+    await toRow('card:also-in:o1');
+    await pressKey(KEY.down);
+    await focusKeyIs('card:similar:x1');
+    await pressKey(KEY.up);
+    await focusKeyIs('card:also-in:o1');
+  });
+
+  it('opens another title of it, and with Explore all the collection; Back returns onto the card', async () => {
+    serveDetail(server, {
+      item: (id) => itemDetail({ content_id: id, title: id === 'o2' ? 'Saga Two' : 'First Title' }),
+      capabilities,
+      collections: { items: [saga], preview_items: others },
+    });
+    setup({ itemId: 'm1' });
+    await row();
+    await toRow('card:also-in:o1');
+    await pressKey(KEY.right);
+    await pressKey(KEY.enter);
+    await waitFor(() => expect(screen.getByTestId('detail-title')).toHaveTextContent('Saga Two'));
+    await pressKey(KEY.back);
+    await focusKeyIs('card:also-in:o2');
+    await pressKey(KEY.right);
+    await focusKeyIs('card:also-in:explore');
+    await pressKey(KEY.enter);
+    expect(await screen.findByTestId('collection-stub')).toHaveTextContent('c1|lib-1|Great Saga');
+    await pressKey(KEY.back);
+    await focusKeyIs('card:also-in:explore');
+  });
+
+  it('shows a card for each of several collections; OK opens it, and Back returns onto the card', async () => {
+    serveDetail(server, { capabilities, collections: { items: [saga, rainy], preview_items: [] } });
+    setup({ itemId: 'm1' });
+    expect(within(await row()).getByRole('heading', { name: 'Also in' })).toBeInTheDocument();
+    await toRow('card:also-in:library:c1');
+    await pressKey(KEY.right);
+    await focusKeyIs('card:also-in:user:u1');
+    await pressKey(KEY.enter);
+    // A personal collection has no library.
+    expect(await screen.findByTestId('collection-stub')).toHaveTextContent('u1||Rainy Days');
+    await pressKey(KEY.back);
+    await focusKeyIs('card:also-in:user:u1');
+  });
+
+  it('shows the card of the only collection when the title stands alone in it', async () => {
+    serveDetail(server, { capabilities, collections: { items: [saga], preview_items: [] } });
+    setup({ itemId: 'm1' });
+    expect(within(await row()).getByRole('heading', { name: 'Also in' })).toBeInTheDocument();
+    expect(within(await row()).getByRole('button', { name: /Great Saga/ })).toBeInTheDocument();
+  });
+
+  it('has no row for a title in no collection, or when the read fails', async () => {
+    for (const collections of [undefined, 'fail'] as const) {
+      const calls = serveDetail(server, { capabilities, collections, similar });
+      const { unmount } = setup({ itemId: 'm1' });
+      await screen.findByTestId('row-similar');
+      await waitFor(() => expect(calls.collections).toHaveLength(1));
+      await sleep(50);
+      expect(screen.queryByTestId('row-also-in')).toBeNull();
+      expect(document.querySelector('[data-zone="alsoIn"]')).toBeNull();
+      unmount();
+    }
+  });
+
+  it('asks for a series, and for neither a season nor an episode', async () => {
+    for (const type of ['series', 'season', 'episode']) {
+      const calls = serveDetail(server, {
+        item: () => itemDetail({ content_id: 't1', type, title: 'A Title', versions: [] }),
+        capabilities,
+        collections: { items: [saga, rainy], preview_items: [] },
+      });
+      const { unmount } = setup({ itemId: 't1' });
+      await ready();
+      await sleep(50);
+      expect(calls.collections.map(({ id }) => id)).toEqual(type === 'series' ? ['t1'] : []);
+      expect(screen.queryAllByTestId('row-also-in')).toHaveLength(type === 'series' ? 1 : 0);
+      unmount();
+    }
+  });
+
+  it('is not asked for on a server that does not say it answers', async () => {
+    for (const older of [{}, { item_collections: false }, 'fail'] as const) {
+      const calls = serveDetail(server, {
+        capabilities: older,
+        collections: { items: [saga, rainy], preview_items: [] },
+        similar,
+      });
+      const { unmount } = setup({ itemId: 'm1' });
+      await screen.findByTestId('row-similar');
+      await waitFor(() => expect(calls.capabilities).toBeGreaterThan(0));
+      await sleep(50);
+      expect(calls.collections).toEqual([]);
+      expect(screen.queryByTestId('row-also-in')).toBeNull();
+      unmount();
+    }
+  });
+});
+
 describe('DetailScreen: loading and errors', () => {
   it('shows a skeleton of the page while the item loads', async () => {
     serveDetail(server, {
@@ -1123,10 +1276,10 @@ describe('DetailScreen: a series', () => {
     const calls = serveDetail(server, { item: () => series(), seasons, episodes });
     setup({ itemId: 's1' });
     await ready();
-    await screen.findByTestId('season-rail');
+    await screen.findByTestId('row-seasons');
     expect(labels()).toEqual(['Specials', 'Season 1', 'Season 2']);
     expect(screen.getByRole('heading', { name: 'Seasons' })).toBeInTheDocument();
-    expect(screen.getByTestId('seasons-head-total')).toHaveTextContent('3 total');
+    expect(screen.getByTestId('row-seasons')).toHaveTextContent('3 total');
     expect(screen.queryByTestId('episode-grid')).toBeNull();
     expect(calls.seasons).toEqual(['s1']);
     // Only the episode "Play" needs is read: no season is listed on the series page.
@@ -1153,7 +1306,7 @@ describe('DetailScreen: a series', () => {
       episodes,
     });
     setup({ itemId: 's1' });
-    await screen.findByTestId('season-rail');
+    await screen.findByTestId('row-seasons');
     expect(labels()).toEqual(['Season 1', 'The Rising', 'Season 3']);
     expect(screen.getAllByTestId('season-count').map((el) => el.textContent)).toEqual([
       '7 episodes',
@@ -1199,7 +1352,7 @@ describe('DetailScreen: a series', () => {
       episodes,
     });
     setup({ itemId: 's1' });
-    await screen.findByTestId('season-rail');
+    await screen.findByTestId('row-seasons');
     const badge = (name: RegExp) => within(card(name)).queryByTestId('card-badge');
     await waitFor(() => expect(badge(/Season 1/)).toHaveTextContent('Complete'));
     expect(badge(/Season 2/)).toHaveTextContent('5/8');
@@ -1216,7 +1369,7 @@ describe('DetailScreen: a series', () => {
       episodes,
     });
     setup({ itemId: 's1' });
-    await screen.findByTestId('season-rail');
+    await screen.findByTestId('row-seasons');
     expect(
       within(card(/Season 1/))
         .getByTestId('art')
@@ -1228,40 +1381,40 @@ describe('DetailScreen: a series', () => {
   it('opens the page of a season on OK, and Back returns onto its card', async () => {
     const calls = serveDetail(server, { item, seasons, episodes });
     setup({ itemId: 's1' });
-    await screen.findByTestId('season-rail');
+    await screen.findByTestId('row-seasons');
     await pressKey(KEY.down);
-    await focusKeyIs('season:0');
+    await focusKeyIs('card:seasons:0');
     await pressKey(KEY.right);
     await pressKey(KEY.right);
-    await focusKeyIs('season:2');
+    await focusKeyIs('card:seasons:2');
     await pressKey(KEY.enter);
     expect(await screen.findByTestId('detail-breadcrumb')).toHaveTextContent('A Show');
     expect(calls.items).toContain('season-2');
     await pressKey(KEY.back);
-    await screen.findByTestId('season-rail');
-    await focusKeyIs('season:2');
+    await screen.findByTestId('row-seasons');
+    await focusKeyIs('card:seasons:2');
   });
 
   it('remembers a season far along a long row when the page comes back from its page', async () => {
     const many = Array.from({ length: 14 }, (_, i) => seasonOf(i + 1));
     serveDetail(server, { item, seasons: many, episodes });
     setup({ itemId: 's1' });
-    await screen.findByTestId('season-rail');
+    await screen.findByTestId('row-seasons');
     await pressKey(KEY.down);
-    await focusKeyIs('season:1');
+    await focusKeyIs('card:seasons:1');
     for (let n = 2; n <= 12; n += 1) await pressKey(KEY.right);
-    await focusKeyIs('season:12');
+    await focusKeyIs('card:seasons:12');
     await pressKey(KEY.enter);
     expect(await screen.findByTestId('detail-breadcrumb')).toHaveTextContent('A Show');
     await pressKey(KEY.back);
-    await screen.findByTestId('season-rail');
-    await focusKeyIs('season:12');
+    await screen.findByTestId('row-seasons');
+    await focusKeyIs('card:seasons:12');
   });
 
   it('opens a season on a click', async () => {
     serveDetail(server, { item, seasons, episodes });
     setup({ itemId: 's1' });
-    await screen.findByTestId('season-rail');
+    await screen.findByTestId('row-seasons');
     fireEvent.click(card(/Season 1/));
     expect(await screen.findByTestId('detail-breadcrumb')).toHaveTextContent('Season 1');
   });
@@ -1273,7 +1426,7 @@ describe('DetailScreen: a series', () => {
       episodes,
     });
     const { onPlay } = setup({ itemId: 's1' });
-    await screen.findByTestId('season-rail');
+    await screen.findByTestId('row-seasons');
     fireEvent.keyDown(card(/Season 2/), { keyCode: 415 });
     expect(onPlay).toHaveBeenCalledTimes(1);
     expect(onPlay).toHaveBeenCalledWith({
@@ -1290,7 +1443,7 @@ describe('DetailScreen: a series', () => {
       episodes,
     });
     const { onPlay } = setup({ itemId: 's1' });
-    await screen.findByTestId('season-rail');
+    await screen.findByTestId('row-seasons');
     fireEvent.keyDown(card(/Season 1/), { keyCode: 415 });
     fireEvent.keyDown(card(/Season 2/), { keyCode: 13 });
     expect(onPlay).not.toHaveBeenCalled();
@@ -1299,19 +1452,19 @@ describe('DetailScreen: a series', () => {
   it('goes from the actions down to the first season, along the row and back up', async () => {
     serveDetail(server, { item: () => series(), seasons, episodes });
     setup({ itemId: 's1' });
-    await screen.findByTestId('season-rail');
+    await screen.findByTestId('row-seasons');
     await focusKeyIs('detail-play');
     await pressKey(KEY.down);
-    await focusKeyIs('season:0');
+    await focusKeyIs('card:seasons:0');
     await pressKey(KEY.right);
-    await focusKeyIs('season:1');
+    await focusKeyIs('card:seasons:1');
     await pressKey(KEY.right);
-    await focusKeyIs('season:2');
+    await focusKeyIs('card:seasons:2');
     // The end of the row holds the focus.
     await pressKey(KEY.right);
-    await focusKeyIs('season:2');
+    await focusKeyIs('card:seasons:2');
     await pressKey(KEY.left);
-    await focusKeyIs('season:1');
+    await focusKeyIs('card:seasons:1');
     await pressKey(KEY.up);
     await waitFor(() => expect(inActions()).toBe(true));
   });
@@ -1319,10 +1472,10 @@ describe('DetailScreen: a series', () => {
   it('fades the hero and scrolls the page to the row once a season has the focus', async () => {
     serveDetail(server, { item: () => series(), seasons, episodes });
     setup({ itemId: 's1' });
-    await screen.findByTestId('season-rail');
+    await screen.findByTestId('row-seasons');
     expect(screen.getByTestId('detail-seasons')).toHaveAttribute('data-faded', 'false');
     await pressKey(KEY.down);
-    await focusKeyIs('season:0');
+    await focusKeyIs('card:seasons:0');
     expect(screen.getByTestId('detail-hero').querySelector('.detail-text')).toHaveAttribute(
       'data-faded',
       'true',
@@ -1343,7 +1496,7 @@ describe('DetailScreen: a series', () => {
     expect(
       within(screen.getByTestId('seasons-skeleton')).getAllByTestId('card-skeleton').length,
     ).toBeGreaterThan(5);
-    await screen.findByTestId('season-rail');
+    await screen.findByTestId('row-seasons');
     expect(screen.queryByTestId('seasons-skeleton')).toBeNull();
   });
 
@@ -1408,7 +1561,7 @@ describe('DetailScreen: a series', () => {
     expect(message).toHaveTextContent('The seasons could not be loaded.');
     serveDetail(server, { item: () => series(), seasons, episodes });
     fireEvent.click(within(message).getByRole('button', { name: 'Try again' }));
-    await screen.findByTestId('season-rail');
+    await screen.findByTestId('row-seasons');
   });
 
   it('shows the cast of a series in the Cast & Crew strip, with More like this after it', async () => {
@@ -1445,7 +1598,7 @@ describe('DetailScreen: a series with one season', () => {
     const calls = serveDetail(server, { item: () => series(), seasons: only, episodes });
     setup({ itemId: 's1' });
     await screen.findByTestId('episode-grid');
-    expect(screen.queryByTestId('season-rail')).toBeNull();
+    expect(screen.queryByTestId('row-seasons')).toBeNull();
     expect(screen.queryByTestId('seasons-skeleton')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Episodes' })).toBeInTheDocument();
     expect(screen.getByTestId('episodes-head-total')).toHaveTextContent('3 total');
@@ -1463,7 +1616,7 @@ describe('DetailScreen: a series with one season', () => {
     serveDetail(server, { item: () => series(), seasons: [seasonOf(0)], episodes });
     setup({ itemId: 's1' });
     await screen.findByTestId('episode-grid');
-    expect(screen.queryByTestId('season-rail')).toBeNull();
+    expect(screen.queryByTestId('row-seasons')).toBeNull();
   });
 
   it('shows a skeleton of stills in the grid while the episodes load, then the grid', async () => {

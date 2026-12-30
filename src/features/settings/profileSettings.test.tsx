@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { setupServer } from 'msw/node';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { HttpResponse, http } from 'msw';
 import { Session } from '../../api/session';
@@ -587,10 +587,128 @@ describe('useProfileSetting', () => {
       renderWithSilo(<Answered />, { session: sessionOf() });
       await shows('answered', 'answered: yes');
       cleanup();
-      const calls = serveSettings(server, { capabilities: { allowed: false } });
-      renderWithSilo(<Answered />, { session: sessionOf() });
-      await shows('answered', 'answered: yes');
+      for (const capabilities of [{ allowed: false }, 'missing'] as const) {
+        const calls = serveSettings(server, { capabilities });
+        renderWithSilo(<Answered />, { session: sessionOf() });
+        await shows('answered', 'answered: yes');
+        expect(calls.effective).toHaveLength(0);
+        cleanup();
+      }
+    });
+  });
+
+  describe('when one more reader is mounted later', () => {
+    /** One reader from the start, which notes everything it draws, and one more after a click. */
+    function mountReaders(queryClient = newQueryClient()) {
+      const drawn: string[] = [];
+      function First() {
+        const { value, known } = useProfileSetting('ui.title_art');
+        const text = `${String(value)}|${known ? 'known' : 'unknown'}`;
+        useEffect(() => {
+          drawn.push(text);
+        }, [text]);
+        return <div data-testid="first">{text}</div>;
+      }
+      function Readers() {
+        const [more, setMore] = useState(false);
+        return (
+          <>
+            <First />
+            {more ? <Consumer name="later" /> : <button onClick={() => setMore(true)}>more</button>}
+          </>
+        );
+      }
+      renderWithSilo(<Readers />, { session: sessionOf(), queryClient });
+      return drawn;
+    }
+
+    it('asks a server without the contract (404) only once, and stays known', async () => {
+      const calls = serveSettings(server, { capabilities: 'missing' });
+      const drawn = mountReaders();
+      await shows('first', 'true|known');
+      fireEvent.click(screen.getByText('more'));
+      await shows('later', 'true|known');
+      expect(calls.capabilities).toHaveLength(1);
       expect(calls.effective).toHaveLength(0);
+      expect(drawn).toEqual(['true|unknown', 'true|known']);
+    });
+
+    /** A promise that a test resolves itself, to look at the screen while an answer is held back. */
+    function heldBack() {
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      return { gate, release: () => act(async () => release()) };
+    }
+
+    it.each([
+      ['500', 'fail'],
+      ['503', 'unavailable'],
+    ] as const)(
+      'asks again after failed capabilities (%s), and what is on screen stays known until the values are there',
+      async (_status, failed) => {
+        serveSettings(server, { capabilities: failed });
+        const drawn = mountReaders();
+        await shows('first', 'true|known');
+        const capabilities = heldBack();
+        const values = heldBack();
+        const calls = serveSettings(server, {
+          values: { 'ui.title_art': false },
+          gate: capabilities.gate,
+          effectiveGate: values.gate,
+        });
+        fireEvent.click(screen.getByText('more'));
+        await waitFor(() => expect(calls.capabilities).toHaveLength(1));
+        await shows('later', 'true|unknown');
+        expect(screen.getByTestId('first')).toHaveTextContent('true|known');
+        await capabilities.release();
+        await waitFor(() => expect(calls.effective).toHaveLength(1));
+        await shows('later', 'true|unknown');
+        expect(screen.getByTestId('first')).toHaveTextContent('true|known');
+        await values.release();
+        await shows('first', 'false|known');
+        await shows('later', 'false|known');
+        expect(drawn).toEqual(['true|unknown', 'true|known', 'false|known']);
+      },
+    );
+
+    it('asks again after a failed value read, and what is on screen stays known while it does', async () => {
+      serveSettings(server, { effective: 'fail' });
+      const drawn = mountReaders();
+      await shows('first', 'true|known');
+      const values = heldBack();
+      const calls = serveSettings(server, {
+        values: { 'ui.title_art': false },
+        effectiveGate: values.gate,
+      });
+      fireEvent.click(screen.getByText('more'));
+      await waitFor(() => expect(calls.effective).toHaveLength(1));
+      await shows('later', 'true|unknown');
+      expect(screen.getByTestId('first')).toHaveTextContent('true|known');
+      await values.release();
+      await shows('first', 'false|known');
+      await shows('later', 'false|known');
+      expect(drawn).toEqual(['true|unknown', 'true|known', 'false|known']);
+    });
+
+    it('does not show the defaults as known when the contract changes after a failure', async () => {
+      const queryClient = newQueryClient();
+      serveSettings(server, { capabilities: 'fail' });
+      const drawn = mountReaders(queryClient);
+      await shows('first', 'true|known');
+      serveSettings(server, { manifestRevision: 20, values: { 'ui.title_art': false } });
+      await act(() => queryClient.invalidateQueries());
+      await shows('first', 'false|known');
+      const values = heldBack();
+      const calls = serveSettings(server, {
+        values: { 'ui.title_art': false },
+        effectiveGate: values.gate,
+      });
+      act(() => void queryClient.invalidateQueries({ queryKey: ['settings', 'capabilities'] }));
+      await waitFor(() => expect(calls.effective).toHaveLength(1));
+      await shows('first', 'true|unknown');
+      await values.release();
+      await shows('first', 'false|known');
+      expect(drawn.slice(3)).toEqual(['true|unknown', 'false|known']);
     });
   });
 

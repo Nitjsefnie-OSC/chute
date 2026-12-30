@@ -17,16 +17,18 @@ Chute is developed and tested on a 2024 LG TV (webOS 24 and 26). It is built to 
 
 ## Install the app
 
-Chute is not in the LG Content Store yet. That is the goal. Until then you install it with LG's **Developer Mode**:
+Chute is in its first app store: the [Awesome App Store](https://tolgakurtuluss.github.io/awesome-webos/#io.github.thazzr.chute), a community store for LG TVs. It is not in the LG Content Store yet. That is the goal, and until then you need LG's **Developer Mode**:
 
 1. Turn on Developer Mode on the TV.
-2. Download the `.ipk` file from the [releases page](https://github.com/Thazzr/chute/releases).
-3. Install it from your computer.
+2. Put the Awesome App Store on the TV, once, from your computer.
+3. Open the store on the TV, search for Chute and install it. Updates come the same way.
 
-The [install guide](https://github.com/Thazzr/chute/blob/main/docs/install.md) walks you through every step. It takes about 15 minutes the first time and needs no command line.
+You can leave the store out and install the `.ipk` file from the [releases page](https://github.com/Thazzr/chute/releases) from your computer instead.
+
+The [install guide](https://github.com/Thazzr/chute/blob/main/docs/install.md) walks you through both ways. It takes about 15 minutes the first time and needs no command line.
 
 ::: warning Developer Mode runs out
-A Developer Mode session lasts 1000 hours, about 41 days. When it runs out, the TV removes Chute and your sign-in. Extend the session in the Developer Mode app now and then. The install guide says how.
+A Developer Mode session lasts 1000 hours, about 41 days. When it runs out, the TV removes Chute, your sign-in and the store. Extend the session in the Developer Mode app now and then. The install guide says how.
 :::
 
 ## Start the app
@@ -44,6 +46,8 @@ The first screen is **Connect to a server**.
 3. Choose **Connect**.
 
 ![The Connect to a server screen with the Server address field and the Connect button](/img/connect-to-server.webp)
+
+If the address starts with `http://`, a line below the field says that the connection is not encrypted: anyone listening on the network can see your sign-in and what you watch. You can connect all the same. If your server offers HTTPS, use its `https://` address.
 
 If the address is wrong, the app tells you why:
 

@@ -5,6 +5,30 @@ import { startFakeSilo, stopFakeServers } from '../fakeSilo.ts';
 
 test.afterAll(stopFakeServers);
 
+test('server entry: a plain HTTP address says that it is not encrypted, an HTTPS one does not, and Connect goes on, keyboard only', async ({
+  page,
+}) => {
+  const { origin } = await startFakeSilo({ codePending: true });
+  const field = page.getByLabel('Serveradresse');
+  const plain = page.getByTestId('server-plain');
+  await page.goto(`${distIndexUrl}?server=https://silo.example.test`);
+  await expect(field).toBeFocused();
+  await expect(plain).toHaveCount(0);
+
+  await page.goto(`${distIndexUrl}?server=${origin}`);
+  await expect(field).toBeFocused();
+  await expect(plain).toContainText('unverschlüsselt');
+  // The viewer can change the address: with https:// the hint goes, with http:// it is back.
+  await field.fill(origin.replace('http:', 'https:'));
+  await expect(plain).toHaveCount(0);
+  await field.fill(origin);
+  await expect(plain).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('button', { name: 'Verbinden' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('user-code')).toBeVisible();
+});
+
 test('server entry, code sign-in, single profile and the first list, keyboard only', async ({
   page,
 }) => {
@@ -515,9 +539,13 @@ test('two servers: code sign-in on A, password sign-in on B, switching and remov
   // The row goes a moment before the dialog, which ignores Back until the removal is through.
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(serverRow(page, 'Silo A')).toBeFocused();
-  // A is the one left: Back leaves the list for A's shell, still signed in.
+  // A is the one left: Back leaves the list for A's shell, still signed in, and lands on the avatar
+  // whose menu opened the list.
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('server-name')).toHaveText('Silo A');
+  await expect(page.getByRole('button', { name: /Profilmenü für/ })).toBeFocused();
+  // Back on the bar leads to the Home tab.
+  await page.keyboard.press('Escape');
   // B's session is gone: adding B again asks for a sign-in instead of opening its shell.
   await openServerListFromShell(page);
   await page.getByRole('button', { name: 'Server hinzufügen' }).click();

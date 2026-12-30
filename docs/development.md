@@ -199,8 +199,8 @@ Whatever depends on the TV goes below the two interfaces. The app asks what the 
 | Path | What is there |
 |---|---|
 | `src/api/` | the generated client, the transport layer (direct or through the JS service), sign-in tokens and refresh |
-| `src/app/` | app root, flow and routing, the shell with the top bar, focus navigation (`nav/`), server list |
-| `src/features/` | the screens: sign-in, profiles, home, library, detail, box sets, person, search, settings, branding |
+| `src/app/` | app root, flow and routing, the shell with the top bar, focus navigation (`nav/`), server list, the connection for the server's events (`eventSocket.ts`) |
+| `src/features/` | the screens, a folder for each area: sign-in, home, library, detail, Live TV, settings and the rest |
 | `src/playback/` | the player: engine over the video element and hls.js, the protocol v3 session (`session/`), the overlay (`osd/`), menus, skips, subtitles, the device profile |
 | `src/platform/` | the `Platform` adapter: everything webOS-specific, with a browser implementation (a Tizen one follows in Phase 6); `shared/` holds what both use, among it the encrypted store for sign-ins |
 | `src/ui/` | shared UI: cards, rows, grids, skeletons, images |
@@ -226,5 +226,6 @@ Whatever depends on the TV goes below the two interfaces. The app asks what the 
   - The tag can still be set locally instead: `git tag -a v0.X.0 -m "<short description>"` on the last commit, then `git push --atomic origin main v0.X.0`.
   - The run's `Plan` job finds the tag and checks that it and the versions agree (`scripts/release-tag.mjs`, `scripts/release-check.mjs`); the gate runs on the tag, or on the commit the tag will be on; `Release assets` takes the `.ipk` the gate built and writes its SHA-256, the Homebrew manifest (`scripts/homebrew-manifest.mjs`: id, version and title from `appinfo.json`, the description from `package.json`) and the notes (the tag's message and that version's changelog section); `Publish the release` creates the GitHub release with the `.ipk`, the checksum and `THIRD_PARTY_NOTICES.txt`. Only that last job holds a token that can write (it also sets the tag), and it runs no code from the repository or from npm.
   - A tag with a SemVer pre-release suffix (`v0.4.0-rc.1`) becomes a pre-release; every other tag becomes a normal release, marked as the latest.
+  - The [Awesome webOS](https://tolgakurtuluss.github.io/awesome-webos/) catalog, and with it the store app on people's TVs, takes the latest release by itself once a day. It wants one `.ipk` in the release and leaves an app out whose file was replaced afterwards ([its rules](https://github.com/tolgakurtuluss/awesome-webos/blob/main/CATALOG.md)). So a faulty release is followed by a new one and never given another file.
   - By hand: run the CI workflow with the tag as its input `tag`. A tag that does not exist yet also needs the input `summary` and a run on `main`, and is set on that run's commit after the gate. If the release itself fails after the tag was set, run all jobs again, not only the failed ones. For a tag that exists, e.g. one that reached GitHub without its commit's run, it runs the gate for that tag first, marks the release as the latest only when no higher version exists, and works for tags from v0.8.0 on (older trees lack the gate's jobs).
 - The build writes `THIRD_PARTY_NOTICES.txt` into the bundle (`scripts/third-party-notices.mjs`). It fails when a bundled package has a license that is not compatible with the MPL-2.0.

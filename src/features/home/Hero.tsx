@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { whenNavIdle } from '../../app/nav';
 import { useSilo } from '../../app/SiloContext';
 import { useLanguage, useT, type MessageKey } from '../../i18n';
@@ -19,6 +19,8 @@ import {
 import { itemDetailOptions } from '../detail/queries';
 import { Carousel, HeroError } from './Carousel';
 import { heroMeta } from './heroMeta';
+import type { StackRow } from './RowStack';
+import type { LiveRow, OnNowItem } from '../live/home/rows';
 
 /** How long the focus must rest on a card before the hero follows it. */
 export const HERO_REST_MS = 250;
@@ -54,7 +56,39 @@ export function useRestedValue<T>(value: T | null, restMs: number): T | null {
 /** The card of a page's rows that has the focus: a title in its row's shape, or a collection. */
 export type FocusedRowCard =
   | { item: CatalogItem; shape: CardShape; collection?: undefined }
-  | { collection: SectionCollection; item?: undefined; shape?: undefined };
+  | { collection: SectionCollection; item?: undefined; shape?: undefined }
+  | { live: OnNowItem; item?: undefined; shape?: undefined; collection?: undefined };
+
+/** Artwork can change without a focus move. The same title can appear in several different rows. */
+export function useFocusedRowCard(rows: readonly (StackRow | LiveRow)[]) {
+  const [focus, setFocus] = useState<
+    { rowId: string; contentId: string } | { rowId: string; channelId: string } | { collection: SectionCollection } | null
+  >(null);
+  const cardFocused = useCallback(
+    (item: CatalogItem, rowId: string) => setFocus({ rowId, contentId: item.content_id }),
+    [],
+  );
+  const collectionFocused = useCallback(
+    (collection: SectionCollection) => setFocus({ collection }),
+    [],
+  );
+  const liveFocused = useCallback(
+    (rowId: string, channelId: string) => setFocus({ rowId, channelId }),
+    [],
+  );
+  const focusedCard = useMemo((): FocusedRowCard | null => {
+    if (!focus || 'collection' in focus) return focus;
+    const row = rows.find(({ id }) => id === focus.rowId);
+    if (row && 'row' in row && 'channelId' in focus) {
+      const live = row.items.find(({ channel }) => channel.id === focus.channelId);
+      return live ? { live } : null;
+    }
+    if (!row || 'row' in row || !('contentId' in focus)) return null;
+    const item = row.items.find(({ content_id }) => content_id === focus.contentId);
+    return row && item ? { item, shape: row.shape } : null;
+  }, [focus, rows]);
+  return { focusedCard, cardFocused, collectionFocused, liveFocused };
+}
 
 /** What the featured section of a screen gives the hero. */
 export type Featured =

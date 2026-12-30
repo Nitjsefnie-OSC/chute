@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_EXPRESSION,
   DEFAULT_WAIT_FOR,
@@ -8,8 +8,8 @@ import {
   parseArgs,
   parseInspectorUrl,
   parseProfileArgs,
-  pickTarget,
   summarizeCpuProfile,
+  waitForPage,
 } from './tv-eval-lib.mjs';
 
 describe('parseArgs', () => {
@@ -76,34 +76,46 @@ describe('parseInspectorUrl', () => {
   );
 });
 
-describe('pickTarget', () => {
+describe('waitForPage', () => {
   const appId = 'io.github.thazzr.chute';
-  const page = (url: string, extra = {}) => ({ type: 'page', url, ...extra });
+  const target = (id: string, type = 'page') => ({
+    type,
+    url: `file:///media/developer/apps/usr/palm/applications/${id}/index.html`,
+  });
+  // Everything that could be mistaken for the app's page, which is still blank while it starts.
+  const others = [
+    { type: 'page', url: 'about:blank' },
+    target('com.example.player'),
+    target(`${appId}.probe`),
+    target(`dev.${appId}`),
+    target(appId, 'worker'),
+  ];
+  /** What the TV's inspector lists from now on. */
+  const list = (targets: object[]) =>
+    vi.stubGlobal('fetch', () => Promise.resolve(Response.json(targets)));
 
-  it('prefers a page with index.html', () => {
-    const wanted = page('file:///media/app/index.html');
-    expect(pickTarget([page('about:blank'), wanted], appId)).toBe(wanted);
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
-  it('prefers a page whose url contains the app id', () => {
-    const wanted = page(`file:///x/${appId}/main.html`);
-    expect(pickTarget([page('about:blank'), wanted], appId)).toBe(wanted);
+  it("waits for the app's own page and takes no other one", async () => {
+    list(others);
+    const page = waitForPage('http://localhost:9998', appId);
+    await vi.advanceTimersByTimeAsync(9_000);
+    list([...others, target(appId)]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(await page).toEqual(target(appId));
   });
 
-  it('falls back to the first page', () => {
-    const first = page('about:blank');
-    expect(
-      pickTarget([{ type: 'service_worker', url: 'index.html' }, first, page('x')], appId),
-    ).toBe(first);
-  });
-
-  it('ignores non-page targets even when they match', () => {
-    expect(pickTarget([{ type: 'worker', url: 'file:///index.html' }], appId)).toBeNull();
-  });
-
-  it('returns null without targets', () => {
-    expect(pickTarget([], appId)).toBeNull();
-    expect(pickTarget(undefined, appId)).toBeNull();
+  it('gives up after ten seconds and names the app it looked for', async () => {
+    list(others);
+    const failure = expect(waitForPage('http://localhost:9998', appId)).rejects.toThrow(appId);
+    await vi.advanceTimersByTimeAsync(11_000);
+    await failure;
   });
 });
 
