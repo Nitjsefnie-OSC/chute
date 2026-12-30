@@ -1801,8 +1801,8 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   color: var(--danger);
 }
 
-/* A line of its own that stays when it is empty: the note becomes the countdown, and goes with
-   auto-play, without moving what is under it. As high as the ring. */
+/* A line of its own that stays when it is empty: the countdown comes and goes, with auto-play and
+   at the end, without moving what is under it. As high as the ring. */
 .player-end-status {
   flex: none;
   height: 40px;
@@ -1822,12 +1822,6 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   gap: 16px;
   align-items: center;
   height: 100%;
-}
-
-.player-end-note {
-  font-size: var(--fs-small);
-  line-height: calc(28px * var(--text-scale));
-  color: var(--text-secondary);
 }
 
 .player-end-startsin {

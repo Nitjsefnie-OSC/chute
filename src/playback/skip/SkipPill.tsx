@@ -10,6 +10,11 @@ const TEXT: Record<Pill['kind'], MessageKey> = {
   preview: 'player.skip.preview',
 };
 
+const OTHER_TEXT: Record<Exclude<Pill['mode'], 'skip'>, MessageKey> = {
+  next: 'player.osd.nextEpisode',
+  watch: 'player.skip.watchIntro',
+};
+
 interface Props {
   pill: Pill;
   /** The pill holds the focus (the controls decide). */
@@ -25,8 +30,9 @@ interface Props {
 }
 
 /**
- * The round-cornered "Skip intro" button at the bottom right of the picture, with the marker's
- * provenance in a small label right above it when the profile asks for one.
+ * The round-cornered "Skip intro" button at the bottom right of the picture ("Next episode" in the
+ * credits at the end), with the marker's provenance in a small label right above it when the
+ * profile asks for one.
  */
 export function SkipPillButton({
   pill,
@@ -68,7 +74,7 @@ export function SkipPillButton({
       >
         {filling ? <span className="player-skip-fill" data-testid="player-skip-fill" /> : null}
         <span className="player-skip-text">
-          {pill.mode === 'watch' ? t('player.skip.watchIntro') : t(TEXT[pill.kind])}
+          {t(pill.mode === 'skip' ? TEXT[pill.kind] : OTHER_TEXT[pill.mode])}
         </span>
         <SkipForward className="player-skip-icon" size={36} fill="currentColor" strokeWidth={1.9} />
       </button>

@@ -141,7 +141,6 @@
   "player.upNext.code": "S{season}:F{episode}",
   "player.upNext.playNext": "Nächste Folge abspielen",
   "player.upNext.close": "Schließen",
-  "player.upNext.startsAfterCredits": "Startet automatisch nach dem Abspann",
   "player.upNext.startsIn": "Startet in {seconds} Sek.",
   "player.upNext.autoplay": "Autoplay",
   "player.upNext.onDeck": "Laufend",

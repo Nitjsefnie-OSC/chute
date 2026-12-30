@@ -183,9 +183,9 @@ screenTest(
   'player end screen of a shuffle in large text',
   { ...NEXT_EPISODE, upNext: {}, shuffle: true, largeText: true },
   async (page) => {
-    // In the credits: the note that the next title follows takes a line, and nothing counts down.
+    // In the credits, where the picture plays on beside the countdown.
     await openShuffleEnd(page, 'window.__moveTo(2670)');
-    await expect(page.getByTestId('player-end-waits')).toBeVisible();
+    await expect(page.getByTestId('player-end-startsin')).toBeVisible();
     // The third pick has the tallest texts.
     const pick = page.getByTestId('player-end-pick');
     const title = page.getByTestId('player-end-title');

@@ -141,7 +141,6 @@
   "player.upNext.code": "S{season}:E{episode}",
   "player.upNext.playNext": "Play Next Up",
   "player.upNext.close": "Close",
-  "player.upNext.startsAfterCredits": "Starts on its own when the credits end",
   "player.upNext.startsIn": "Starts in {seconds}s",
   "player.upNext.autoplay": "Auto-play",
   "player.upNext.onDeck": "On Deck",

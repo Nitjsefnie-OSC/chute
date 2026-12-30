@@ -8,6 +8,8 @@ export interface WatchOptions {
    * own markers has an intro from 10 s to 60 s, which the player offers to skip.
    */
   markers?: boolean;
+  /** The rewatch (e9; use it with `rewatch`) has credits from 2580 s to its end at 2700 s. */
+  credits?: boolean;
   /** The file of every title without its own versions has two audio and three subtitle tracks and three chapters. */
   playerTracks?: boolean;
   /**
@@ -74,6 +76,7 @@ export const watchArea: Area = (options, { storedSubtitles }) => ({
               file_size: 1000,
               hdr: false,
               marker_segments: [],
+              ...(options.credits ? { credits: { start_seconds: 2580, end_seconds: 2700 } } : {}),
               resolution: '1080p',
               trickplay_available: false,
               ...(options.playerBar

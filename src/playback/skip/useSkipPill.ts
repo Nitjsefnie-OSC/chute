@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   activeSegmentIndex,
-  runsToEnd,
+  skipTarget,
   type Provenance,
   type Segment,
   type SegmentKind,
@@ -12,8 +12,13 @@ export const PILL_MS = 5000;
 
 export type IntroSkipMode = 'never' | 'ask' | 'always';
 
-/** What the pill offers: skip the segment now playing, or go back to the intro that was skipped. */
-export type SkipPill = ({ mode: 'skip'; kind: SegmentKind } | { mode: 'watch'; kind: 'intro' }) & {
+/**
+ * What the pill offers: skip the segment now playing, go on to the next episode from it, or go back
+ * to the intro that was skipped.
+ */
+export type SkipPill = (
+  { mode: 'skip' | 'next'; kind: SegmentKind } | { mode: 'watch'; kind: 'intro' }
+) & {
   /** Where the marker of the segment this pill belongs to came from. */
   provenance: Provenance;
 };
@@ -29,6 +34,10 @@ interface Args {
   autoSkipRecap: boolean;
   autoSkipCredits: boolean;
   seekTo(sourceSeconds: number): void;
+  /** Starts the next episode, `byItself` or as the viewer's start; null while none is known. */
+  startNext: ((byItself: boolean) => void) | null;
+  /** The next episode may start with nobody asking for it. */
+  startsByItself(): boolean;
 }
 
 export interface SkipPillControl {
@@ -80,19 +89,21 @@ export function useSkipPill(args: Args): SkipPillControl {
   const [dismissed, setDismissed] = useState<ReadonlySet<number>>(new Set());
   const [watch, setWatch] = useState<number | null>(null);
 
-  /** Where a skip of this segment lands: the very end for credits that run to it. */
-  const target = useCallback(
-    (s: Segment) => (runsToEnd(s, latest.current.duration) ? latest.current.duration : s.end),
-    [],
-  );
+  const skip = useCallback((s: Segment, byItself: boolean) => {
+    const { duration, seekTo, startNext, startsByItself } = latest.current;
+    const next = !byItself || startsByItself() ? startNext : null;
+    const target = skipTarget(s, duration, next !== null);
+    if (target === 'next') next?.(byItself);
+    else seekTo(target);
+  }, []);
 
   useEffect(() => {
     if (index < 0 || mode !== 'auto' || autoDone.current.has(index)) return;
     const s = latest.current.segments[index]!;
     autoDone.current.add(index);
-    latest.current.seekTo(target(s));
+    skip(s, true);
     if (s.kind === 'intro') setWatch(index);
-  }, [index, mode, target]);
+  }, [index, mode, skip]);
 
   // "Watch intro" goes after its 5 s.
   useEffect(() => {
@@ -107,7 +118,12 @@ export function useSkipPill(args: Args): SkipPillControl {
     pill = { mode: 'watch', kind: 'intro', provenance: provenanceOf(segments[watch]) };
     key = `watch:${watch}`;
   } else if (segment && mode === 'ask' && !dismissed.has(index)) {
-    pill = { mode: 'skip', kind: segment.kind, provenance: provenanceOf(segment) };
+    const target = skipTarget(segment, args.duration, args.startNext !== null);
+    pill = {
+      mode: target === 'next' ? 'next' : 'skip',
+      kind: segment.kind,
+      provenance: provenanceOf(segment),
+    };
     key = `skip:${index}`;
   }
 
@@ -122,8 +138,8 @@ export function useSkipPill(args: Args): SkipPillControl {
     const s = index >= 0 ? list[index] : undefined;
     if (!s || !pill) return;
     setDismissed((was) => new Set(was).add(index));
-    seekTo(target(s));
-  }, [watch, index, pill, target]);
+    skip(s, false);
+  }, [watch, index, pill, skip]);
 
   const dismiss = useCallback((): boolean => {
     if (!pill) return false;

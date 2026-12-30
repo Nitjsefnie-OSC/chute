@@ -58,7 +58,11 @@ import { PlayerSubtitles } from './subtitles/SubtitleOverlay';
 import { EndBackdrop } from './upnext/EndBackdrop';
 import { EndScreen } from './upnext/EndScreen';
 import { useEpisodeSource, type NextTitle } from './upnext/nextSource';
-import { recordAutoAdvance, resetStillWatchingStreak } from './upnext/stillWatching';
+import {
+  isStillWatchingGated,
+  recordAutoAdvance,
+  resetStillWatchingStreak,
+} from './upnext/stillWatching';
 import type { StartIntent } from './resume';
 import { isHlsStream } from './engine/PlayerEngine';
 import { authHeadersFor, mediaUrlWithToken } from './mediaUrl';
@@ -101,8 +105,8 @@ export interface PlayerScreenProps {
   shuffle?: ShufflePlay;
   /**
    * Opens another title (the previous or next episode, a shuffle's next one) in this player's
-   * place. `automatic` is set when nobody asked for it: the countdown of the end screen ran out.
-   * `shuffle` is set when the title goes on with it.
+   * place. `automatic` is set when nobody asked for it: the countdown of the end screen ran out, or
+   * the profile skips the credits. `shuffle` is set when the title goes on with it.
    */
   onEpisode: (episode: {
     contentId: string;
@@ -192,19 +196,24 @@ export function PlayerScreen({
     hasSource.current = followed;
   });
   // The end screen: from the moment Show Next Up names, or when the stream ended before that was
-  // noticed (which is also the only moment of "At the end").
-  const [postRollEntered, setPostRollEntered] = useState(false);
-  const enterPostRoll = useCallback(() => setPostRollEntered(true), []);
+  // noticed (which is also the only moment of "At the end"). The early moment brings the stream's
+  // length with it, which the countdown needs; 0 until then.
+  const [streamLength, setStreamLength] = useState(0);
   // The early moment brings the end screen up once at most: the trigger is used up when the viewer
   // went back from the mini player to the picture. The end of the stream still brings it up.
   const [triggerUsed, setTriggerUsed] = useState(false);
   const asksAtEnd = nextUpEnabled || shuffle !== undefined;
-  const postRoll = (ended && asksAtEnd) || (postRollEntered && !triggerUsed);
+  const postRoll = (ended && asksAtEnd) || (streamLength > 0 && !triggerUsed);
   // The player has its own keys; the wheel would only press Up and Down there. An open menu is a
   // list like any other, and so is the end screen, so the wheel moves their focus while they show.
   const wheelFree = popoverOpen || postRoll;
   useEffect(() => (wheelFree ? undefined : suspendWheel()), [wheelFree]);
   const returnToPicture = useCallback(() => setTriggerUsed(true), []);
+  const { reading } = playback;
+  const secondsLeft = useCallback(
+    () => streamLength - (reading()?.position ?? 0),
+    [streamLength, reading],
+  );
   // The next and previous episode, read here so a reloaded stream and the end screen share them. A
   // shuffle takes the place of the series' order.
   const seriesId = ready?.media.isEpisode && !shuffle ? ready.media.seriesId : undefined;
@@ -389,7 +398,7 @@ export function PlayerScreen({
         postRoll={postRoll}
         ended={ended}
         nextUpSeconds={followed && nextUpEnabled ? nextUpSeconds : 0}
-        onPostRoll={enterPostRoll}
+        onPostRoll={setStreamLength}
         leave={leave}
         startEpisode={startEpisode}
       />
@@ -417,6 +426,7 @@ export function PlayerScreen({
           seriesId={state.media.seriesId}
           source={source}
           ended={ended}
+          secondsLeft={secondsLeft}
           onPlayNext={(byItself) => {
             if (shuffle) playNextOfShuffle(byItself);
             // Narrowing only: the screen offers Play now only with a next episode.
@@ -527,8 +537,8 @@ function PlayingView({
   ended: boolean;
   /** The end screen comes this many seconds before the end; 0: never before the end of the stream. */
   nextUpSeconds: number;
-  /** The playhead is inside the last `nextUpSeconds`. */
-  onPostRoll(): void;
+  /** The playhead is inside the last `nextUpSeconds` of a stream this long. */
+  onPostRoll(streamLength: number): void;
   leave(): void;
   /** Stops this session and opens an episode in its place; `byItself` for an automatic start. */
   startEpisode(target: { contentId: string; title: string }, byItself: boolean): void;
@@ -641,6 +651,7 @@ function PlayingView({
     startEpisode(target, false);
   };
 
+  const nextEpisode = neighbours.next;
   const duration = total ?? (video && Number.isFinite(video.duration) ? video.duration : 0);
   const buffering = !showing && !paused;
   // The pill waits for the first frame and for the profile's values, so a mode that skips by
@@ -654,6 +665,11 @@ function PlayingView({
     autoSkipRecap: settings.values['playback.auto_skip_recap'],
     autoSkipCredits: settings.values['playback.auto_skip_credits'],
     seekTo: (sourceSeconds) => void seekTo(sourceSeconds),
+    startNext: nextEpisode && ((byItself) => startEpisode(nextEpisode, byItself)),
+    startsByItself: () =>
+      settings.values['playback.next_up_enabled'] &&
+      settings.values['playback.auto_play_next'] &&
+      !isStillWatchingGated(),
   });
   // The buffering prompt or undo pill takes the skip pill's corner once the skip pill is gone,
   // and the end screen takes everything.
@@ -684,8 +700,8 @@ function PlayingView({
   const lastStretch =
     nextUpSeconds > 0 && started && position > 0 && remaining >= 0 && remaining <= nextUpSeconds;
   useEffect(() => {
-    if (lastStretch) onPostRoll();
-  }, [lastStretch, onPostRoll]);
+    if (lastStretch) onPostRoll(duration);
+  }, [lastStretch, onPostRoll, duration]);
   const controls = usePlayerControls({
     engine,
     started,

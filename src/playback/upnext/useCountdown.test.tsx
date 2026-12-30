@@ -11,72 +11,65 @@ afterEach(() => {
 
 const advance = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 
+/** The count of a stream with `left` seconds to go; `playTo` moves the playhead. */
+function count(left: number, ended = false) {
+  const playhead = { left };
+  const secondsLeft = () => playhead.left;
+  const done = vi.fn();
+  const { result, rerender } = renderHook(
+    (over: boolean) => useCountdown(over, secondsLeft, done),
+    {
+      initialProps: ended,
+    },
+  );
+  const playTo = (seconds: number) => {
+    playhead.left = seconds;
+    advance(1000);
+  };
+  return { result, done, playTo, end: () => rerender(true) };
+}
+
 describe('useCountdown', () => {
-  it('stands at the total while it is not active, and does not count', () => {
-    const done = vi.fn();
-    const { result } = renderHook(() => useCountdown(false, 10, done));
-    expect(result.current).toBe(10);
-    advance(30_000);
-    expect(result.current).toBe(10);
+  it('follows the playhead to the end of the stream, and is over with it, once', () => {
+    const { result, done, playTo, end } = count(29.6);
+    expect(result.current).toEqual({ seconds: 30, total: 30 });
+    playTo(12.2);
+    expect(result.current).toEqual({ seconds: 13, total: 30 });
+    // The picture is paused.
+    advance(60_000);
+    expect(result.current).toEqual({ seconds: 13, total: 30 });
+    // Back by a seek, to before the moment the count appeared: the ring is full, not more.
+    playTo(45);
+    expect(result.current).toEqual({ seconds: 45, total: 45 });
+    // The last frames can lie past the length the server names.
+    playTo(-0.4);
+    expect(result.current).toEqual({ seconds: 1, total: 45 });
     expect(done).not.toHaveBeenCalled();
-  });
-
-  it('counts down once a second and calls onDone once when it reaches 0', () => {
-    const done = vi.fn();
-    const { result } = renderHook(() => useCountdown(true, 10, done));
-    expect(result.current).toBe(10);
-    advance(1000);
-    expect(result.current).toBe(9);
-    advance(8000);
-    expect(result.current).toBe(1);
-    expect(done).not.toHaveBeenCalled();
-    advance(1000);
-    expect(result.current).toBe(0);
+    end();
     expect(done).toHaveBeenCalledTimes(1);
-    advance(5000);
-    expect(result.current).toBe(0);
+    advance(60_000);
     expect(done).toHaveBeenCalledTimes(1);
   });
 
-  it('starts over with its whole count each time it becomes active again', () => {
-    const done = vi.fn();
-    const { result, rerender } = renderHook(({ active }) => useCountdown(active, 10, done), {
-      initialProps: { active: true },
-    });
-    advance(4000);
-    expect(result.current).toBe(6);
-    rerender({ active: false });
+  it('runs 10 s of its own when it appears after the end, once', () => {
+    const { result, done } = count(0, true);
+    expect(result.current).toEqual({ seconds: 10, total: 10 });
+    advance(9000);
+    expect(result.current).toEqual({ seconds: 1, total: 10 });
+    expect(done).not.toHaveBeenCalled();
+    advance(1000);
+    expect(result.current).toBeNull();
+    advance(60_000);
+    expect(done).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs them from the end when it appears with less than a second to go (a skip to the end)', () => {
+    const { result, done, end } = count(0.4);
     advance(5000);
-    rerender({ active: true });
-    expect(result.current).toBe(10);
+    expect(result.current).toBeNull();
+    end();
+    expect(result.current).toEqual({ seconds: 10, total: 10 });
     advance(10_000);
     expect(done).toHaveBeenCalledTimes(1);
-    // After a run that ended, a new run may call it again.
-    rerender({ active: false });
-    rerender({ active: true });
-    advance(10_000);
-    expect(done).toHaveBeenCalledTimes(2);
-  });
-
-  it('calls the latest onDone, not the one it started with', () => {
-    const first = vi.fn();
-    const second = vi.fn();
-    const { rerender } = renderHook(({ done }) => useCountdown(true, 3, done), {
-      initialProps: { done: first },
-    });
-    advance(1000);
-    rerender({ done: second });
-    advance(2000);
-    expect(first).not.toHaveBeenCalled();
-    expect(second).toHaveBeenCalledTimes(1);
-  });
-
-  it('stops its timer when it is no longer active', () => {
-    const { rerender } = renderHook(({ active }) => useCountdown(active, 10, vi.fn()), {
-      initialProps: { active: true },
-    });
-    expect(vi.getTimerCount()).toBe(1);
-    rerender({ active: false });
-    expect(vi.getTimerCount()).toBe(0);
   });
 });

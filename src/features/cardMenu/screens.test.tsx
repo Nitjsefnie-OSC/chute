@@ -318,6 +318,7 @@ describe('every other card has no menu, and OK acts as it goes down', () => {
             seriesTitle="Other"
             neighbours={{ previous: null, next: null, settled: true, nextEntry: null }}
             ended
+            secondsLeft={() => 0}
             onPlayNext={vi.fn()}
             onPlayItem={on.onPlay}
             onReturn={vi.fn()}

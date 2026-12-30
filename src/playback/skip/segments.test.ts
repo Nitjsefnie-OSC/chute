@@ -3,9 +3,9 @@ import * as messages from '../../i18n/messages';
 import {
   activeSegmentIndex,
   bandOf,
-  runsToEnd,
   segmentsOf,
   segmentUnder,
+  skipTarget,
   type Segment,
 } from './segments';
 
@@ -134,17 +134,22 @@ describe('activeSegmentIndex', () => {
   });
 });
 
-describe('runsToEnd', () => {
-  const credits: Segment = { kind: 'credits', start: 5300, end: 5399 };
+describe('skipTarget', () => {
+  const credits: Segment = { kind: 'credits', start: 5300, end: 5398 };
 
-  it('is true when the end is within 2 s of the duration', () => {
-    expect(runsToEnd(credits, 5400)).toBe(true);
-    expect(runsToEnd({ ...credits, end: 5398 }, 5400)).toBe(true);
+  it('is the next episode from the credits or the preview within 2 s of the end', () => {
+    expect(skipTarget(credits, 5400, true)).toBe('next');
+    expect(skipTarget({ ...credits, kind: 'preview' }, 5400, true)).toBe('next');
   });
 
-  it('is false further from the end, and without a duration', () => {
-    expect(runsToEnd({ ...credits, end: 5397.9 }, 5400)).toBe(false);
-    expect(runsToEnd(credits, 0)).toBe(false);
+  it('is the very end without a next episode, and for any other kind', () => {
+    expect(skipTarget(credits, 5400, false)).toBe(5400);
+    expect(skipTarget({ ...credits, kind: 'recap' }, 5400, true)).toBe(5400);
+  });
+
+  it('is the end of the segment further from the end, and without a duration', () => {
+    expect(skipTarget({ ...credits, end: 5397.9 }, 5400, true)).toBe(5397.9);
+    expect(skipTarget(credits, 0, true)).toBe(5398);
   });
 });
 

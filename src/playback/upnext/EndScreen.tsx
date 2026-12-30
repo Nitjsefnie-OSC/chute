@@ -34,9 +34,6 @@ import { isStillWatchingGated } from './stillWatching';
 import { useCountdown } from './useCountdown';
 import { useOnDeck } from './useOnDeck';
 
-/** Seconds the end screen counts down, once the stream has ended, before the next title starts. */
-const UP_NEXT_SECONDS = 10;
-
 export const END_CLOSE_KEY = 'player-end-close';
 export const END_PLAY_KEY = 'player-end-play';
 export const END_AUTOPLAY_KEY = 'player-end-autoplay';
@@ -75,8 +72,10 @@ interface Props {
   seriesId: string | undefined;
   /** What comes next, and where from. */
   source: NextSource;
-  /** The stream has played to its end; before that the screen waits for the credits. */
+  /** The stream has played to its end; before that it goes on in the mini player. */
   ended: boolean;
+  /** What is left of the stream, while it plays. Must be stable. */
+  secondsLeft(): number;
   /** OK on the mini player: back to the full picture. */
   onReturn(): void;
   /** Plays the next title: `automatic` from the countdown, else the viewer's start. */
@@ -92,13 +91,13 @@ interface Props {
  * profile's "Show Next Up" names (or the end of the stream): on the left the finishing title in a
  * mini player (the picture itself, which the player shrinks; this screen only frames it and takes
  * its focus) with the On Deck row under it, on the right the next title, Play now with its
- * countdown and the auto-play switch. The countdown runs only after the stream has ended, and only
- * with auto-play on and the still-watching gate open; moving the focus does not stop it. What comes
- * next is the source's: the series' next episode, or a shuffle's pick, which adds Pick Another and
- * Stop shuffling.
+ * countdown and the auto-play switch. The countdown runs to the end of the stream (see
+ * `useCountdown`), only with auto-play on and the still-watching gate open; moving the focus does
+ * not stop it. What comes next is the source's: the series' next episode, or a shuffle's pick, which
+ * adds Pick Another and Stop shuffling.
  */
 export function EndScreen(props: Props) {
-  const { seriesId, source, ended, onPlayNext, onPlayItem, onReturn, onClose } = props;
+  const { seriesId, source, ended, secondsLeft, onPlayNext, onPlayItem, onReturn, onClose } = props;
   const t = useT();
   const lang = useLanguage();
   const url = useMediaUrl();
@@ -341,7 +340,12 @@ export function EndScreen(props: Props) {
                 <div className="player-end-status">
                   {armed ? (
                     // Another next title starts another count.
-                    <Countdown key={next.contentId} ended={ended} onDone={() => onPlayNext(true)} />
+                    <Countdown
+                      key={next.contentId}
+                      ended={ended}
+                      secondsLeft={secondsLeft}
+                      onDone={() => onPlayNext(true)}
+                    />
                   ) : null}
                 </div>
                 <div className="player-end-options">
@@ -444,43 +448,34 @@ function OnDeckRow({
   );
 }
 
-/** What happens if the viewer does nothing: the note until the stream has ended, then the count. */
-function Countdown({ ended, onDone }: { ended: boolean; onDone(): void }) {
+/** What happens if the viewer does nothing: the seconds until the next title starts. */
+function Countdown(props: { ended: boolean; secondsLeft(): number; onDone(): void }) {
   const t = useT();
-  const seconds = useCountdown(ended, UP_NEXT_SECONDS, onDone);
-  // The count is over: the next title starts, or the server could not name it.
-  if (seconds === 0) return null;
+  const count = useCountdown(props.ended, props.secondsLeft, props.onDone);
+  if (count === null) return null;
   return (
     <div className="player-end-countdown" data-testid="player-end-countdown">
-      {ended ? (
-        <>
-          <svg
-            width="40"
-            height="40"
-            viewBox="0 0 64 64"
-            className="player-end-ring"
-            aria-hidden="true"
-          >
-            <circle cx="32" cy="32" r={RING_RADIUS} className="player-end-ring-track" />
-            <circle
-              cx="32"
-              cy="32"
-              r={RING_RADIUS}
-              className="player-end-ring-fill"
-              data-testid="player-end-ring"
-              strokeDasharray={RING_LENGTH}
-              strokeDashoffset={RING_LENGTH * (1 - seconds / UP_NEXT_SECONDS)}
-            />
-          </svg>
-          <span className="player-end-startsin" data-testid="player-end-startsin">
-            {t('player.upNext.startsIn', { seconds })}
-          </span>
-        </>
-      ) : (
-        <span className="player-end-note" data-testid="player-end-waits">
-          {t('player.upNext.startsAfterCredits')}
-        </span>
-      )}
+      <svg
+        width="40"
+        height="40"
+        viewBox="0 0 64 64"
+        className="player-end-ring"
+        aria-hidden="true"
+      >
+        <circle cx="32" cy="32" r={RING_RADIUS} className="player-end-ring-track" />
+        <circle
+          cx="32"
+          cy="32"
+          r={RING_RADIUS}
+          className="player-end-ring-fill"
+          data-testid="player-end-ring"
+          strokeDasharray={RING_LENGTH}
+          strokeDashoffset={RING_LENGTH * (1 - count.seconds / count.total)}
+        />
+      </svg>
+      <span className="player-end-startsin" data-testid="player-end-startsin">
+        {t('player.upNext.startsIn', { seconds: count.seconds })}
+      </span>
     </div>
   );
 }

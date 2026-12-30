@@ -189,12 +189,9 @@ async function mount(options: Options = {}) {
   const video = view.container.querySelector('video')!;
   const state = fakeVideo(video);
   state.duration = 5400;
-  if (options.beforeFirstFrame) {
-    fireEvent.loadedMetadata(video);
-    fireEvent.loadedData(video);
-  } else {
-    fireEvent.playing(video);
-  }
+  fireEvent.loadedMetadata(video);
+  if (options.beforeFirstFrame) fireEvent.loadedData(video);
+  else fireEvent.playing(video);
   await screen.findByLabelText('10 seconds back');
   // The neighbours are in once an episode has the button of its neighbour: Next for the first
   // episode of the two, Previous for the last.
@@ -225,26 +222,22 @@ describe('the end screen', () => {
     expect(screen.getByTestId('player-end-episode')).toHaveTextContent('A Show');
     expect(screen.getByTestId('player-end-code')).toHaveTextContent('S1:E2');
     expect(screen.getByTestId('player-end-title')).toHaveTextContent('Episode 1.2');
-    expect(screen.getByTestId('player-end-waits')).toHaveTextContent(
-      'Starts on its own when the credits end',
-    );
+    expect(screen.getByTestId('player-end-startsin')).toHaveTextContent('Starts in 30s');
     // The video keeps playing underneath, and the bar has given way.
     expect(state.pause).not.toHaveBeenCalled();
     expect(osd).toHaveAttribute('data-visible', 'false');
   });
 
-  it('starts its countdown only when the video has ended, then plays the next episode by itself', async () => {
+  it('counts down with the playhead and plays the next episode by itself when the stream ends', async () => {
     const { at, video, state, onEpisode } = await mount();
     at(5375);
+    expect(screen.getByTestId('player-end-startsin')).toHaveTextContent('Starts in 25s');
+    at(5390);
+    // The picture stands still from here on, and so does the count.
     advance(30_000);
+    expect(screen.getByTestId('player-end-startsin')).toHaveTextContent('Starts in 10s');
     expect(onEpisode).not.toHaveBeenCalled();
-    state.ended = true;
-    state.currentTime = 5400;
-    fireEvent.ended(video);
-    await waitFor(() =>
-      expect(screen.getByTestId('player-end-startsin')).toHaveTextContent('Starts in 10s'),
-    );
-    advance(10_000);
+    endStream(video, state);
     expect(onEpisode).toHaveBeenCalledTimes(1);
     expect(onEpisode).toHaveBeenCalledWith({
       contentId: 'e12',
@@ -769,25 +762,25 @@ describe('the still-watching gate on the end screen', () => {
     recordAutoAdvance();
     const { at, video, state } = await mount({ automatic: true, threshold: '1' });
     at(5380);
+    expect(screen.getByTestId('player-end-play')).toBeInTheDocument();
+    expect(screen.queryByTestId('player-end-countdown')).toBeNull();
     endStream(video, state);
-    await waitFor(() => expect(screen.getByTestId('player-end-play')).toBeInTheDocument());
+    await waitFor(() => expect(player()).toHaveAttribute('data-end', 'ended'));
     expect(screen.queryByTestId('player-end-countdown')).toBeNull();
   });
 
   it('counts down while the gate has advances left', async () => {
     recordAutoAdvance();
-    const { at, video, state } = await mount({ automatic: true, threshold: '2' });
+    const { at } = await mount({ automatic: true, threshold: '2' });
     at(5380);
-    endStream(video, state);
-    await waitFor(() => expect(screen.getByTestId('player-end-startsin')).toBeInTheDocument());
+    expect(screen.getByTestId('player-end-startsin')).toBeInTheDocument();
   });
 
   it('a player the viewer opened clears the count of automatic advances', async () => {
     recordAutoAdvance();
-    const { at, video, state } = await mount({ threshold: '1' });
+    const { at } = await mount({ threshold: '1' });
     at(5380);
-    endStream(video, state);
-    await waitFor(() => expect(screen.getByTestId('player-end-startsin')).toBeInTheDocument());
+    expect(screen.getByTestId('player-end-startsin')).toBeInTheDocument();
   });
 
   it('an automatic start counts, and a viewer’s start does not', async () => {
@@ -803,9 +796,7 @@ describe('the still-watching gate on the end screen', () => {
     const automatic = await mount();
     automatic.at(5380);
     endStream(automatic.video, automatic.state);
-    await waitFor(() => expect(screen.getByTestId('player-end-startsin')).toBeInTheDocument());
-    advance(10_000);
-    expect(isStillWatchingGated()).toBe(true);
+    await waitFor(() => expect(isStillWatchingGated()).toBe(true));
   });
 });
 
@@ -844,14 +835,62 @@ describe('the credits', () => {
     expect(screen.queryByTestId('player-skip-provenance')).toBeNull();
   });
 
-  it('show the Skip credits pill like any segment, all through the credits', async () => {
-    const { at } = await mount({ watch: episodeWatch(1, 1, { credits: CREDITS }) });
+  it('offer the next episode all through them, and OK starts it as the viewer’s start, without a seek', async () => {
+    const { at, state, onEpisode } = await mount({
+      watch: episodeWatch(1, 1, { credits: CREDITS }),
+      values: { 'playback.auto_play_next': false, 'playback.next_up_enabled': false },
+    });
     at(5099);
     expect(screen.queryByTestId('player-skip')).toBeNull();
     at(5100);
-    expect(screen.getByTestId('player-skip')).toHaveTextContent('Skip credits');
+    expect(screen.getByTestId('player-skip')).toHaveTextContent('Next episode');
+    at(5250);
+    expect(screen.getByTestId('player-skip')).toHaveTextContent('Next episode');
+    key(KEY.enter);
+    expect(onEpisode).toHaveBeenCalledTimes(1);
+    expect(onEpisode).toHaveBeenCalledWith({ contentId: 'e12', title: 'Episode 1.2' });
+    expect(state.seeks).toEqual([]);
+  });
+
+  it('are skipped to the very end where no next episode is known', async () => {
+    const { at, state, onEpisode } = await mount({
+      watch: episodeWatch(1, 2, { credits: CREDITS }),
+    });
     at(5250);
     expect(screen.getByTestId('player-skip')).toHaveTextContent('Skip credits');
-    expect(screen.queryByTestId('player-upnext')).toBeNull();
+    key(KEY.enter);
+    expect(state.seeks).toEqual([5400]);
+    expect(onEpisode).not.toHaveBeenCalled();
+  });
+
+  it('that the profile skips start the next episode by itself', async () => {
+    const { at, state, onEpisode } = await mount({
+      watch: episodeWatch(1, 1, { credits: CREDITS }),
+      values: { 'playback.auto_skip_credits': true },
+    });
+    at(5100);
+    expect(onEpisode).toHaveBeenCalledTimes(1);
+    expect(onEpisode).toHaveBeenCalledWith({
+      contentId: 'e12',
+      title: 'Episode 1.2',
+      automatic: true,
+    });
+    expect(state.seeks).toEqual([]);
+  });
+
+  it.each([
+    ['Autoplay is off', { values: { 'playback.auto_play_next': false } }],
+    ['Show Next Up is off', { values: { 'playback.next_up_enabled': false } }],
+    ['the still-watching gate is closed', { automatic: true, threshold: '1' }],
+  ])('that the profile skips lead to the very end when %s', async (_case, options: Options) => {
+    recordAutoAdvance();
+    const { at, state, onEpisode } = await mount({
+      ...options,
+      watch: episodeWatch(1, 1, { credits: CREDITS }),
+      values: { ...options.values, 'playback.auto_skip_credits': true },
+    });
+    at(5100);
+    expect(state.seeks).toEqual([5400]);
+    expect(onEpisode).not.toHaveBeenCalled();
   });
 });

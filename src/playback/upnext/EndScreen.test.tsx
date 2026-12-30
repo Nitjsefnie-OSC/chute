@@ -141,6 +141,7 @@ function setup(options: Options = {}) {
             : (options.neighbours ?? WITH_NEXT)
         }
         ended={options.ended ?? false}
+        secondsLeft={secondsLeft}
         {...handlers}
       />
     );
@@ -153,6 +154,7 @@ function setup(options: Options = {}) {
   return { ...handlers, writes, settings, settle: () => act(() => later.settle()) };
 }
 
+const secondsLeft = () => 30;
 const advance = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 const playButton = () => screen.getByTestId('player-end-play');
 
@@ -246,6 +248,7 @@ describe('the next episode block', () => {
         seriesTitle="A Show"
         neighbours={WITH_NEXT}
         ended={false}
+        secondsLeft={secondsLeft}
         onPlayNext={vi.fn()}
         onPlayItem={vi.fn()}
         onReturn={vi.fn()}
@@ -316,18 +319,6 @@ describe('Play Next Up and the countdown', () => {
     expect(onPlayNext).toHaveBeenCalledWith(false);
   });
 
-  it('says "Starts on its own when the credits end" before the stream has ended, with no countdown', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    const { onPlayNext } = setup();
-    await ready();
-    expect(screen.getByTestId('player-end-waits')).toHaveTextContent(
-      'Starts on its own when the credits end',
-    );
-    expect(screen.queryByTestId('player-end-ring')).toBeNull();
-    advance(60_000);
-    expect(onPlayNext).not.toHaveBeenCalled();
-  });
-
   it('after the end counts 10 s with the ring and then starts the next episode by itself', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     const { onPlayNext } = setup({ ended: true });
@@ -345,12 +336,11 @@ describe('Play Next Up and the countdown', () => {
     expect(onPlayNext).toHaveBeenCalledWith(true);
   });
 
-  it('shows the countdown in place of the note once the video ended, in German', async () => {
+  it('counts in German', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     setup({ ended: true, lang: 'de' });
     await ready();
     expect(playButton()).toHaveTextContent('Nächste Folge abspielen');
-    expect(screen.queryByTestId('player-end-waits')).toBeNull();
     expect(screen.getByTestId('player-end-startsin')).toHaveTextContent('Startet in 10 Sek.');
   });
 
@@ -670,6 +660,7 @@ describe('the On Deck row', () => {
         seriesTitle="A Show"
         neighbours={WITH_NEXT}
         ended={false}
+        secondsLeft={secondsLeft}
         onPlayNext={vi.fn()}
         onPlayItem={vi.fn()}
         onReturn={vi.fn()}
