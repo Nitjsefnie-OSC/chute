@@ -1,7 +1,9 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { components } from '../../api/generated/schema';
 import { Session } from '../../api/session';
 import { BASE_URL, account, problemResponse } from '../../test/apiFixtures';
 import {
@@ -20,6 +22,7 @@ import { KEY, pressKey } from '../../test/keys';
 import { pickFromGroup } from '../../test/topBar';
 import { matches, serveSearch } from '../../test/searchFixtures';
 import { getCurrentFocusKey, setFocus } from '../nav';
+import { createQueryClient } from '../queryClient';
 import { memoryStorage, renderWithSilo } from '../../test/renderFlow';
 import type { LaunchMode } from '../../features/profiles/launchPrefs';
 import { BAR_LINGER_MS } from './ShellBar';
@@ -114,6 +117,7 @@ function setup(
     launchMode?: LaunchMode;
     offer?: ShellScreenProps['offer'];
     profileId?: string;
+    queryClient?: QueryClient;
   } = {},
 ) {
   const memory = options.memory ?? new ShellMemory();
@@ -141,7 +145,7 @@ function setup(
       onLaunchMode={onLaunchMode}
       offer={options.offer}
     />,
-    { session },
+    { session, queryClient: options.queryClient },
   );
   return {
     memory,
@@ -1185,16 +1189,36 @@ describe('ShellScreen floating top bar', () => {
 });
 
 describe('Live TV with the grouped top bar', () => {
-  const capabilities = ['tv', 'capabilities'];
+  type TVCapabilities = components['schemas']['TVCapabilities'];
   const tvPath = BASE_URL + '/api/v2/tv/';
+  const says = (state: TVCapabilities['state'], allowed: boolean) => (): Response =>
+    HttpResponse.json({ state, allowed } satisfies Partial<TVCapabilities>);
+  const refuses = (status: number) => () => problemResponse('refused', status);
+  const unreachable = () => HttpResponse.error();
+
+  // The tests skip the minute between two reads; the clock also runs by itself, for `waitFor`.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'], shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const minutePasses = () => vi.advanceTimersByTime(60_000);
+  const appComesBack = () =>
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+
+  /** Lets something happen and waits until the read it may lead to is through, tries included. */
+  async function after(queryClient: QueryClient, happens: () => unknown) {
+    await act(async () => void happens());
+    await waitFor(() =>
+      expect(queryClient.isFetching({ queryKey: ['tv', 'capabilities'] })).toBe(0),
+    );
+  }
 
   it('starts at Home when a remembered Live page is not allowed', async () => {
     serve();
-    server.use(
-      http.get(tvPath + 'capabilities', () =>
-        HttpResponse.json({ state: 'available', allowed: false }),
-      ),
-    );
+    server.use(http.get(tvPath + 'capabilities', says('available', false)));
     const memory = new ShellMemory();
     memory.selectTab('live');
     setup({ memory });
@@ -1204,12 +1228,43 @@ describe('Live TV with the grouped top bar', () => {
     expect(screen.queryByTestId('tab-live')).not.toBeInTheDocument();
   });
 
-  it('preserves menu focus when Live appears and returns Home if access is revoked', async () => {
+  it.each([
+    ['fails', refuses(500), 2],
+    ['does not get through', unreachable, 2],
+    ['finds no such route', refuses(404), 1],
+  ])('shows no Live when the first read %s, until the app comes back', async (_, first, tries) => {
+    serve();
+    let answer = first;
+    let reads = 0;
+    server.use(
+      http.get(tvPath + 'capabilities', () => {
+        reads += 1;
+        return answer();
+      }),
+    );
+    // The app's own client: it tries a failed read once more, the one of the tests does not.
+    const { queryClient } = setup({ queryClient: createQueryClient() });
+    await ready();
+    await after(queryClient, minutePasses);
+    // The server would say yes now, but nobody asks.
+    answer = says('available', true);
+    await after(queryClient, minutePasses);
+    expect(reads).toBe(tries);
+    expect(screen.queryByRole('button', { name: 'Live' })).not.toBeInTheDocument();
+    await after(queryClient, appComesBack);
+    expect(tab('Live')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['access is revoked', says('available', false)],
+    ['TV is turned off', says('disabled', true)],
+    ['the route is gone', refuses(404)],
+  ])('keeps the focus while Live appears and reads fail, and goes Home once %s', async (_, no) => {
     serve();
     serveForYou(server);
-    let allowed = false;
+    let answer = says('available', false);
     server.use(
-      http.get(tvPath + 'capabilities', () => HttpResponse.json({ state: 'available', allowed })),
+      http.get(tvPath + 'capabilities', () => answer()),
       http.get(tvPath + 'guide', ({ request }) => {
         const params = new URL(request.url).searchParams;
         const start = params.get('start')!;
@@ -1248,8 +1303,8 @@ describe('Live TV with the grouped top bar', () => {
     const menu = await screen.findByRole('menu', { name: 'Discover' });
     const menuItem = within(menu).getAllByRole('menuitem')[0]!;
     await waitFor(() => expect(menuItem).toHaveFocus());
-    allowed = true;
-    await act(() => queryClient.invalidateQueries({ queryKey: capabilities }));
+    answer = says('available', true);
+    await after(queryClient, minutePasses);
     await waitFor(() =>
       expect(
         screen.getByTestId('topbar').querySelector('[data-focus-key=shell-tab-live]'),
@@ -1263,12 +1318,21 @@ describe('Live TV with the grouped top bar', () => {
     const cell = await screen.findByRole('button', { name: /^Test programme/ });
     await act(async () => void (await setFocus('live:test:0')));
     expect(cell).toHaveFocus();
-    allowed = false;
-    await act(() => queryClient.invalidateQueries({ queryKey: capabilities }));
+    for (const failure of [refuses(500), unreachable]) {
+      answer = failure;
+      await after(queryClient, minutePasses);
+      expect(cell).toHaveFocus();
+      expect(tab('Live')).toBeInTheDocument();
+    }
+    answer = no;
+    await after(queryClient, minutePasses);
     await waitFor(() => expect(tab('Home')).toHaveFocus());
-    expect(screen.queryByRole('button', { name: 'Live' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('tab-live')).not.toBeInTheDocument();
     expect(shown()).toBe('home');
+    // That was an answer: a read that fails now must not bring back the one before it.
+    answer = refuses(500);
+    await after(queryClient, appComesBack);
+    expect(screen.queryByRole('button', { name: 'Live' })).not.toBeInTheDocument();
   });
 });
 
