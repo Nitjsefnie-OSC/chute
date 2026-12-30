@@ -266,6 +266,43 @@ describe('Row', () => {
     expect(track().style.transform).toBe('translateX(-410px)');
   });
 
+  it('turns by the cards in view with the pointer, to both ends and no further, Explore all included', async () => {
+    const memory = new FocusIndexMemory();
+    renderWithSilo(
+      <>
+        <TestRow data={items(18)} onExploreAll={() => {}} memory={memory} />
+        <TestRow rowId="other" data={items(3)} />
+      </>,
+    );
+    fireEvent.mouseMove(document.body);
+    // Nineteen cards of 205 px, eight in view: the last page starts at the twelfth.
+    for (const card of [8, 11, 11]) {
+      fireEvent.click(screen.getByTestId('page-on'));
+      expect(track().style.transform).toBe(`translateX(${-card * 205}px)`);
+    }
+    // The row is entered on the card in view that is nearest to the one it was left on.
+    expect(memory.get('r')).toBe(11);
+    await focusAt(rowFocusKey('r'));
+    expect(getCurrentFocusKey()).toBe(key('r', 'i12'));
+    for (const card of [3, 0, 0]) {
+      fireEvent.click(screen.getByTestId('page-back'));
+      await act(async () => {});
+      expect(track().style.transform).toBe(`translateX(${card === 0 ? 0 : -card * 205}px)`);
+    }
+    expect(getCurrentFocusKey()).toBe(key('r', 'i8'));
+    // Left on the eighth card, which stays mounted beside the next page, and entered again.
+    await focusAt(rowFocusKey('other'));
+    fireEvent.click(screen.getByTestId('page-on'));
+    await focusAt(rowFocusKey('r'));
+    expect(getCurrentFocusKey()).toBe(key('r', 'i9'));
+  });
+
+  it('has no arrows when its cards fit', () => {
+    renderWithSilo(<TestRow data={items(7)} onExploreAll={() => {}} />);
+    fireEvent.mouseMove(document.body);
+    expect(screen.queryByTestId('page-on')).toBeNull();
+  });
+
   it('mounts only the cards near the viewport and follows the focus', async () => {
     renderWithSilo(<TestRow data={items(40)} />);
     // Eight visible plus four ahead.

@@ -633,13 +633,89 @@
   box-sizing: border-box;
 }
 
+.row-head {
+  display: flex;
+  align-items: baseline;
+  padding-right: var(--safe-x);
+}
+
+/* One line: a long title ends before the arrows' place. */
 .row-title {
+  flex: 1;
+  min-width: 0;
   height: calc(48px * var(--text-scale));
   margin: 0;
   padding: 0 0 0 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--fs-row-title);
   font-weight: var(--fw-semibold);
   line-height: calc(48px * var(--text-scale));
+}
+
+.row-note {
+  flex: none;
+  margin-left: 24px;
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+}
+
+.page-arrows {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+/* No hand cursor: the reachability audit takes one for something the keys have to reach. */
+.page-arrows .page-arrow {
+  padding: 0;
+  cursor: default;
+}
+
+.page-arrow svg {
+  width: 36px;
+  height: 36px;
+}
+
+/* The place of the page arrows, kept free while they are away. They stand in the title's line and
+   the strip's padding (62 px), above a focused card that grows into it. */
+.row-arrows {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  align-self: flex-start;
+  width: 131px;
+  margin-left: 24px;
+}
+
+.row-arrows .page-arrows {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  gap: 19px;
+}
+
+.row-arrows .page-arrow {
+  position: relative;
+  min-width: 56px;
+  height: 56px;
+}
+
+/* A full target of 75 px, from the row's upper edge on: Home's rows are cut there. The circle's edge
+   of 2 px counts. */
+.row-arrows .page-arrow::after {
+  position: absolute;
+  top: -4px;
+  right: -11.5px;
+  left: -11.5px;
+  height: var(--target);
+  content: '';
+}
+
+.row-arrows .page-arrow svg {
+  width: 32px;
+  height: 32px;
 }
 
 .row-strip {

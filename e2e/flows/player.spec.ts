@@ -21,7 +21,7 @@ test('player Info (blue key): two columns of readable rows, inside the safe area
   await expect(page.getByRole('button', { name: 'Ab Folge 1 starten' })).toBeFocused();
   // The label no longer waits for the episodes (it follows the series' counts), so wait for the
   // pills and the strip before a key moves down to them.
-  await expect(page.getByTestId('season-rail')).toBeVisible();
+  await expect(page.getByTestId('row-seasons')).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('player')).toBeVisible();
 
@@ -156,7 +156,7 @@ test('player controls: a key opens the overlay on the scrubber, Up reaches Exit,
   const play = page.getByRole('button', { name: 'Ab Folge 1 starten' });
   await expect(play).toBeFocused();
   // The episodes tell Play what the watch state is; before that the player asks for itself.
-  await expect(page.getByTestId('season-rail')).toBeVisible();
+  await expect(page.getByTestId('row-seasons')).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('player')).toBeVisible();
 
@@ -530,7 +530,7 @@ test('player: OK with the overlay hidden and a click on the picture pause and re
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Ab Folge 1 starten' })).toBeFocused();
-  await expect(page.getByTestId('season-rail')).toBeVisible();
+  await expect(page.getByTestId('row-seasons')).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('player')).toBeVisible();
   await armPlayState(page);
@@ -679,7 +679,7 @@ test('player: repeated stalls ask to lower the quality, Lower sends a quality_ch
   const play = page.getByRole('button', { name: 'Ab Folge 1 starten' });
   await expect(play).toBeFocused();
   // The episodes tell Play what the watch state is; before that the player asks for itself.
-  await expect(page.getByTestId('season-rail')).toBeVisible();
+  await expect(page.getByTestId('row-seasons')).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('player')).toBeVisible();
 
@@ -963,7 +963,7 @@ test('player: the control channel shows a server message, follows an administrat
   await page.keyboard.press('Enter');
   const play = page.getByRole('button', { name: 'Ab Folge 1 starten' });
   await expect(play).toBeFocused();
-  await expect(page.getByTestId('season-rail')).toBeVisible();
+  await expect(page.getByTestId('row-seasons')).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('player')).toBeVisible();
   await armPlayState(page);
