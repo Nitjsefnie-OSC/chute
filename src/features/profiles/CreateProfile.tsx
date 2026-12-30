@@ -118,7 +118,6 @@ export function CreateProfile({
         className="input"
         aria-label={t('profiles.create.pin')}
         placeholder={t('profiles.create.pin')}
-        maxLength={PIN_LENGTH}
         autoComplete="off"
         value={pin}
         onChange={(e) => {

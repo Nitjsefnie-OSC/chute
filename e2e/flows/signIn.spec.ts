@@ -348,18 +348,52 @@ test('profile PIN: four digits on screen automatically unlock with remote keys a
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: '1', exact: true })).toBeFocused();
   const pad = page.getByTestId('pin-entry');
-  const allFit = await pad.getByRole('button').evaluateAll((buttons) =>
-    buttons.every((button) => {
-      const bounds = button.getBoundingClientRect();
-      return (
-        bounds.top >= 0 &&
-        bounds.bottom <= button.ownerDocument.defaultView!.innerHeight &&
-        bounds.left >= 0 &&
-        bounds.right <= button.ownerDocument.defaultView!.innerWidth
-      );
-    }),
+  const digits = page.locator('.pin-dots > span');
+  const positions = () =>
+    digits.evaluateAll((dots) => dots.map((dot) => dot.getBoundingClientRect().x));
+  const originalPositions = await positions();
+  expect(originalPositions).toHaveLength(4);
+  const allFit = () =>
+    pad.getByRole('button').evaluateAll((buttons) =>
+      buttons.every((button) => {
+        const bounds = button.getBoundingClientRect();
+        return (
+          bounds.top >= 36 && bounds.bottom <= 684 && bounds.height >= 75 && bounds.width >= 75
+        );
+      }),
+    );
+  expect(await allFit()).toBe(true);
+
+  // Hold the first response so the pending appearance is observable, then refuse the PIN.
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    `${origin}/api/v2/profiles/profile-2/verify-pin`,
+    async (route) => {
+      const response = await route.fetch();
+      await waiting;
+      await route.fulfill({ response, json: { valid: false, expires_at: null } });
+    },
+    { times: 1 },
   );
-  expect(allFit).toBe(true);
+  await page.keyboard.type('112');
+  await expect(page.getByTestId('pin-dots')).toHaveAttribute('aria-label', '3 Ziffern eingegeben');
+  expect(await positions()).toEqual(originalPositions);
+  await page.keyboard.press('2');
+  const keypad = pad.locator('.pad');
+  await expect(keypad).toHaveAttribute('aria-busy', 'true');
+  await expect(keypad).toHaveCSS('opacity', '0.6');
+  release();
+  await expect(page.getByTestId('pin-message')).toContainText('Chute akzeptiert nur vier Ziffern.');
+  await expect(page.getByTestId('pin-message')).toContainText('Web-App');
+  expect(await allFit()).toBe(true);
+  await expect(keypad).toHaveAttribute('aria-busy', 'false');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: /Sam/ })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: '1', exact: true })).toBeFocused();
   const requests = () => seen.filter((e) => e.path === '/api/v2/profiles/profile-2/verify-pin');
   expect(await pad.getByRole('button', { name: 'OK', exact: true }).count()).toBe(0);
   await page.keyboard.press('Enter');
@@ -368,11 +402,11 @@ test('profile PIN: four digits on screen automatically unlock with remote keys a
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('pin-dots')).toHaveAttribute('aria-label', '3 Ziffern eingegeben');
-  expect(requests()).toHaveLength(0);
+  expect(requests()).toHaveLength(1);
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeFocused();
-  expect(requests()).toHaveLength(1);
+  expect(requests()).toHaveLength(2);
 });
 test('the sign-in is stored encrypted and survives a restart', async ({ page }) => {
   const { origin } = await startFakeSilo();

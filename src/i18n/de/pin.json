@@ -3,7 +3,7 @@
   "pin.prompt": "Gib die vierstellige PIN für {name} ein.",
   "pin.entered": "{count} Ziffern eingegeben",
   "pin.delete": "Löschen",
-  "pin.wrong": "Falsche PIN. Versuch es noch einmal.",
+  "pin.wrong": "Falsche PIN. Chute akzeptiert nur vier Ziffern. Ändere eine längere oder kürzere PIN in einem anderen Silo-Client (z. B. der Web-App).",
   "pin.locked": "Zu viele falsche PINs. Versuch es in {time} noch einmal.",
   "pin.lockedGeneric": "Zu viele falsche PINs. Versuch es später noch einmal.",
   "pin.error": "Die PIN konnte nicht geprüft werden."

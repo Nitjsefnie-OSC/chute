@@ -397,10 +397,14 @@ describe('PIN entry', () => {
     const { onSelected, session } = setup();
     await openPin();
     typeDigits('0000');
-    expect(await screen.findByTestId('pin-message')).toHaveTextContent('Wrong PIN');
+    expect(await screen.findByTestId('pin-message')).toHaveTextContent(
+      'Wrong PIN. Chute only accepts four digits. Change a longer or shorter PIN in another Silo client (e.g. the web app).',
+    );
     expect(screen.getByTestId('pin-dots')).toHaveAttribute('aria-label', '0 digits entered');
     expect(onSelected).not.toHaveBeenCalled();
     expect(session.get()?.profileId).toBeUndefined();
+    fireEvent.keyDown(window, { keyCode: 461 });
+    expect(await screen.findByTestId('profile-list')).toBeInTheDocument();
   });
 
   it.each([

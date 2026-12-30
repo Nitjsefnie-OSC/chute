@@ -101,14 +101,20 @@ export function PinEntry({
         aria-label={t('pin.entered', { count: pin.length })}
         data-testid="pin-dots"
       >
-        {'•'.repeat(pin.length) + '○'.repeat(PIN_LENGTH - pin.length)}
+        {Array.from({ length: PIN_LENGTH }, (_, index) => (
+          <span
+            key={index}
+            className={index < pin.length ? 'filled' : undefined}
+            aria-hidden="true"
+          />
+        ))}
       </p>
       {message ? (
         <p role="alert" className="error" data-testid="pin-message">
           {message}
         </p>
       ) : null}
-      <div className="pad">
+      <div className="pad" aria-busy={pin.length === PIN_LENGTH}>
         {PAD.map((key) => {
           if (key === 'delete') {
             return (
