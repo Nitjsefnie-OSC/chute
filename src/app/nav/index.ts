@@ -32,6 +32,7 @@ export {
   initNavigation,
   isInside,
   isTextField,
+  releaseFocus,
   setFocus,
   setFocusFromPointer,
 } from './init';
