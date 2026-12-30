@@ -586,7 +586,7 @@ export class PlaybackController {
     const version = this.versions.find((v) => v.fileId === plan.effective_media_file_id);
     return resolveSubtitle(
       this.subtitle,
-      plan.subtitle?.inventory ?? [],
+      plan.subtitle.inventory,
       playingAudioLanguage(version, audioIndex),
     );
   }
