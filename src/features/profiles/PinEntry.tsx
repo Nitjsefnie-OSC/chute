@@ -4,11 +4,9 @@ import { Button } from '../../app/ui';
 import { useT } from '../../i18n';
 import { formatWait } from '../auth/format';
 import { useVerifyPin, type Profile } from './queries';
+import { PIN_LENGTH } from './pinPolicy';
 
-// Silo accepts up to 72 bytes; a TV PIN is a handful of digits, so cap it well below that.
-const MAX_DIGITS = 12;
-
-const PAD = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'delete', '0', 'confirm'] as const;
+const PAD = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'delete', '0'] as const;
 
 // A left-pointing tag with a cross; the key's name comes from aria-label, so it shows no text.
 const BackspaceIcon = () => (
@@ -41,28 +39,29 @@ export function PinEntry({
   onVerified: (profileToken: string | undefined) => void;
 }) {
   const t = useT();
-  const verify = useVerifyPin();
+  const { mutate: verify } = useVerifyPin();
   const [pin, setPin] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const busy = useRef(false);
 
   const addDigit = useCallback((digit: string) => {
+    if (busy.current) return;
     setMessage(null);
-    setPin((current) => (current.length < MAX_DIGITS ? current + digit : current));
+    setPin((current) => (current.length < PIN_LENGTH ? current + digit : current));
   }, []);
 
-  const confirm = () => {
-    if (!pin || busy.current) return;
+  useEffect(() => {
+    if (pin.length !== PIN_LENGTH || busy.current) return;
     busy.current = true;
-    verify.mutate(
+    verify(
       { id: profile.id, pin },
       {
         onSuccess: (result) => {
+          setPin('');
           if (result.valid) {
             onVerified(result.profile_token);
             return;
           }
-          setPin('');
           setMessage(t('pin.wrong'));
         },
         onError: (error) => {
@@ -82,10 +81,11 @@ export function PinEntry({
         },
       },
     );
-  };
+  }, [onVerified, pin, profile.id, t, verify]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat) return;
       const digit = digitFromKey(e);
       if (digit !== null) addDigit(digit);
     };
@@ -101,14 +101,20 @@ export function PinEntry({
         aria-label={t('pin.entered', { count: pin.length })}
         data-testid="pin-dots"
       >
-        {pin ? '•'.repeat(pin.length) : '–'}
+        {Array.from({ length: PIN_LENGTH }, (_, index) => (
+          <span
+            key={index}
+            className={index < pin.length ? 'filled' : undefined}
+            aria-hidden="true"
+          />
+        ))}
       </p>
       {message ? (
         <p role="alert" className="error" data-testid="pin-message">
           {message}
         </p>
       ) : null}
-      <div className="pad">
+      <div className="pad" aria-busy={pin.length === PIN_LENGTH}>
         {PAD.map((key) => {
           if (key === 'delete') {
             return (
@@ -119,22 +125,11 @@ export function PinEntry({
                 aria-label={t('pin.delete')}
                 // Held, it clears the entry digit by digit.
                 repeatOk
-                onClick={() => setPin((p) => p.slice(0, -1))}
+                onClick={() => {
+                  if (!busy.current) setPin((p) => p.slice(0, -1));
+                }}
               >
                 <BackspaceIcon />
-              </Button>
-            );
-          }
-          if (key === 'confirm') {
-            return (
-              <Button
-                key={key}
-                focusKey={`pin-${key}`}
-                className="pad-key"
-                disabled={verify.isPending}
-                onClick={confirm}
-              >
-                {t('pin.confirm')}
               </Button>
             );
           }

@@ -1,10 +1,9 @@
 {
   "pin.title": "Enter PIN",
-  "pin.prompt": "Enter the PIN for {name}.",
+  "pin.prompt": "Enter the four-digit PIN for {name}.",
   "pin.entered": "{count} digits entered",
   "pin.delete": "Delete",
-  "pin.confirm": "OK",
-  "pin.wrong": "Wrong PIN. Try again.",
+  "pin.wrong": "Wrong PIN. Chute only accepts four digits. Change a longer or shorter PIN in another Silo client (e.g. the web app).",
   "pin.locked": "Too many wrong PINs. Try again in {time}.",
   "pin.lockedGeneric": "Too many wrong PINs. Try again later.",
   "pin.error": "The PIN could not be checked."

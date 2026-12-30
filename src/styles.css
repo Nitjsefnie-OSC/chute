@@ -339,9 +339,26 @@ html:not([data-high-contrast='true'])
 }
 
 .pin-dots {
+  display: grid;
+  grid-template-columns: repeat(4, 24px);
+  gap: 16px;
+  align-items: center;
   min-height: 56px;
-  font-size: var(--fs-section-title);
-  letter-spacing: 12px;
+}
+
+.pin-dots > span {
+  box-sizing: border-box;
+  height: 24px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+.pin-dots > .filled {
+  background: currentColor;
+}
+
+.pad[aria-busy='true'] {
+  opacity: 0.6;
 }
 
 .pad {
@@ -376,6 +393,28 @@ html:not([data-high-contrast='true'])
   display: flex;
   flex-direction: column;
   align-items: center;
+}
+
+@media (max-height: 800px) {
+  .screen.pin-screen {
+    padding-block: 5vh;
+  }
+
+  .pin-screen h1 {
+    margin-bottom: 8px;
+  }
+
+  .pin-screen [data-testid='pin-entry'] > p {
+    margin-block: 4px;
+  }
+
+  .pin-screen .pin-dots {
+    min-height: 36px;
+  }
+
+  .pin-screen .pad {
+    gap: 8px;
+  }
 }
 
 /* The exit popup and other modals. */
