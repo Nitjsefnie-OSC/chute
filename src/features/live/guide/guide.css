@@ -258,7 +258,7 @@
 }
 .live-guide-modal .dialog {
   width: 960px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .live-guide-modal h2,
 .live-guide-modal p {
