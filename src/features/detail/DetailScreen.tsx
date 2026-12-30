@@ -38,7 +38,7 @@ import { useTextScale } from '../../ui/textScale';
 import { isPlayable } from '../../playback/episodes/neighbours';
 import type { BoxSetTarget } from '../boxset/boxSetMemory';
 import { CollectionRow } from '../library/CollectionRow';
-import { useBoxSetsAvailable } from '../library/queries';
+import { useBoxSetsAvailable, useItemCollectionsAvailable } from '../library/queries';
 import { collectionTarget, type CollectionTarget } from '../library/targets';
 import { resumePoint, type StartIntent } from '../../playback/resume';
 import { useStartShuffle, type ShufflePlay } from '../../playback/shuffle';
@@ -497,9 +497,14 @@ function DetailBody({
   );
 
   // --- The collections that hold the title --------------------------------------------------------
-  // Only a movie and a series, as on the web. A title's only collection shows its other titles
-  // under its name, where it has any; else each collection is a card.
-  const alsoIn = useItemCollections(detail.content_id, kind === 'item' || series).data;
+  // Only a movie and a series, as on the web, and only on a server that answers the read. A title's
+  // only collection shows its other titles under its name, where it has any; else each collection
+  // is a card.
+  const collectionsAvailable = useItemCollectionsAvailable();
+  const alsoIn = useItemCollections(
+    detail.content_id,
+    (kind === 'item' || series) && collectionsAvailable,
+  ).data;
   const collections = alsoIn?.collections ?? [];
   const onlyCollection = alsoIn?.items.length ? collections[0] : undefined;
   const openCollection = useCallback(

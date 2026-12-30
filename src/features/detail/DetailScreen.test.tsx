@@ -1001,6 +1001,7 @@ describe('DetailScreen: the collections that hold the title', () => {
     catalogItem({ content_id: 'o1', title: 'Saga One' }),
     catalogItem({ content_id: 'o2', title: 'Saga Two' }),
   ];
+  const capabilities = { item_collections: true };
   const row = () => screen.findByTestId('row-also-in');
   /** From Play down past the pills to the first card of the row; the movie has no cast. */
   async function toRow(first: string) {
@@ -1013,6 +1014,7 @@ describe('DetailScreen: the collections that hold the title', () => {
 
   it('shows the other titles of the only collection under its name, before More like this', async () => {
     const calls = serveDetail(server, {
+      capabilities,
       collections: { items: [saga], preview_items: others },
       similar,
     });
@@ -1035,6 +1037,7 @@ describe('DetailScreen: the collections that hold the title', () => {
   it('opens another title of it, and with Explore all the collection; Back returns onto the card', async () => {
     serveDetail(server, {
       item: (id) => itemDetail({ content_id: id, title: id === 'o2' ? 'Saga Two' : 'First Title' }),
+      capabilities,
       collections: { items: [saga], preview_items: others },
     });
     setup({ itemId: 'm1' });
@@ -1054,7 +1057,7 @@ describe('DetailScreen: the collections that hold the title', () => {
   });
 
   it('shows a card for each of several collections; OK opens it, and Back returns onto the card', async () => {
-    serveDetail(server, { collections: { items: [saga, rainy], preview_items: [] } });
+    serveDetail(server, { capabilities, collections: { items: [saga, rainy], preview_items: [] } });
     setup({ itemId: 'm1' });
     expect(within(await row()).getByRole('heading', { name: 'Also in' })).toBeInTheDocument();
     await toRow('card:also-in:library:c1');
@@ -1068,7 +1071,7 @@ describe('DetailScreen: the collections that hold the title', () => {
   });
 
   it('shows the card of the only collection when the title stands alone in it', async () => {
-    serveDetail(server, { collections: { items: [saga], preview_items: [] } });
+    serveDetail(server, { capabilities, collections: { items: [saga], preview_items: [] } });
     setup({ itemId: 'm1' });
     expect(within(await row()).getByRole('heading', { name: 'Also in' })).toBeInTheDocument();
     expect(within(await row()).getByRole('button', { name: /Great Saga/ })).toBeInTheDocument();
@@ -1076,7 +1079,7 @@ describe('DetailScreen: the collections that hold the title', () => {
 
   it('has no row for a title in no collection, or when the read fails', async () => {
     for (const collections of [undefined, 'fail'] as const) {
-      const calls = serveDetail(server, { collections, similar });
+      const calls = serveDetail(server, { capabilities, collections, similar });
       const { unmount } = setup({ itemId: 'm1' });
       await screen.findByTestId('row-similar');
       await waitFor(() => expect(calls.collections).toHaveLength(1));
@@ -1091,6 +1094,7 @@ describe('DetailScreen: the collections that hold the title', () => {
     for (const type of ['series', 'season', 'episode']) {
       const calls = serveDetail(server, {
         item: () => itemDetail({ content_id: 't1', type, title: 'A Title', versions: [] }),
+        capabilities,
         collections: { items: [saga, rainy], preview_items: [] },
       });
       const { unmount } = setup({ itemId: 't1' });
@@ -1098,6 +1102,23 @@ describe('DetailScreen: the collections that hold the title', () => {
       await sleep(50);
       expect(calls.collections.map(({ id }) => id)).toEqual(type === 'series' ? ['t1'] : []);
       expect(screen.queryAllByTestId('row-also-in')).toHaveLength(type === 'series' ? 1 : 0);
+      unmount();
+    }
+  });
+
+  it('is not asked for on a server that does not say it answers', async () => {
+    for (const older of [{}, { item_collections: false }, 'fail'] as const) {
+      const calls = serveDetail(server, {
+        capabilities: older,
+        collections: { items: [saga, rainy], preview_items: [] },
+        similar,
+      });
+      const { unmount } = setup({ itemId: 'm1' });
+      await screen.findByTestId('row-similar');
+      await waitFor(() => expect(calls.capabilities).toBeGreaterThan(0));
+      await sleep(50);
+      expect(calls.collections).toEqual([]);
+      expect(screen.queryByTestId('row-also-in')).toBeNull();
       unmount();
     }
   });

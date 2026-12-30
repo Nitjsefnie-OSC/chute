@@ -608,7 +608,7 @@ test('detail page: a movie in several collections shows a card for each; OK open
   const { origin } = await startFakeSilo({ alsoIn: 'several' });
   await openSecondTitle(page, origin);
   const row = page.getByTestId('row-also-in');
-  await expect(row.getByRole('heading', { name: 'Auch in', exact: true })).toBeVisible();
+  await expect(row.getByRole('heading', { name: 'Auch enthalten in', exact: true })).toBeVisible();
   const saga = row.getByRole('button', { name: 'Space Saga, 1 Titel' });
   const rainy = row.getByRole('button', { name: 'Rainy Days, 2 Titel, Benutzersammlung' });
   const title = page.getByTestId('collection-title');

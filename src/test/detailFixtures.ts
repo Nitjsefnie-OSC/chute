@@ -143,7 +143,10 @@ export interface DetailServe {
     calls: DetailCalls,
   ) => S['Episode'][] | 'fail' | Promise<S['Episode'][] | 'fail'>;
   similar?: S['CatalogItem'][] | 'fail';
-  /** What the server's search capabilities say; no box sets unless `box_sets` is set. */
+  /**
+   * What the server's search capabilities say; no box sets unless `box_sets` is set, and no
+   * collections of a title unless `item_collections` is.
+   */
   capabilities?: Partial<S['CatalogSearchCapabilities']> | 'fail';
   /** The box set a movie page shows; `none` is the plain 200 without one, `fail` a 500. */
   boxSet?: S['CatalogBoxSetDetail'] | 'none' | 'fail';
