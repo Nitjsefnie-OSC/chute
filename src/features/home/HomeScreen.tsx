@@ -15,10 +15,13 @@ import {
 } from '../../ui/media';
 import type { DetailTarget } from '../detail/detailMemory';
 import { collectionTarget, type CollectionTarget } from '../library/targets';
+import type { TVChannel, TVHomeRow } from '../live/capabilities';
+import { LiveHero } from '../live/home/LiveRow';
+import { useLiveRows, withLiveRows } from '../live/home/rows';
 import { HERO_KEY } from './Carousel';
 import { useDedupedSections } from './dedupe';
 import { featuredSlides, firstFeatured } from './featured';
-import { Hero, HeroSkeleton, useFocusedRowCard, type Featured, type FocusedRowCard } from './Hero';
+import { Hero, HeroSkeleton, useFocusedRowCard, type Featured } from './Hero';
 import { ROW_ITEM_LIMIT, useFeaturedSection, useHomeSections, type HomeSection } from './queries';
 import { RowStack, useRowStack, type StackRow } from './RowStack';
 import { useItemOpener } from './useItemOpener';
@@ -45,6 +48,8 @@ function rowFrom(section: HomeSection, titleOf: (section: HomeSection) => string
 const NO_SECTIONS: readonly HomeSection[] = [];
 
 export interface HomeScreenProps {
+  /** Only present when the profile has On Now rows. */
+  onLive?: (row: TVHomeRow, channel?: TVChannel) => void;
   /** Where each row's focus was when Home was last shown; it outlives this screen. */
   rowMemory: FocusIndexMemory;
   onPlay: (item: CatalogItem, intent?: StartIntent) => void;
@@ -70,6 +75,7 @@ export function HomeScreen({
   onOpenDetail,
   onExploreSection,
   onOpenCollection,
+  onLive,
 }: HomeScreenProps) {
   const t = useT();
   const titleOf = useSectionTitle();
@@ -100,7 +106,7 @@ export function HomeScreen({
   // A card a row above shows is dropped from the section types the recipes mark. A row that loses all
   // its cards is not drawn.
   const sections = useDedupedSections(query.data ?? NO_SECTIONS);
-  const rows = useMemo(
+  const catalog = useMemo(
     () =>
       sections.flatMap((section) => {
         if (section.id === featuredId) return [];
@@ -110,8 +116,10 @@ export function HomeScreen({
     [sections, titleOf, featuredId],
   );
 
+  const live = useLiveRows(!!onLive);
+  const rows = useMemo(() => withLiveRows(catalog, live), [catalog, live]);
   const { activeRow, offset, stack } = useRowStack(rows, rowMemory);
-  const { focusedCard, cardFocused, collectionFocused } = useFocusedRowCard(rows);
+  const { focusedCard, cardFocused, collectionFocused, liveFocused } = useFocusedRowCard(rows);
   // Whether the focus is on something in the rows (not in the hero or above it).
   const [focusInRows, setFocusInRows] = useState(false);
   const focusWithin = useKeyFocusWithin(setFocusInRows);
@@ -119,12 +127,13 @@ export function HomeScreen({
   const inRows = focusInRows && rows.length > 0;
   // The stage moves up while the focus is in the rows, so the top bar leaves with it.
   useBarAway(inRows);
-  const card = useMemo((): FocusedRowCard | null => {
+  const card = useMemo(() => {
     if (focusedCard) return focusedCard;
-    // Before the first focus: the card the memory points at, else the first one.
+
     const row = rows[activeRow];
     if (!row) return null;
     const index = rowMemory.get(row.id) ?? 0;
+    if ('row' in row) return { live: row.items[index] ?? row.items[0] };
     const collection = row.collections?.[index] ?? row.collections?.[0];
     if (collection) return { collection };
     const item = row.items[index] ?? row.items[0];
@@ -178,11 +187,15 @@ export function HomeScreen({
         ])}
       >
         <Hero
-          item={heroCard?.item ?? null}
-          collection={heroCard?.collection}
-          wide={heroCard?.shape === 'landscape'}
+          item={heroCard && 'item' in heroCard ? (heroCard.item ?? null) : null}
+          collection={heroCard && 'collection' in heroCard ? heroCard.collection : undefined}
+          wide={!!heroCard && 'shape' in heroCard && heroCard.shape === 'landscape'}
           featured={featured}
-        />
+        >
+          {heroCard && 'live' in heroCard && heroCard.live ? (
+            <LiveHero item={heroCard.live} />
+          ) : null}
+        </Hero>
         <div
           className="home-rows"
           // Focus can scroll an overflow-hidden box on its own; the transform is the only scroll.
@@ -191,6 +204,7 @@ export function HomeScreen({
         >
           <RowStack
             stack={stack}
+            live={onLive && { onLive, onCardFocused: liveFocused }}
             focusKey="home-rows"
             className="home-rows-inner"
             onFocusWithin={focusWithin}
