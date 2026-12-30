@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import type { components } from '../../src/api/generated/schema';
 import type { Area } from './area.ts';
 import { plainPicture } from './media.ts';
+import type { NotificationOptions } from './notifications.ts';
 
 type S = components['schemas'];
 type Title = S['RequestMediaResult'];
@@ -330,8 +331,11 @@ export const requestsArea: Area = ({ requests, requested, barred }) => {
  * one colour, chosen by the number in its path. A server that lists TMDB's titles without a page to do that
  * for fails here, before a request can go out.
  */
-export async function routeTmdb({ requests }: RequestOptions, page: Page | undefined) {
-  if (!requests) return;
+export async function routeTmdb(
+  { requests, notifications }: RequestOptions & NotificationOptions,
+  page: Page | undefined,
+) {
+  if (!requests && !notifications) return;
   if (!page) {
     throw new Error(
       "This fake Silo lists titles from TMDB: pass the test's page, startFakeSilo(options, page), so that their pictures are not requested from TMDB.",

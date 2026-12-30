@@ -4,7 +4,7 @@ import { translate, type Params } from '../../i18n/translate';
 import { notification } from '../../test/notificationsFixtures';
 import { liveIn } from '../../test/timeZone';
 import type { Notification } from './queries';
-import { agoText, episodesText, targetOf, wordingOf } from './wording';
+import { agoText, episodesText, targetOf, tmdbPosterPath, wordingOf } from './wording';
 
 afterEach(() => void vi.restoreAllMocks());
 
@@ -180,4 +180,34 @@ it('says how long ago it was, by calendar days from a day on, and the date after
     '22. Dez. 2025',
     '',
   ]);
+});
+
+it.each<[string, Partial<Notification>, string | undefined]>([
+  [
+    'of a request that was decided on',
+    { type: 'request.declined', reason_flags: { poster_path: '/abc.jpg' } },
+    '/abc.jpg',
+  ],
+  [
+    'not of another type',
+    { type: 'issue.reply', reason_flags: { poster_path: '/abc.jpg' } },
+    undefined,
+  ],
+  [
+    "not the server's own key",
+    { type: 'request.approved', poster_path: '/library/abc.jpg' },
+    undefined,
+  ],
+  [
+    'not without its slash',
+    { type: 'request.approved', reason_flags: { poster_path: 'abc.jpg' } },
+    undefined,
+  ],
+  [
+    'not in another form',
+    { type: 'request.approved', reason_flags: { poster_path: ['/abc.jpg'] } },
+    undefined,
+  ],
+])('takes a poster from TMDB: %s', (_, item, path) => {
+  expect(tmdbPosterPath(notification(item))).toBe(path);
 });

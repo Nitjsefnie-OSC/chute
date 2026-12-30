@@ -122,7 +122,7 @@ const servers: Server[] = [];
  * Starts a server. A card of a YouTube video loads its still from YouTube, so a server that lists
  * videos needs the test's `page`: the fake then answers YouTube's picture host itself (`stills`
  * records the requests). Without it the start fails, before a request can reach the real host. The
- * same holds for a server that takes requests, whose titles have their pictures from TMDB.
+ * same holds for a server that takes requests or tells what became of them, whose titles have their pictures from TMDB.
  */
 export async function startFakeSilo(
   options: FakeOptions = {},

@@ -1,3 +1,4 @@
+import { replaceEqualDeep } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
 import { memo, useCallback, useMemo, useState } from 'react';
 import {
@@ -16,12 +17,13 @@ import { ViewsHead } from '../../app/shell/ViewsHead';
 import { Button } from '../../app/ui';
 import { useMinute } from '../../app/useMinute';
 import { useLanguage, useT } from '../../i18n';
-import { useMediaUrl, type RowPlace } from '../../ui/media';
+import { tmdbPicture, useMediaUrl, type FocusIndexMemory, type RowPlace } from '../../ui/media';
 import {
   Line,
   LineItem,
   LineList,
   LineListSkeleton,
+  linePosterWidth,
   LinePoster,
   type ListLine,
 } from '../home/LineList';
@@ -42,7 +44,15 @@ import {
   useUnreadCount,
   type Notification,
 } from './queries';
-import { agoText, countText, episodesText, iconOf, targetOf, wordingOf } from './wording';
+import {
+  agoText,
+  countText,
+  episodesText,
+  iconOf,
+  targetOf,
+  tmdbPosterPath,
+  wordingOf,
+} from './wording';
 
 const HEAD_KEY = 'notifications-head';
 const FILTERS_KEY = 'notifications-filters';
@@ -50,6 +60,7 @@ const BODY_KEY = 'notifications-body';
 const ROW_KEY_PREFIX = 'notification:';
 const rowKey = (id: string) => `${ROW_KEY_PREFIX}${id}`;
 
+const NOTHING: readonly Notification[] = [];
 const isUnread = (item: Notification) => !item.read_at;
 
 /**
@@ -65,6 +76,32 @@ export function NotificationsScreen({
   const read = useNotifications(filter);
   const { data, isPending, refetch } = read;
   useRefreshNotice(read, t('notifications.refreshFailed'));
+  const now = useMinute().getTime();
+  const [unfolded, setUnfolded] = useState(memory.unfolded);
+  const rows = useMemo(
+    () =>
+      inboxRows(data?.items ?? NOTHING, now, unfolded).map((row): NotificationRow => ({
+        ...row,
+        title: row.heading ? t(row.heading) : '',
+      })),
+    [data, now, unfolded, t],
+  );
+  const place = memory.placeIn(filter);
+  // Back from a title whose row has left "Unread" meanwhile: the focus goes to the one in its place,
+  // or to the filters when it was the last.
+  useReturnStandIn(
+    useCallback(
+      (left) => {
+        const known = rows.some(({ id }) => rowKey(id) === left);
+        if (!data || known || !left.startsWith(ROW_KEY_PREFIX)) return undefined;
+        const row = rows[Math.min(place.lastRow?.index ?? 0, rows.length - 1)];
+        return row ? rowKey(row.id) : FILTERS_KEY;
+      },
+      [data, rows, place],
+    ),
+  );
+  const toggle = useCallback((id: string) => setUnfolded(memory.toggle(id)), [memory]);
+
   const count = useUnreadCount();
   const markAll = useMarkAllRead();
   const markShown =
@@ -90,7 +127,7 @@ export function NotificationsScreen({
       saveLastFocusedChild
       preferredChildFocusKey={HEAD_KEY}
       onArrow={stackArrows([HEAD_KEY, BODY_KEY])}
-      className="for-you list-page"
+      className="for-you list-page notifications"
       data-testid="notifications"
     >
       <ViewsHead
@@ -144,10 +181,12 @@ export function NotificationsScreen({
           <NotificationList
             {...handlers}
             key={filter}
-            items={data.items}
-            read={read}
+            rows={rows}
+            now={now}
+            pages={read}
             atHead={atHead}
-            memory={memory}
+            memory={place}
+            onToggle={toggle}
           />
         )}
       </FocusGroup>
@@ -156,68 +195,50 @@ export function NotificationsScreen({
 }
 
 function NotificationList({
-  items,
-  read: { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage },
+  rows,
+  now,
+  pages,
   atHead,
   memory,
+  onToggle,
   onOpenDetail,
   onOpenRequest,
 }: RequestCardHandlers & {
-  items: readonly Notification[];
-  read: ReturnType<typeof useNotifications>;
+  rows: readonly NotificationRow[];
+  now: number;
+  pages: ReturnType<typeof useNotifications>;
   atHead: boolean;
-  memory: NotificationsMemory;
+  memory: FocusIndexMemory;
+  onToggle: (id: string) => void;
 }) {
-  const t = useT();
-  const now = useMinute().getTime();
-  const [unfolded, setUnfolded] = useState(memory.unfolded);
-  const rows = useMemo(
-    () =>
-      inboxRows(items, now, unfolded).map((row): NotificationRow => ({
-        ...row,
-        title: row.heading ? t(row.heading) : '',
-      })),
-    [items, now, unfolded, t],
-  );
-  const place = memory.placeIn(memory.view);
-  // Back from a title whose row has left "Unread" meanwhile: the focus goes to the one in its place.
-  useReturnStandIn(
-    useCallback(
-      (left) => {
-        if (!left.startsWith(ROW_KEY_PREFIX) || rows.some(({ id }) => rowKey(id) === left)) return;
-        return rowKey(rows[Math.min(place.lastRow?.index ?? 0, rows.length - 1)]!.id);
-      },
-      [rows, place],
-    ),
-  );
-
   const { mutate: markRead } = useMarkRead();
   const mayRequest = useRequestAccess() === 'all';
   const onPick = useCallback(
     ({ id, items }: InboxRow) => {
       const [item] = items;
-      if (items.length > 1) return setUnfolded(memory.toggle(id));
+      if (items.length > 1) return onToggle(id);
       if (isUnread(item)) markRead(item.id);
       const target = targetOf(item, mayRequest);
       if (!target) return;
       if ('detail' in target) onOpenDetail(target.detail);
       else onOpenRequest(target.request);
     },
-    [memory, markRead, mayRequest, onOpenDetail, onOpenRequest],
+    [onToggle, markRead, mayRequest, onOpenDetail, onOpenRequest],
   );
-  const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage]);
   return (
     <LineList
       lines={rows}
-      memory={place}
+      memory={memory}
       atHead={atHead}
       focusKey="notifications-rows"
       testId="notifications-list"
-      onNearEnd={hasNextPage && !isFetching && !isFetchNextPageError ? loadMore : undefined}
+      small={rows.some(({ inner }) => inner)}
+      pages={pages}
       renderLine={(row, { mounted, rowIndex, onRowFocused }) => (
         <NotificationLine
           row={row}
           now={now}
+          mayRequest={mayRequest}
           mounted={mounted}
           rowIndex={rowIndex}
           onRowFocused={onRowFocused}
@@ -230,20 +251,40 @@ function NotificationList({
 
 type NotificationRow = InboxRow & ListLine;
 
-/** Memoised, as its props stay the same while the focus is in another row. */
+interface LineProps extends Pick<RowPlace, 'mounted' | 'rowIndex' | 'onRowFocused'> {
+  row: NotificationRow;
+  now: number;
+  mayRequest: boolean;
+  onPick: (row: InboxRow) => void;
+}
+
+/**
+ * Whether a line looks and works as before. The rows are made anew when a page comes, a series unfolds or a
+ * minute has passed, and most of them say the same. One that is not drawn shows its heading at most.
+ */
+function sameLine(before: LineProps, after: LineProps): boolean {
+  if (!before.mounted && !after.mounted) {
+    return before.row.title === after.row.title && before.row.inner === after.row.inner;
+  }
+  const { row, ...rest } = after;
+  return (
+    replaceEqualDeep(before.row, row) === before.row &&
+    (Object.keys(rest) as (keyof typeof rest)[]).every((key) => before[key] === rest[key])
+  );
+}
+
 const NotificationLine = memo(function NotificationLine({
   row,
   now,
+  mayRequest,
   mounted,
   rowIndex,
   onRowFocused,
   onPick,
-}: Pick<RowPlace, 'mounted' | 'rowIndex' | 'onRowFocused'> & {
-  row: NotificationRow;
-  now: number;
-  onPick: (row: InboxRow) => void;
-}) {
+}: LineProps) {
   const { id, title, items, open, inner } = row;
+  const several = items.length > 1;
+  const idle = !several && !isUnread(items[0]) && !targetOf(items[0], mayRequest);
   return (
     <LineItem title={title} mounted={mounted} className={inner ? 'line-item-inner' : undefined}>
       <Line
@@ -251,7 +292,8 @@ const NotificationLine = memo(function NotificationLine({
         focusKey={rowKey(id)}
         testId="notification"
         onFocused={() => onRowFocused(rowIndex)}
-        aria-expanded={items.length > 1 ? open : undefined}
+        aria-expanded={several ? open : undefined}
+        aria-disabled={idle}
         onClick={() => onPick(row)}
       >
         {inner ? null : <NotificationPoster item={items[0]} />}
@@ -259,12 +301,16 @@ const NotificationLine = memo(function NotificationLine({
       </Line>
     </LineItem>
   );
-});
+}, sameLine);
 
 function NotificationPoster({ item }: { item: Notification }) {
   const url = useMediaUrl();
   return (
-    <LinePoster src={url(item.poster_url)} thumbhash={item.poster_thumbhash} icon={iconOf(item)} />
+    <LinePoster
+      src={url(item.poster_url) ?? tmdbPicture(tmdbPosterPath(item), 'poster', linePosterWidth())}
+      thumbhash={item.poster_thumbhash}
+      icon={iconOf(item)}
+    />
   );
 }
 

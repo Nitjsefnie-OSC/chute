@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { openGroup, pickEntry } from '../bar.ts';
 import { startFakeSilo, stopFakeServers } from '../fakeSilo.ts';
 import { distIndexUrl } from '../paths.ts';
-import { pressUntilFocused } from './support.ts';
+import { pressUntilFocused, watchLines } from './support.ts';
 
 test.afterAll(stopFakeServers);
 
@@ -422,35 +422,8 @@ test('Requests, a long list: every step shows its row whole and moves the others
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('my-requests')).toBeVisible();
-  // A slide at an even pace: a frame that moves a row further than its time allows is a jump.
-  await page.addStyleTag({ content: ':root { --transition: 100ms linear !important; }' });
-  await page.evaluate(`(() => {
-    const jumps = (window.jumps = []);
-    let last = new Map();
-    // Not the time now: the first frame can carry an earlier one.
-    let then = 0;
-    window.highest = Infinity;
-    const empty = (window.empty = new Set());
-    const look = (now) => {
-      const seen = new Map();
-      for (const [index, item] of document.querySelectorAll('.line-item').entries()) {
-        const { top, bottom } = item.getBoundingClientRect();
-        if (bottom <= 0 || top >= innerHeight) continue;
-        seen.set(item, top);
-        if (!item.querySelector('button')) empty.add(index);
-        window.highest = Math.min(window.highest, index);
-        const moved = Math.abs(top - (last.get(item) ?? top));
-        // The longest step is 314 px.
-        if (moved > 3.2 * (now - then) + 20) {
-          jumps.push(item.textContent.slice(0, 20) + ': ' + moved + ' px in ' + (now - then) + ' ms');
-        }
-      }
-      last = seen;
-      then = now;
-      requestAnimationFrame(look);
-    };
-    requestAnimationFrame(look);
-  })()`);
+  // The longest step is 314 px.
+  await watchLines(page, 314);
   const row = (index: number) => page.locator(`[data-focus-key="request-open:own-${401 + index}"]`);
   const step = async (key: string, index: number) => {
     await page.keyboard.press(key);

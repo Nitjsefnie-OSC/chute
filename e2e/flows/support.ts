@@ -208,3 +208,39 @@ export async function playRewatchFromHome(page: Page, origin: string) {
   await pressPlayKey(page);
   await expect(page.getByTestId('player')).toBeVisible();
 }
+
+/**
+ * Watches every frame of a list of lines (LineList) from here on, with its slide at an even pace. It keeps
+ * in the page: `jumps`, the lines that a frame moved further than its time allows (a slide goes over
+ * `longest` px at most); `empty`, the indices of lines that stood in the window without being drawn; and
+ * `highest`, the index of the topmost line that was in it.
+ */
+export async function watchLines(page: Page, longest: number) {
+  await page.addStyleTag({ content: ':root { --transition: 100ms linear !important; }' });
+  await page.evaluate(`(() => {
+    const jumps = (window.jumps = []);
+    let last = new Map();
+    // Not the time now: the first frame can carry an earlier one.
+    let then = 0;
+    window.highest = Infinity;
+    const empty = (window.empty = new Set());
+    const look = (now) => {
+      const seen = new Map();
+      for (const [index, item] of document.querySelectorAll('.line-item').entries()) {
+        const { top, bottom } = item.getBoundingClientRect();
+        if (bottom <= 0 || top >= innerHeight) continue;
+        seen.set(item, top);
+        if (!item.querySelector('button')) empty.add(index);
+        window.highest = Math.min(window.highest, index);
+        const moved = Math.abs(top - (last.get(item) ?? top));
+        if (moved > ${(longest / 100) * 1.02} * (now - then) + 20) {
+          jumps.push(item.textContent.slice(0, 20) + ': ' + moved + ' px in ' + (now - then) + ' ms');
+        }
+      }
+      last = seen;
+      then = now;
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  })()`);
+}

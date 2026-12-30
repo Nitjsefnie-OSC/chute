@@ -78,6 +78,11 @@
   background: var(--focus-content);
 }
 
+/* In a small window at the largest text the page's long name leaves no room for the buttons: they go under it. */
+.notifications .for-you-title {
+  flex-wrap: wrap;
+}
+
 /* "Mark all as read" with nothing to mark. It keeps the focus it has. */
 .list-page-tools .btn[aria-disabled='true'] {
   color: var(--text-secondary);

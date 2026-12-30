@@ -36,6 +36,17 @@ const ownCode = (item: Notification, t: Translate) =>
 /** The name of the title it is about, where it has one. */
 const nameOf = (item: Notification) => item.series_title?.trim() || textFlag(item, 'title');
 
+const OF_REQUEST = ['request.approved', 'request.declined'];
+
+/**
+ * TMDB's path of the poster of a request that was decided on: the library need not have the title. An
+ * item's own `poster_path` is none, but a key of the server's storage.
+ */
+export function tmdbPosterPath(item: Notification): string | undefined {
+  const path = OF_REQUEST.includes(item.type) ? textFlag(item, 'poster_path') : undefined;
+  return path?.startsWith('/') ? path : undefined;
+}
+
 /** What stands in for a missing poster. */
 export function iconOf(item: Notification): LucideIcon {
   if (!nameOf(item)) return Bell;
@@ -118,7 +129,7 @@ export function targetOf(
 ): { detail: DetailTarget } | { request: RequestTarget } | null {
   const itemId = item.episode_id ?? item.series_id;
   if (itemId) return { detail: { itemId } };
-  if (!mayRequest || !['request.approved', 'request.declined'].includes(item.type)) return null;
+  if (!mayRequest || !OF_REQUEST.includes(item.type)) return null;
   const type = mediaType(item);
   const tmdbId = flag(item, 'tmdb_id');
   if (!type || typeof tmdbId !== 'number' || !Number.isInteger(tmdbId) || tmdbId <= 0) return null;

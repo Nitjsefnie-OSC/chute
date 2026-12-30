@@ -39,13 +39,17 @@ export function inboxRows(
   now: number,
   unfolded: ReadonlySet<string>,
 ): InboxRow[] {
+  const today = dayNumber(new Date(now));
   const groups = GROUPS.map(() => new Map<string, [Notification, ...Notification[]]>());
   for (const item of notifications) {
     const days = daysAgo(item.created_at, now);
     const index = GROUPS.findIndex(({ most }) => days <= most);
-    // The same for one episode as for several, so that the focus stays when another one comes.
+    // The same for one episode as for several, and for a day when it becomes yesterday, so that the row
+    // keeps the focus and what it shows.
+    const { most, heading } = GROUPS[index]!;
+    const group = most < 2 ? today - most : heading;
     const id =
-      item.type === 'episode.available' && item.series_id ? `${index}:${item.series_id}` : item.id;
+      item.type === 'episode.available' && item.series_id ? `${group}:${item.series_id}` : item.id;
     const items = groups[index]!.get(id);
     if (items) items.push(item);
     else groups[index]!.set(id, [item]);
