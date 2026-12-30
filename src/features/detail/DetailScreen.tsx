@@ -32,11 +32,14 @@ import {
   useNameEpisode,
   useSpoilerSettings,
   type CatalogItem,
+  type SectionCollection,
 } from '../../ui/media';
 import { useTextScale } from '../../ui/textScale';
 import { isPlayable } from '../../playback/episodes/neighbours';
 import type { BoxSetTarget } from '../boxset/boxSetMemory';
+import { CollectionRow } from '../library/CollectionRow';
 import { useBoxSetsAvailable } from '../library/queries';
+import { collectionTarget, type CollectionTarget } from '../library/targets';
 import { resumePoint, type StartIntent } from '../../playback/resume';
 import { useStartShuffle, type ShufflePlay } from '../../playback/shuffle';
 import { useCardMenu } from '../cardMenu/CardMenu';
@@ -80,6 +83,7 @@ import {
 import { useItemBoxSet } from '../boxset/queries';
 import {
   BOXSET_ROW_LIMIT,
+  useItemCollections,
   useItemDetail,
   useSeasonEpisodes,
   useSeasons,
@@ -113,6 +117,8 @@ export interface DetailScreenProps {
   onOpenPerson: (target: PersonTarget) => void;
   /** Opens a box set's page over this one (a movie's box set row). */
   onOpenBoxSet: (target: BoxSetTarget) => void;
+  /** Opens a collection that holds the title over this one. */
+  onOpenCollection: (target: CollectionTarget) => void;
   onBack: () => void;
 }
 
@@ -124,14 +130,16 @@ const BLOCK_ZONES: readonly DetailBlockZone[] = [
   'cast',
   'crew',
   'boxSet',
+  'alsoIn',
   'similar',
 ];
 
 /**
  * The detail page of any title, like the web's one route for every type: hero with the primary
  * actions, then the sections of its type in the web's order (a movie: cast and crew, extras,
- * trailers, its box set, more like this; a series: its seasons or episodes, extras, trailers, cast
- * and crew, more like this; a season and an episode: the episodes, cast and crew). The page loads
+ * trailers, its box set, its collections, more like this; a series: its seasons or episodes, extras,
+ * trailers, cast and crew, its collections, more like this; a season and an episode: the episodes,
+ * cast and crew). The page loads
  * its item first (a skeleton shaped like the page stands in) and lays itself out by the item's
  * type; a title that is gone shows a message with Back, any other failure offers Try again. It is
  * read again whenever it shows again, so the buttons follow what the player changed.
@@ -180,6 +188,7 @@ function DetailBody({
   onOpenDetail,
   onOpenPerson,
   onOpenBoxSet,
+  onOpenCollection,
 }: DetailScreenProps & { detail: ItemDetail }) {
   const t = useT();
   const kind = detailKind(detail);
@@ -487,6 +496,17 @@ function DetailBody({
     [detail.content_id, openSimilar],
   );
 
+  // --- The collections that hold the title --------------------------------------------------------
+  // Only a movie and a series, as on the web. A title's only collection shows its other titles
+  // under its name, where it has any; else each collection is a card.
+  const alsoIn = useItemCollections(detail.content_id, kind === 'item' || series).data;
+  const collections = alsoIn?.collections ?? [];
+  const onlyCollection = alsoIn?.items.length ? collections[0] : undefined;
+  const openCollection = useCallback(
+    (collection: SectionCollection) => onOpenCollection(collectionTarget(collection)),
+    [onOpenCollection],
+  );
+
   // --- Vertical scroll: the page moves to the section that holds the focus ----------------------
   const [zone, setZone] = useState<DetailZone>('hero');
   // The tops of the blocks below the hero are measured, not assumed: a tall hero (logo, four lines
@@ -545,6 +565,7 @@ function DetailBody({
   const inCast = useCallback(() => enter('cast'), [enter]);
   const inCrew = useCallback(() => enter('crew'), [enter]);
   const inBoxSet = useCallback(() => enter('boxSet'), [enter]);
+  const inAlsoIn = useCallback(() => enter('alsoIn'), [enter]);
   const inSimilar = useCallback(() => enter('similar'), [enter]);
 
   // A page opened from a "More Episodes" card puts the focus on its own card in that row, once per
@@ -680,6 +701,7 @@ function DetailBody({
     people.length > 0 ? 'cast' : '',
     crew.length > 0 ? 'crew' : '',
     boxSetFilms.length > 0 ? 'boxSet' : '',
+    collections.length > 0 ? 'alsoIn' : '',
     similarItems.length > 0 ? 'similar' : '',
   ].join('|');
   useLayoutEffect(() => {
@@ -782,6 +804,47 @@ function DetailBody({
           />
         </div>
       ) : null,
+    alsoIn:
+      collections.length > 0 ? (
+        <div data-zone="alsoIn" data-faded={fade('alsoIn')}>
+          {onlyCollection ? (
+            <Row
+              rowId="also-in"
+              title={onlyCollection.title}
+              shape="poster"
+              items={alsoIn?.items ?? []}
+              getKey={(item) => item.content_id}
+              memory={memory.rows}
+              inset={DETAIL_INSET}
+              onRowFocused={inAlsoIn}
+              onExploreAll={() => openCollection(onlyCollection)}
+              renderCard={(item, ctx) => (
+                <PosterCard
+                  item={item}
+                  focusKey={ctx.focusKey}
+                  onFocused={ctx.onFocused}
+                  onOpen={openSimilar}
+                  onPlay={playSimilar}
+                  onHold={cardMenu}
+                />
+              )}
+            />
+          ) : (
+            <CollectionRow
+              rowId="also-in"
+              title={t('detail.alsoIn')}
+              collections={collections}
+              memory={memory.rows}
+              mounted
+              prefetchRow={false}
+              rowIndex={0}
+              inset={DETAIL_INSET}
+              onRowFocused={inAlsoIn}
+              onOpen={openCollection}
+            />
+          )}
+        </div>
+      ) : null,
     similar:
       similarItems.length > 0 ? (
         <div data-zone="similar" data-faded={fade('similar')}>
@@ -821,6 +884,7 @@ function DetailBody({
     cast: [people.length > 0 ? rowFocusKey('cast') : undefined],
     crew: [crew.length > 0 ? rowFocusKey('crew') : undefined],
     boxSet: [boxSetFilms.length > 0 ? rowFocusKey('boxset') : undefined],
+    alsoIn: [collections.length > 0 ? rowFocusKey('also-in') : undefined],
     similar: [similarItems.length > 0 ? rowFocusKey('similar') : undefined],
   };
   const stops = order.flatMap((block) => stopOf[block] ?? []).filter((key) => key !== undefined);
