@@ -123,6 +123,7 @@ Before 1.0 and in active development. It can be used every day for movies and se
 | Your profile's settings | 🟨 most of them; the rest is listed in [#154](https://github.com/Thazzr/chute/issues/154) |
 | Requests, Watch Party, notifications, music and audiobooks | ⬜ planned |
 | Live TV | 🟨 the guide is in `main`, from a contributor; watching a channel comes next ([#92](https://github.com/Thazzr/chute/issues/92)) |
+| [Awesome App Store](https://tolgakurtuluss.github.io/awesome-webos/#io.github.thazzr.chute), a community store for LG TVs | ✅ listed since 2026-12-30 |
 | LG Content Store | ⬜ the goal, not submitted yet |
 | Samsung TVs (Tizen) | ⬜ a first draft, not run on a TV yet |
 
@@ -130,7 +131,9 @@ Every feature and its state: [roadmap](docs/roadmap.md).
 
 ## Try it on your TV
 
-It is not in the LG Content Store yet. You can install the file of a [release](https://github.com/Thazzr/chute/releases/latest) in LG's Developer Mode, with a desktop program and no command line. You need a Silo server and an LG TV from 2021 or later.
+Chute is in its first app store: the **[Awesome App Store](https://tolgakurtuluss.github.io/awesome-webos/#io.github.thazzr.chute)**, a community store for LG TVs. You put the store on the TV once, with a free desktop program and no command line, and from then on you install and update Chute on the TV itself. The file of a [release](https://github.com/Thazzr/chute/releases/latest) works without the store.
+
+You need a Silo server, an LG TV from 2021 or later, and LG's Developer Mode: it is not in the LG Content Store yet.
 
 → **[Install Chute on your LG TV](docs/install.md)**, step by step
 
@@ -154,7 +157,7 @@ It is not in the LG Content Store yet. You can install the file of a [release](h
 | Document | What is in it |
 |---|---|
 | [User guide](https://thazzr.github.io/chute/) | the app screen by screen, help when something does not play, and how to contribute |
-| [Install on your TV](docs/install.md) | Developer Mode and installing a release without a command line, keeping it running, updates |
+| [Install on your TV](docs/install.md) | Developer Mode, installing from the Awesome App Store or from a file without a command line, keeping it running, updates |
 | [Development and deployment](docs/development.md) | setup, commands, running in the browser, installing from source, diagnostics, tests and CI |
 | [Roadmap](docs/roadmap.md) | every feature by phase, with its state |
 | [Design](docs/design.md) | colours, type, layout and focus rules |

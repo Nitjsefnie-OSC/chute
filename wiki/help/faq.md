@@ -21,7 +21,11 @@ LG TVs from 2021 on (webOS 6 and newer). It is developed and tested on webOS 24 
 
 ### Is it in the LG Content Store?
 
-Not yet. That is the goal. Today you install it through LG's Developer Mode, with the file from the [releases page](https://github.com/Thazzr/chute/releases). See [Getting started](../guide/getting-started.md).
+Not yet. That is the goal. Today you get it from the [Awesome App Store](https://tolgakurtuluss.github.io/awesome-webos/#io.github.thazzr.chute), a community store for LG TVs, or as a file from the [releases page](https://github.com/Thazzr/chute/releases). Both need LG's Developer Mode. See [Getting started](../guide/getting-started.md).
+
+### Is the Awesome App Store safe?
+
+It is a community project, made neither by LG nor by us, and being listed there is no security check. For Chute it installs the file of our latest release and compares it with its checksum first. If you would rather not have it on your TV, install the file yourself.
 
 ### Will there be a version for Samsung TVs?
 
@@ -35,11 +39,13 @@ English and German. It follows the TV's language, or the **App language** of you
 
 ### Chute disappeared from my TV. Why?
 
-The Developer Mode session ran out. It lasts 1000 hours, and then the TV removes every app installed that way. Turn Developer Mode on again, install Chute again, and extend the session from time to time. The [install guide](https://github.com/Thazzr/chute/blob/main/docs/install.md) explains it.
+The Developer Mode session ran out. It lasts 1000 hours, and then the TV removes every app installed that way. The Awesome App Store goes too. Turn Developer Mode on again, install Chute again, and extend the session from time to time. The [install guide](https://github.com/Thazzr/chute/blob/main/docs/install.md) explains it.
 
 ### How do I update?
 
-Download the new `.ipk` from the [releases page](https://github.com/Thazzr/chute/releases) and install it the same way. It replaces the old version.
+With the Awesome App Store: open its **Library** on the TV and update Chute there. A new release reaches the store within a day.
+
+Without the store: download the new `.ipk` from the [releases page](https://github.com/Thazzr/chute/releases) and install it the same way as the first time. It replaces the old version.
 
 ### The TV shows a code. Where do I type it?
 
