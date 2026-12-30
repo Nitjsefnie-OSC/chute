@@ -149,7 +149,7 @@
   "player.upNext.finishedSeries": "Du hast {series} beendet",
   "player.upNext.endOfPlayback": "Ende der Wiedergabe",
   "player.upNext.noMoreEpisodes": "Keine weiteren Folgen verfügbar.",
-  "player.upNext.noMoreEpisodesPick": "Es sind keine weiteren Folgen verfügbar. Wähle unten etwas anderes aus „Laufend“.",
+  "player.upNext.noMoreEpisodesPick": "Es sind keine weiteren Folgen verfügbar. Wähle etwas anderes aus „Laufend“.",
   "player.upNext.noPreview": "Keine Vorschau",
   "player.upNext.stillPlaying": "Läuft noch · OK zum Zurückkehren",
   "player.shuffle.start": "Zufallswiedergabe",

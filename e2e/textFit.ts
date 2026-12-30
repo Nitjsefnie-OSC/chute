@@ -119,10 +119,17 @@ export const textFaults = (page: Page) =>
 
     const boxes = (selector: string, within: Element = body) =>
       [...within.querySelectorAll<Element>(selector)].map((el) => el.getBoundingClientRect());
-    // The end screen centres its column in the safe area, and what is too high or wide grows out of it.
+    // The end screen's columns end where the right one does, at the safe area's edge, and what is too
+    // high or wide grows out of them. The heading grows up from the right one, to the edge above.
     const [column] = boxes('.player-end-column');
-    if (column && boxes('.player-end-column > :first-child')[0]!.top < column.top - 1)
-      faults.push('the content is higher than the column of player-end');
+    const parts = '.player-end-column > :not(.player-end-next), .player-end-row .card-caption';
+    if (
+      column &&
+      boxes(parts).some(
+        ({ top, bottom }) => top < innerHeight - column.bottom - 1 || bottom > column.bottom + 1,
+      )
+    )
+      faults.push('the content is higher than the columns of player-end');
     if (
       column &&
       boxes('.player-end-column button:not(.card)').some(({ right }) => right > column.right + 20)

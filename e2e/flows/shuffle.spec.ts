@@ -5,11 +5,11 @@ import { armVideo, moveTo } from './support.ts';
 
 test.afterAll(stopFakeServers);
 
-/** The parts of the column stand under each other, inside the column and the safe area. */
+/** The parts of the right column stand under each other, inside the column and the safe area. */
 async function expectColumnFits(page: Page) {
   const boxes = (await page.evaluate(`(() => {
     const column = document.querySelector('.player-end-column');
-    const parts = ':scope > :not(.player-end-next):not(.player-end-row), .player-end-next > *';
+    const parts = ':scope > :not(.player-end-next), .player-end-next > *';
     return [...column.querySelectorAll(parts)].map((part) => {
         const { top, bottom } = part.getBoundingClientRect();
         const rights = [part, ...part.querySelectorAll('button')].map(
@@ -21,11 +21,9 @@ async function expectColumnFits(page: Page) {
   expect(boxes[0]![0]).toBeGreaterThanOrEqual(54);
   for (const [i, [top, , right]] of boxes.entries()) {
     if (i > 0) expect(top).toBeGreaterThanOrEqual(boxes[i - 1]![1]);
-    expect(right).toBeLessThanOrEqual(1024 + 640);
+    expect(right).toBeLessThanOrEqual(1024 + 736);
   }
-  const captions = page.getByTestId('player-end-ondeck').locator('.card-caption > :last-child');
-  const last = (await captions.first().boundingBox())!;
-  expect(last.y + last.height).toBeLessThanOrEqual(1026);
+  expect(boxes[boxes.length - 1]![1]).toBeLessThanOrEqual(1026);
 }
 
 test('shuffle: a library plays in random order with Pick Another, Play Next Up and Stop shuffling, and leads back to its button, keyboard only', async ({
@@ -85,7 +83,7 @@ test('shuffle: a library plays in random order with Pick Another, Play Next Up a
   await armVideo(page);
   await moveTo(page, 2670);
 
-  const next = page.getByTestId('player-end-series');
+  const next = page.getByTestId('player-end-title');
   const play = page.getByRole('button', { name: 'Nächstes abspielen' });
   const pick = page.getByRole('button', { name: 'Anderes wählen' });
   await expect(page.getByTestId('player-end-chip')).toHaveText('Zufallswiedergabe: Movies');
@@ -96,6 +94,8 @@ test('shuffle: a library plays in random order with Pick Another, Play Next Up a
   await expectColumnFits(page);
   await page.keyboard.press('ArrowRight');
   await expect(pick).toBeFocused();
+  // The last of its line: a second Right leaves the focus there, for the OK that follows.
+  await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
   await expect(next).toHaveText('Second Title');
   await expect(pick).toBeFocused();
@@ -109,8 +109,8 @@ test('shuffle: a library plays in random order with Pick Another, Play Next Up a
   expect(bodies('/api/v2/playback/start')[1]).toMatchObject({ start_position: 0 });
   await armVideo(page);
   await page.evaluate('window.__endVideo()');
-  await expect(next).toHaveText('A Show');
-  await expect(page.getByTestId('player-end-code')).toHaveText('S1:F2');
+  await expect(next).toContainText('The Long Night');
+  await expect(page.getByTestId('player-end-episode')).toHaveText('A ShowS1:F2');
   await expect(play).toBeFocused();
   await expect(page.getByTestId('player-end-startsin')).toBeVisible();
   await expect(page.getByTestId('player-end-ondeck')).toBeVisible();

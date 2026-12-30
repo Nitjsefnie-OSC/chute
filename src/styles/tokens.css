@@ -66,6 +66,10 @@
   --safe-x: 96px;
   --safe-y: 54px;
   --target: 75px;
+  /* The end screen's mini player, and with its top edge the column beside it. The video lies outside
+     the screen drawn over it, so both read them here. */
+  --end-top: 168px;
+  --end-mini-height: 468px;
   /* The shell's top bar: the safe margin, a target and 12 px below. It floats over the content, which
      starts under it (tabs without a hero) or reaches up behind it (Home, the library's hero). */
   --bar-h: calc(var(--safe-y) + var(--target) + 12px);

@@ -222,7 +222,7 @@ describe('the end screen', () => {
     expect(osd).toHaveAttribute('data-visible', 'true');
     at(5370);
     expect(endScreen()).not.toBeNull();
-    expect(screen.getByTestId('player-end-series')).toHaveTextContent('A Show');
+    expect(screen.getByTestId('player-end-episode')).toHaveTextContent('A Show');
     expect(screen.getByTestId('player-end-code')).toHaveTextContent('S1:E2');
     expect(screen.getByTestId('player-end-title')).toHaveTextContent('Episode 1.2');
     expect(screen.getByTestId('player-end-waits')).toHaveTextContent(
@@ -350,7 +350,7 @@ describe('the end screen', () => {
         .map((c) => c.textContent),
     ).toEqual(['Other Show']);
     await waitFor(() => expect(screen.getByTestId('player-end-play')).toHaveFocus());
-    await pressKey(KEY.down);
+    await pressKey(KEY.left);
     await pressKey(KEY.down);
     await waitFor(() =>
       expect(within(row).getByRole('button', { name: /Other Show/ })).toHaveFocus(),
@@ -438,20 +438,27 @@ describe('the mini player', () => {
     expect(screen.getByTestId('player-end-mini')).toHaveTextContent('Still playing');
   });
 
-  it('fades the picture out when the stream ends, and the mini player leaves the focus', async () => {
-    vi.useRealTimers();
-    const { at, video, state } = await mount();
-    vi.useRealTimers();
-    at(5380);
-    await waitFor(() => expect(screen.getByTestId('player-end-play')).toHaveFocus());
-    await pressKey(KEY.left);
-    await waitFor(() => expect(screen.getByTestId('player-end-mini')).toHaveFocus());
-    state.ended = true;
-    fireEvent.ended(video);
-    await waitFor(() => expect(player()).toHaveAttribute('data-end', 'ended'));
-    expect(screen.getByTestId('player-end-mini')).toBeDisabled();
-    await waitFor(() => expect(screen.getByTestId('player-end-play')).toHaveFocus());
-  });
+  it.each([
+    ['from it to Play', 1, 'play', KEY.left, 'mini', 'play'],
+    ['from it to Back on the last episode', 2, 'back', KEY.left, 'mini', 'back'],
+    ['nowhere from the switch', 1, 'play', KEY.down, 'autoplay', 'autoplay'],
+  ])(
+    'fades out with the picture when the stream ends, and the focus moves %s',
+    async (_, episode, primary, key, before, after) => {
+      const { at, video, state } = await mount({ watch: episodeWatch(1, episode) });
+      const control = (name: string) => screen.getByTestId(`player-end-${name}`);
+      at(5380);
+      await waitFor(() => expect(control(primary)).toHaveFocus());
+      await pressKey(key);
+      await waitFor(() => expect(control(before)).toHaveFocus());
+      state.ended = true;
+      fireEvent.ended(video);
+      await waitFor(() => expect(player()).toHaveAttribute('data-end', 'ended'));
+      expect(control('mini')).toBeDisabled();
+      await act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+      expect(control(after)).toHaveFocus();
+    },
+  );
 
   it('OK on it closes the end screen, gives the full picture back and the keys work again', async () => {
     vi.useRealTimers();

@@ -9,9 +9,9 @@ import type { EpisodeNeighbours } from '../episodes/useEpisodeNeighbours';
 export interface NextTitle {
   contentId: string;
   title: string;
-  /** The line above the name: an episode's series, or the own title of a movie. */
-  heading: string | undefined;
-  /** What names an episode under the heading; null for a movie. */
+  /** An episode's series. */
+  series: string | undefined;
+  /** What names an episode beside its series; null for a movie. */
   episode: Omit<EpisodeRef, 'contentId'> | null;
   picture: { url?: string; thumbhash?: string; protect: boolean };
   overview: string | undefined;
@@ -61,7 +61,7 @@ export function useEpisodeSource(
     next: next && {
       contentId: next.contentId,
       title: next.title,
-      heading: playing?.seriesTitle,
+      series: playing?.seriesTitle,
       episode: next,
       picture: {
         url: nextEntry?.still_url,

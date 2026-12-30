@@ -218,7 +218,8 @@ describe('the next episode block', () => {
     setup();
     await ready();
     expect(screen.getByRole('dialog', { name: 'Up next' })).toBeInTheDocument();
-    expect(screen.getByTestId('player-end-series')).toHaveTextContent('A Show');
+    expect(screen.getByTestId('player-end-episode')).toHaveTextContent(/^A ShowS1:E2$/);
+    expect(screen.getByTestId('player-end-title')).toHaveTextContent(/^Der Neue$/);
     expect(screen.getByTestId('player-end-meta')).toHaveTextContent('January 27, 2008');
     expect(screen.getByTestId('player-end-meta')).toHaveTextContent('45m');
     expect(screen.getByTestId('player-end-overview')).toHaveTextContent('The new one arrives.');
@@ -259,27 +260,10 @@ describe('the next episode block', () => {
     expect(screen.getByRole('dialog', { name: 'Als Nächstes' })).toBeInTheDocument();
   });
 
-  it('draws the episode as the code, a dot element and the title, in English', async () => {
-    setup();
-    await ready();
-    const episode = screen.getByTestId('player-end-episode');
-    expect(Array.from(episode.children, (child) => child.className)).toEqual([
-      'player-end-code',
-      'player-end-dot',
-      'player-end-title',
-    ]);
-    expect(episode).toHaveTextContent('S1:E2Der Neue');
-    expect(screen.getByTestId('player-end-code')).toHaveTextContent('S1:E2');
-    expect(screen.getByTestId('player-end-title')).toHaveTextContent('Der Neue');
-    expect(episode.querySelector('.player-end-dot')).toBeEmptyDOMElement();
-  });
-
-  it('shows the code alone, without a dot, for an episode without a title', async () => {
+  it('shows the code beside the series, and no empty line, for an episode without a title', async () => {
     setup({ neighbours: { ...WITH_NEXT, next: { ...NEXT, title: '  ' } } });
     await ready();
-    const episode = screen.getByTestId('player-end-episode');
-    expect(episode).toHaveTextContent(/^S1:E2$/);
-    expect(episode.querySelector('.player-end-dot')).toBeNull();
+    expect(screen.getByTestId('player-end-episode')).toHaveTextContent(/^A ShowS1:E2$/);
     expect(screen.queryByTestId('player-end-title')).toBeNull();
   });
 
@@ -340,10 +324,6 @@ describe('Play Next Up and the countdown', () => {
       'Starts on its own when the credits end',
     );
     expect(screen.queryByTestId('player-end-ring')).toBeNull();
-    // The note shares the button's row, which wraps.
-    expect(screen.getByTestId('player-end-waits').closest('.player-end-actions')).toBe(
-      playButton().parentElement,
-    );
     advance(60_000);
     expect(onPlayNext).not.toHaveBeenCalled();
   });
@@ -365,16 +345,13 @@ describe('Play Next Up and the countdown', () => {
     expect(onPlayNext).toHaveBeenCalledWith(true);
   });
 
-  it('shows the countdown in the button’s row in place of the note once the video ended, in German', async () => {
+  it('shows the countdown in place of the note once the video ended, in German', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     setup({ ended: true, lang: 'de' });
     await ready();
     expect(playButton()).toHaveTextContent('Nächste Folge abspielen');
     expect(screen.queryByTestId('player-end-waits')).toBeNull();
     expect(screen.getByTestId('player-end-startsin')).toHaveTextContent('Startet in 10 Sek.');
-    expect(screen.getByTestId('player-end-startsin').closest('.player-end-actions')).toBe(
-      playButton().parentElement,
-    );
   });
 
   it('keeps counting while the focus moves away from Play now', async () => {
@@ -519,12 +496,12 @@ describe('the last episode', () => {
     expect(onPlayNext).not.toHaveBeenCalled();
   });
 
-  it('points to the On Deck row below when it has cards, in both languages', async () => {
+  it('points to the On Deck row when it has cards, in both languages', async () => {
     setup({ neighbours: LAST, onDeck: [onDeckEpisode('x2', { series_title: 'Other Show' })] });
     await ready('player-end-back');
     await screen.findByTestId('player-end-ondeck');
     expect(screen.getByTestId('player-end-hint')).toHaveTextContent(
-      'There are no more episodes available. Pick something else from On Deck below.',
+      'There are no more episodes available. Pick something else from On Deck.',
     );
     cleanup();
     setup({
@@ -535,7 +512,7 @@ describe('the last episode', () => {
     await ready('player-end-back');
     await screen.findByTestId('player-end-ondeck');
     expect(screen.getByTestId('player-end-hint')).toHaveTextContent(
-      'Es sind keine weiteren Folgen verfügbar. Wähle unten etwas anderes aus „Laufend“.',
+      'Es sind keine weiteren Folgen verfügbar. Wähle etwas anderes aus „Laufend“.',
     );
   });
 
@@ -672,25 +649,6 @@ describe('the On Deck row', () => {
     expect(screen.queryByTestId('player-end-ondeck')).toBeNull();
   });
 
-  it('is reached with Down twice from Play now, OK plays the card, and Up returns to the switch', async () => {
-    const { onPlayItem } = setup({
-      onDeck: [onDeckEpisode('x2', { series_id: 'other', title: 'Pilot', series_title: 'Other' })],
-    });
-    const row = await screen.findByTestId('player-end-ondeck');
-    await ready();
-    await pressKey(KEY.down);
-    await pressKey(KEY.down);
-    const card = within(row).getByRole('button', { name: /Other/ });
-    await waitFor(() => expect(card).toHaveFocus());
-    await pressKey(KEY.up);
-    await waitFor(() => expect(screen.getByTestId('player-end-autoplay')).toHaveFocus());
-    await pressKey(KEY.down);
-    await waitFor(() => expect(card).toHaveFocus());
-    await pressKey(KEY.enter);
-    expect(onPlayItem).toHaveBeenCalledTimes(1);
-    expect(onPlayItem.mock.calls[0]![0]).toMatchObject({ content_id: 'x2' });
-  });
-
   it('shows a row skeleton while the progress list is read', async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
@@ -722,41 +680,6 @@ describe('the On Deck row', () => {
     expect(await screen.findByTestId('row-skeleton')).toBeInTheDocument();
     release();
     await waitFor(() => expect(screen.queryByTestId('row-skeleton')).toBeNull());
-  });
-
-  it('shows the skeleton in the row’s own card size, three cards and a fourth', async () => {
-    serveSettings(server, {});
-    serveOnDeck(server, { list: new Promise(() => undefined) });
-    const session = new Session(memoryStorage());
-    session.set({
-      accessToken: 'tok',
-      refreshToken: 'r',
-      expiresAt: Date.now() + 3600_000,
-      user: account,
-      profileId: 'p1',
-    });
-    renderWithSilo(
-      <EpisodeEndScreen
-        seriesId="ser1"
-        seriesTitle="A Show"
-        neighbours={WITH_NEXT}
-        ended={false}
-        onPlayNext={vi.fn()}
-        onPlayItem={vi.fn()}
-        onReturn={vi.fn()}
-        onClose={vi.fn()}
-      />,
-      { session, cardPrefs: false },
-    );
-    const skeleton = await screen.findByTestId('row-skeleton');
-    const slots = skeleton.querySelectorAll<HTMLElement>('.row-slot');
-    expect(Array.from(slots, (slot) => slot.style.left)).toEqual([
-      '0px',
-      '218px',
-      '436px',
-      '654px',
-    ]);
-    expect(skeleton.querySelector<HTMLElement>('.row-track')!.style.left).toBe('12px');
   });
 });
 
@@ -790,46 +713,6 @@ describe('the mini player', () => {
     expect(onReturn).toHaveBeenCalledTimes(2);
   });
 
-  it('is reached with Left from Play now, and Right goes back to it', async () => {
-    setup();
-    await ready();
-    await pressKey(KEY.left);
-    await waitFor(() => expect(screen.getByTestId('player-end-mini')).toHaveFocus());
-    await pressKey(KEY.right);
-    await waitFor(() => expect(playButton()).toHaveFocus());
-  });
-
-  it('is reached with Left from the auto-play switch', async () => {
-    setup();
-    await ready();
-    await pressKey(KEY.down);
-    await waitFor(() => expect(screen.getByTestId('player-end-autoplay')).toHaveFocus());
-    await pressKey(KEY.left);
-    await waitFor(() => expect(screen.getByTestId('player-end-mini')).toHaveFocus());
-  });
-
-  it('is reached with Left from the first On Deck card but not from the second', async () => {
-    setup({
-      onDeck: [
-        onDeckEpisode('x2', { series_id: 'other', series_title: 'Other', title: 'Pilot' }),
-        onDeckEpisode('x3', { series_id: 'third', series_title: 'Third', title: 'Pilot' }),
-      ],
-    });
-    const row = await screen.findByTestId('player-end-ondeck');
-    await ready();
-    await pressKey(KEY.down);
-    await pressKey(KEY.down);
-    const first = within(row).getByRole('button', { name: /Other/ });
-    const second = within(row).getByRole('button', { name: /Third/ });
-    await waitFor(() => expect(first).toHaveFocus());
-    await pressKey(KEY.right);
-    await waitFor(() => expect(second).toHaveFocus());
-    await pressKey(KEY.left);
-    await waitFor(() => expect(first).toHaveFocus());
-    await pressKey(KEY.left);
-    await waitFor(() => expect(screen.getByTestId('player-end-mini')).toHaveFocus());
-  });
-
   it('is reached from the Back button of the finished state, and Right returns to it', async () => {
     setup({ neighbours: LAST });
     await ready('player-end-back');
@@ -858,16 +741,6 @@ describe('the mini player', () => {
     await ready();
   });
 
-  it('keeps the focus on itself for Up and Down', async () => {
-    setup();
-    await ready();
-    await pressKey(KEY.left);
-    await waitFor(() => expect(screen.getByTestId('player-end-mini')).toHaveFocus());
-    await pressKey(KEY.up);
-    await pressKey(KEY.down);
-    expect(screen.getByTestId('player-end-mini')).toHaveFocus();
-  });
-
   it('fades out and leaves the navigation once the stream has ended', async () => {
     setup({ ended: true });
     await ready();
@@ -879,7 +752,79 @@ describe('the mini player', () => {
   });
 });
 
-describe('the On Deck cards in the column', () => {
+describe('the arrow keys between the two columns', () => {
+  const DECK = [
+    onDeckEpisode('x2', { series_id: 'other', series_title: 'Other', title: 'Pilot' }),
+    onDeckEpisode('x3', { series_id: 'third', series_title: 'Third', title: 'Pilot' }),
+  ];
+  const FIRST = 'card:player-end-ondeck:x2';
+  const SECOND = 'card:player-end-ondeck:x3';
+
+  /** Presses the keys one after the other; each leaves the focus on the element named beside it. */
+  async function walk(steps: [keyof typeof KEY, string][], cards = DECK.length) {
+    await ready();
+    await waitFor(() => expect(screen.queryByTestId('row-skeleton')).toBeNull());
+    await waitFor(() => expect(screen.queryAllByTestId('card-title')).toHaveLength(cards));
+    const taken: typeof steps = [];
+    for (const [key] of steps) {
+      await pressKey(KEY[key]);
+      taken.push([key, document.activeElement!.getAttribute('data-focus-key')!]);
+    }
+    expect(taken).toEqual(steps);
+  }
+
+  it('lead from the next title to the mini player, from there down to On Deck, and back', async () => {
+    setup({ onDeck: DECK });
+    await walk([
+      ['left', 'player-end-mini'],
+      ['up', 'player-end-mini'],
+      ['left', 'player-end-mini'],
+      ['right', 'player-end-play'],
+      ['left', 'player-end-mini'],
+      ['down', FIRST],
+      ['left', FIRST],
+      ['down', FIRST],
+      ['right', SECOND],
+      ['up', 'player-end-mini'],
+      ['down', SECOND],
+      ['right', 'player-end-play'],
+      ['down', 'player-end-autoplay'],
+      ['down', 'player-end-autoplay'],
+      ['right', 'player-end-autoplay'],
+      ['left', 'player-end-mini'],
+      ['right', 'player-end-play'],
+      ['up', 'player-end-close'],
+      ['up', 'player-end-close'],
+      ['left', 'player-end-mini'],
+    ]);
+  });
+
+  it('keep the focus on the mini player where no On Deck row is below it', async () => {
+    setup();
+    await walk(
+      [
+        ['left', 'player-end-mini'],
+        ['down', 'player-end-mini'],
+        ['right', 'player-end-play'],
+      ],
+      0,
+    );
+  });
+
+  it('lead straight to On Deck once the stream has ended, with nothing above it', async () => {
+    setup({ onDeck: DECK, ended: true });
+    await walk([
+      ['left', FIRST],
+      ['up', FIRST],
+      ['right', SECOND],
+      ['right', 'player-end-play'],
+      ['down', 'player-end-autoplay'],
+      ['left', SECOND],
+    ]);
+  });
+});
+
+describe('the On Deck cards', () => {
   it('has a progress bar on its cards and no quality or audio badges', async () => {
     const { settings } = setup({
       onDeck: [
