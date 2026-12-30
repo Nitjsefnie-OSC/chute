@@ -165,6 +165,7 @@ export function GuideRows({
   onSlot,
   onMore,
   onAdvance,
+  onRetreat,
 }: {
   rows: Line[];
   top: number;
@@ -179,6 +180,7 @@ export function GuideRows({
   onSlot: (line: Line, slot: Slot) => void;
   onMore: () => void;
   onAdvance: (line: Line) => void;
+  onRetreat?: (line: Line) => void;
 }) {
   const t = useT();
   const full = start !== undefined;
@@ -189,6 +191,10 @@ export function GuideRows({
       if (direction === 'left' || direction === 'right') {
         if (direction === 'right' && col === line.slots.length - 1) {
           if (full) onAdvance(line);
+          return true;
+        }
+        if (direction === 'left' && col === 0 && full && onRetreat) {
+          onRetreat(line);
           return true;
         }
         return moveFocusTo(guideKey(line, col + (direction === 'left' ? -1 : 1)));
