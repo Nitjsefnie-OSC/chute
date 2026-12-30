@@ -460,6 +460,17 @@ test('detail page: the pointer alone reaches every season of a long row, and Bac
   await page.keyboard.press('Escape');
   await expect(season(14)).toBeFocused();
   await expect(season(14)).toBeInViewport();
+
+  // In a small window and the largest text a long title still ends before the arrows.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.evaluate("document.documentElement.style.setProperty('--text-scale', '1.25')");
+  await page.mouse.move(640, 360);
+  const title = row.getByTestId('row-title');
+  await title.evaluate((el) => (el.textContent = 'A long title '.repeat(20)));
+  const edges = await Promise.all([title, back, on, total].map((el) => el.boundingBox()));
+  const line = edges.flatMap((box) => [box!.x, box!.x + box!.width]);
+  expect(line).toEqual([...line].sort((a, b) => a - b));
+  expect(line.at(-1)).toBeLessThanOrEqual(1280);
 });
 
 test('detail page: scrolled down a long episode grid, no row above the viewport shows at its top edge', async ({

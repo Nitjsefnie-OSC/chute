@@ -674,48 +674,47 @@
 }
 
 .page-arrow svg {
-  width: 36px;
-  height: 36px;
+  width: var(--arrow-icon, 36px);
+  height: var(--arrow-icon, 36px);
 }
 
 /* The place of the page arrows, kept free while they are away. They stand in the title's line and
-   the strip's padding (62 px), above a focused card that grows into it. */
+   the strip's padding (62 px), above a focused card that grows into it. The place holds a circle and
+   a target, so that the two targets lie side by side. */
 .row-arrows {
+  --arrow: 56px;
+  --arrow-icon: 32px;
+  --arrow-top: 2px;
   position: relative;
   z-index: 1;
   flex: none;
   align-self: flex-start;
-  width: 131px;
+  width: calc(var(--arrow) + var(--target));
   margin-left: 24px;
 }
 
 .row-arrows .page-arrows {
   position: absolute;
-  top: 2px;
+  top: var(--arrow-top);
   right: 0;
-  gap: 19px;
+  gap: calc(var(--target) - var(--arrow));
 }
 
 .row-arrows .page-arrow {
   position: relative;
-  min-width: 56px;
-  height: 56px;
+  min-width: var(--arrow);
+  height: var(--arrow);
 }
 
 /* A full target of 75 px, from the row's upper edge on: Home's rows are cut there. The circle's edge
    of 2 px counts. */
 .row-arrows .page-arrow::after {
   position: absolute;
-  top: -4px;
+  top: calc(-2px - var(--arrow-top));
   right: -11.5px;
-  left: -11.5px;
+  width: var(--target);
   height: var(--target);
   content: '';
-}
-
-.row-arrows .page-arrow svg {
-  width: 32px;
-  height: 32px;
 }
 
 .row-strip {

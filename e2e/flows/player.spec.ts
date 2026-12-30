@@ -852,6 +852,36 @@ test('player: the end screen comes 30 s before the end, counts down after it and
   await expect(page.getByTestId('player-end-ondeck').locator('[data-focus-key]:focus')).toHaveCount(
     1,
   );
+  // The pointer's arrows stand clear of a focused card, and take the clicks above the cards alone.
+  await cards.nth(2).hover();
+  await expect(cards.nth(2)).toBeFocused();
+  await page.waitForTimeout(500);
+  const on = ondeck.getByTestId('page-on');
+  const circle = (await on.boundingBox())!;
+  expect(circle.y + circle.height).toBeLessThanOrEqual(
+    (await cards.nth(2).locator('.card-art').boundingBox())!.y,
+  );
+  const sectionTop = (await ondeck.boundingBox())!.y;
+  const arrowAt = (y: number, side = 0) =>
+    page.evaluate(
+      `document.elementFromPoint(${circle.x + circle.width / 2 + side}, ${sectionTop + y})
+        ?.closest('[data-testid="page-on"]') != null`,
+    );
+  // From the row's upper edge to the cards', 46 px below it, and 75 px wide.
+  for (const [y, side, taken] of [
+    [-1, 0, false],
+    [1, 0, true],
+    [45, 0, true],
+    [47, 0, false],
+    [20, 32, true],
+    [20, -41, true],
+    [20, -43, false],
+  ] as const) {
+    expect(await arrowAt(y, side), `${y}, ${side}`).toBe(taken);
+  }
+  await on.click();
+  await expect(on).toHaveCSS('opacity', '0.35');
+  await expect.poll(async () => (await boxOf(cards.nth(3)))[0]).toBe(1024 + 2 * (204 + 14));
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
   await expect(page.getByRole('button', { name: 'Nächste Folge abspielen' })).toBeFocused();

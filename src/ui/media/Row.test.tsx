@@ -297,6 +297,57 @@ describe('Row', () => {
     expect(getCurrentFocusKey()).toBe(key('r', 'i9'));
   });
 
+  it('turns from where it starts, and by fewer cards where group gaps take room', () => {
+    renderWithSilo(<TestRow initialIndex={12} leadSpace={leadAtTwoAndFive} />);
+    fireEvent.mouseMove(document.body);
+    // Seven of the twenty cards are in view, the thirteenth last: the row starts at the seventh.
+    const at = (card: number) => `translateX(${card === 0 ? 0 : -(card * 205 + 160)}px)`;
+    const dimmed = () =>
+      ['page-back', 'page-on'].map((id) => screen.getByTestId(id).getAttribute('data-dimmed'));
+    expect(track().style.transform).toBe(at(6));
+    expect(dimmed()).toEqual(['false', 'false']);
+    fireEvent.click(screen.getByTestId('page-on'));
+    expect(track().style.transform).toBe(at(13));
+    expect(dimmed()).toEqual(['false', 'true']);
+    fireEvent.click(screen.getByTestId('page-back'));
+    expect(track().style.transform).toBe(at(6));
+    fireEvent.click(screen.getByTestId('page-back'));
+    expect(track().style.transform).toBe(at(0));
+    expect(dimmed()).toEqual(['true', 'false']);
+  });
+
+  it('stands at a page of its cards when their number changes after a turn', () => {
+    const counts = [30, 14, 8];
+    function Changing() {
+      const [count, setCount] = useState(20);
+      return (
+        <>
+          {counts.map((n) => (
+            <button key={n} type="button" onClick={() => setCount(n)}>
+              {`show ${n}`}
+            </button>
+          ))}
+          <TestRow data={items(count)} />
+        </>
+      );
+    }
+    renderWithSilo(<Changing />);
+    fireEvent.mouseMove(document.body);
+    fireEvent.click(screen.getByTestId('page-on'));
+    fireEvent.click(screen.getByTestId('page-on'));
+    // More cards: the row stays, and there is a page to turn to. Fewer: it ends with the last one.
+    const seen = counts.map((n) => {
+      fireEvent.click(screen.getByText(`show ${n}`));
+      const on = screen.queryByTestId('page-on')?.getAttribute('data-dimmed');
+      return [track().style.transform, on];
+    });
+    expect(seen).toEqual([
+      ['translateX(-2460px)', 'false'],
+      ['translateX(-1230px)', 'true'],
+      ['translateX(0px)', undefined],
+    ]);
+  });
+
   it('has no arrows when its cards fit', () => {
     renderWithSilo(<TestRow data={items(7)} onExploreAll={() => {}} />);
     fireEvent.mouseMove(document.body);
