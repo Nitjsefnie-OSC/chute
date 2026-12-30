@@ -15,6 +15,7 @@ export {
   useReturnStandIn,
   useFocusLoan,
   useReturnFocus,
+  useReturnFocusTo,
 } from './returnFocus';
 export type { FocusPlace } from './returnFocus';
 export { lendFocus } from './lentFocus';
