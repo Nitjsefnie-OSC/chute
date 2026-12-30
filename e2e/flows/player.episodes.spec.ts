@@ -408,7 +408,8 @@ test('player: opened with the pointer, the episode list shows the last season le
 test('player: the episode list opens on a season whose name is wider than the line at the beginning of the name, where Up leaves it and one click on the arrow goes on from it', async ({
   page,
 }) => {
-  const name = 'A season with a name so long that it does not fit into any line of this list';
+  const name =
+    'A season with a name so long that it does not fit into any line of this list, not even into one that is a good deal wider';
   await page.route(/\/series\/s1\/seasons(\?|$)/, async (route) => {
     const response = await route.fetch();
     const { items } = await response.json();
