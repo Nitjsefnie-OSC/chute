@@ -6,6 +6,7 @@ import {
   rowFocusKey,
   type CardShape,
   type CatalogItem,
+  type CatalogRowProps,
   type FocusIndexMemory,
   type SectionCollection,
   useActiveRow,
@@ -54,7 +55,7 @@ interface RowStackProps extends Pick<
   /** OK on a card of a row of collections, for a page that has such rows. */
   onOpenCollection?: (collection: SectionCollection) => void;
   /** Must be stable. */
-  onCardFocused?: (item: CatalogItem, shape: CardShape) => void;
+  onCardFocused?: CatalogRowProps['onCardFocused'];
   /** Must be stable. */
   onCollectionFocused?: (collection: SectionCollection) => void;
 }

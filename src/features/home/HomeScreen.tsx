@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { StartIntent } from '../../playback/resume';
 import { useBarAway } from '../../app/shell/ShellBar';
 import { Button } from '../../app/ui';
@@ -10,17 +10,15 @@ import {
   RowSkeleton,
   rowFocusKey,
   sectionCardShape,
-  type CardShape,
   type CatalogItem,
   type FocusIndexMemory,
-  type SectionCollection,
 } from '../../ui/media';
 import type { DetailTarget } from '../detail/detailMemory';
 import { collectionTarget, type CollectionTarget } from '../library/targets';
 import { HERO_KEY } from './Carousel';
 import { useDedupedSections } from './dedupe';
 import { featuredSlides, firstFeatured } from './featured';
-import { Hero, HeroSkeleton, type Featured, type FocusedRowCard } from './Hero';
+import { Hero, HeroSkeleton, useFocusedRowCard, type Featured, type FocusedRowCard } from './Hero';
 import { ROW_ITEM_LIMIT, useFeaturedSection, useHomeSections, type HomeSection } from './queries';
 import { RowStack, useRowStack, type StackRow } from './RowStack';
 import { useItemOpener } from './useItemOpener';
@@ -113,7 +111,7 @@ export function HomeScreen({
   );
 
   const { activeRow, offset, stack } = useRowStack(rows, rowMemory);
-  const [focusedCard, setFocusedCard] = useState<FocusedRowCard | null>(null);
+  const { focusedCard, cardFocused, collectionFocused } = useFocusedRowCard(rows);
   // Whether the focus is on something in the rows (not in the hero or above it).
   const [focusInRows, setFocusInRows] = useState(false);
   const focusWithin = useKeyFocusWithin(setFocusInRows);
@@ -136,15 +134,6 @@ export function HomeScreen({
   // rows then sit where the focused row is, else at their first row, just under the hero.
   const carouselMode = featured !== null && !inRows;
   const heroCard = carouselMode ? null : card;
-
-  const cardFocused = useCallback(
-    (item: CatalogItem, shape: CardShape) => setFocusedCard({ item, shape }),
-    [],
-  );
-  const collectionFocused = useCallback(
-    (collection: SectionCollection) => setFocusedCard({ collection }),
-    [],
-  );
 
   let body;
   if (query.isPending) {

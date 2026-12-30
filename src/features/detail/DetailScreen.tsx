@@ -139,15 +139,15 @@ const BLOCK_ZONES: readonly DetailBlockZone[] = [
 export function DetailScreen(props: DetailScreenProps) {
   const t = useT();
   const detail = useItemDetail(props.target.itemId);
+  const gone = detail.error instanceof SiloApiError && detail.error.status === 404;
 
-  if (detail.data)
+  if (detail.data && !gone)
     return <DetailBody key={detail.data.content_id} detail={detail.data} {...props} />;
 
   let body;
   if (detail.isPending) {
     body = <DetailSkeleton />;
   } else {
-    const gone = detail.error instanceof SiloApiError && detail.error.status === 404;
     body = (
       <div
         className="detail-message"
