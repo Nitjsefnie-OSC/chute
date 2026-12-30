@@ -85,6 +85,7 @@
   { "path": "/api/v2/catalog/box-sets", "method": "get" },
   { "path": "/api/v2/catalog/box-sets/{id}", "method": "get" },
   { "path": "/api/v2/catalog/items/{id}/box-set", "method": "get" },
+  { "path": "/api/v2/catalog/items/{id}/collections", "method": "get" },
   { "path": "/api/v2/settings/contract/capabilities", "method": "get" },
   { "path": "/api/v2/settings/contract", "method": "get" },
   { "path": "/api/v2/settings/values/effective", "method": "get" },
