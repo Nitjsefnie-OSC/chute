@@ -414,6 +414,7 @@ html:not([data-high-contrast='true'])
   }
 
   .pin-screen .pad {
+    display: grid;
     gap: 8px;
   }
 }
@@ -1945,7 +1946,7 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
   margin: 20px 0 16px;
 }
 
-/* The On Deck row in the column: it clips at its own edges (a row scrolls, it does not wrap). It
+/* The On Deck row in the column: its strip clips at its own edges, and its arrows stand beside it. It
    starts 12 px left of the column and its first card 12 px inside (ROW_INSET in EndScreen.tsx), so
    the focused card's scale and ring are not clipped at either side: 12 + 3 x 204 + 2 x 14 + 12 =
    664. The cards are 204 x 115 (ROW_CARDS), three in view. The title is a small label. */
@@ -1956,24 +1957,15 @@ html[data-high-contrast='true'] .player-btn-play[data-focused='true'] {
      it: 16 + 10 px (the 16 of text, so scaled) that the column, with its 32 px title, does not
      need. */
   margin: 0 0 calc(-10px - 16px * var(--text-scale)) -12px;
+  --arrow-out: 80px;
+}
+
+.player-end-row .row-strip {
   overflow: hidden;
 }
 
 .player-end-row .row-head {
   padding-right: 12px;
-}
-
-/* The 32 px of the title and the strip's 14 hold a smaller circle, clear of a focused card. */
-.player-end-row .row-arrows {
-  --arrow: 42px;
-  --arrow-icon: 24px;
-  --arrow-top: 0px;
-}
-
-/* Its target ends where the cards begin, and at the right where the row is cut. */
-.player-end-row .row-arrows .page-arrow::after {
-  right: -14px;
-  height: 46px;
 }
 
 /* A label of 32 px instead of the row's 48, which the column's height cannot spare. */
@@ -2392,11 +2384,13 @@ html {
 
 /* Begins where its tab does, but stays inside the bar's 88 px at the right. */
 .menu {
+  /* Only the label and count scale. Insets, the icon and both gaps take 136 px. */
+  --menu-width: calc(136px + 324px * var(--text-scale));
   position: absolute;
   top: 140px;
-  left: min(var(--menu-left, 100vw), calc(100vw - 88px - 460px));
+  left: min(var(--menu-left, 100vw), calc(100vw - 88px - var(--menu-width)));
   box-sizing: border-box;
-  width: 460px;
+  width: var(--menu-width);
   padding: 14px;
   background: var(--surface-raised);
   border: 2px solid var(--hairline);
@@ -2441,10 +2435,14 @@ html {
 }
 
 .menu-item-icon {
-  --flex-gap: after svg;
   display: flex;
-  gap: 20px;
   align-items: center;
+}
+
+/* The label is bare text, and Chromium 79 overlaps grid items inside a button. */
+.menu-item-icon svg {
+  flex: none;
+  margin-right: 20px;
 }
 
 .menu-item-icon:not(:focus) svg {
@@ -2764,6 +2762,7 @@ html {
 
 .menu-count {
   margin-left: auto;
+  padding-left: 20px;
   font-size: var(--fs-small);
   color: var(--text-secondary);
 }

@@ -361,6 +361,13 @@ test('the Magic Remote pointer focuses a half-visible card at the right edge of 
 test('the pointer turns a row of Home by a page: the keys go on from a card in view, and a focus in the row goes along', async ({
   page,
 }) => {
+  // Both rows are longer than the screen.
+  await page.route('**/api/v2/home/sections*', async (route) => {
+    const response = await route.fetch();
+    const { sections } = (await response.json()) as { sections: { items: unknown[] }[] };
+    sections[1]!.items = sections[0]!.items;
+    await route.fulfill({ response, json: { sections } });
+  });
   await openHome(page, { longRow: true });
   const row = page.getByTestId('row-continue_watching');
   // Five cards fit. The first is "Second Title", the others are "Extra 1" and so on.
@@ -368,7 +375,11 @@ test('the pointer turns a row of Home by a page: the keys go on from a card in v
   const place = async (n: number) => (await extra(n).boundingBox())!;
   const first = (await row.getByRole('button', { name: /Second Title/ }).boundingBox())!;
 
+  // Nothing lies before the first card: no arrow there, and a click opens nothing, not even where the
+  // arrow's place reaches over the card.
   await page.mouse.move(960, 500);
+  await expect(row.getByTestId('page-back').locator('svg')).toBeHidden();
+  await row.getByTestId('page-back').click({ position: { x: 82, y: 42 } });
   await row.getByTestId('page-on').click();
   await expect.poll(() => place(5)).toEqual(first);
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeFocused();
@@ -379,14 +390,35 @@ test('the pointer turns a row of Home by a page: the keys go on from a card in v
   const rest = await place(5);
   expect(rest.x).toBe(first.x);
 
-  await page.mouse.move(960, 500);
+  // Only the row under the pointer shows its arrows.
+  const next = page.getByTestId('row-recently_added');
+  const shown = '.row-arrow svg:visible';
+  await next.getByTestId('row-title').hover();
+  await expect(next.locator(shown)).toHaveCount(1);
+  await expect(row.locator(shown)).toHaveCount(0);
   await row.getByTestId('page-on').click();
+  await expect(row.locator(shown)).toHaveCount(2);
+  await expect(next.locator(shown)).toHaveCount(0);
   await expect(extra(10)).toBeFocused();
   await expect.poll(() => place(10)).toEqual(rest);
+  // They stand wholly on the screen and cover no whole card, but for 12 px of a grown first one.
+  await page.waitForTimeout(500);
+  const boxOf = async (at: Locator) => (await at.boundingBox())!;
+  const back = await boxOf(row.getByTestId('page-back'));
+  const art = await boxOf(extra(10).locator('.card-art'));
+  const last = await place(14);
+  const on = await boxOf(row.getByTestId('page-on'));
+  expect([back.x, on.x + on.width]).toEqual([0, 1920]);
+  expect(back.x + back.width).toBeLessThanOrEqual(art.x + 12);
+  expect(on.x).toBeGreaterThanOrEqual(last.x + last.width + rest.x - art.x);
+  expect(Math.abs(back.y + back.height / 2 - art.y - art.height / 2)).toBeLessThanOrEqual(1);
   await page.keyboard.press('ArrowRight');
   await expect(extra(11)).toBeFocused();
   await page.waitForTimeout(500);
   expect(await place(10)).toEqual(rest);
+  // Beside the arrow the card opens its page, which the fake server does not have.
+  await extra(10).click({ position: { x: 20, y: 40 } });
+  await expect(page.getByText('Dieser Titel ist nicht verfügbar')).toBeVisible();
 });
 
 test('the Magic Remote pointer over the Movies tab does not lift Home back to its carousel; keys still move the rows', async ({

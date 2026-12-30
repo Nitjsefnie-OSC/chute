@@ -658,7 +658,7 @@
   padding-right: var(--safe-x);
 }
 
-/* One line: a long title ends before the arrows' place. */
+/* One line: a long title ends before the note. */
 .row-title {
   flex: 1;
   min-width: 0;
@@ -693,47 +693,60 @@
 }
 
 .page-arrow svg {
-  width: var(--arrow-icon, 36px);
-  height: var(--arrow-icon, 36px);
+  width: 36px;
+  height: 36px;
 }
 
-/* The place of the page arrows, kept free while they are away. They stand in the title's line and
-   the strip's padding (62 px), above a focused card that grows into it. The place holds a circle and
-   a target, so that the two targets lie side by side. */
+/* A row's arrows stand at the edges of the screen. The right one covers no whole card; the left one
+   lies up to 12 px over the first when that has grown. A column has them beside it (--arrow-out) and
+   cuts its strip. */
 .row-arrows {
-  --arrow: 56px;
-  --arrow-icon: 32px;
-  --arrow-top: 2px;
   position: relative;
   z-index: 1;
-  flex: none;
-  align-self: flex-start;
-  width: calc(var(--arrow) + var(--target));
-  margin-left: 24px;
+  display: block;
 }
 
-.row-arrows .page-arrows {
+/* The target: the circle and the 16 px between it and the edge. */
+.row-arrow {
   position: absolute;
-  top: var(--arrow-top);
-  right: 0;
-  gap: calc(var(--target) - var(--arrow));
+  top: -42px;
+  right: calc(-1 * var(--arrow-out, 0px));
+  display: flex;
+  align-items: center;
+  width: 84px;
+  height: 84px;
+  cursor: default;
 }
 
-.row-arrows .page-arrow {
-  position: relative;
-  min-width: var(--arrow);
-  height: var(--arrow);
+.row-arrow:first-child {
+  right: auto;
+  left: calc(-1 * var(--arrow-out, 0px));
+  justify-content: flex-end;
 }
 
-/* A full target of 75 px, from the row's upper edge on: Home's rows are cut there. The circle's edge
-   of 2 px counts. */
-.row-arrows .page-arrow::after {
-  position: absolute;
-  top: calc(-2px - var(--arrow-top));
-  right: -11.5px;
-  width: var(--target);
-  height: var(--target);
-  content: '';
+/* The circle is the symbol's own box: dark with a light edge, to be seen on any picture. */
+.row-arrow svg {
+  width: 36px;
+  height: 36px;
+  padding: 14px;
+  color: var(--text);
+  background: var(--surface-raised);
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-radius: 50%;
+}
+
+/* Seen only where the row goes on, and only in the row under the pointer. The target stays: to point
+   at it is to point at the row, and in a row that has just come under a resting cursor it takes the
+   click, not the card. */
+.row-arrow[data-dimmed='true'] svg,
+.row-section:not(:hover) .row-arrow svg {
+  visibility: hidden;
+}
+
+.row-arrow:hover svg {
+  color: var(--focus-content);
+  background: var(--focus-fill);
+  border-color: var(--focus-fill);
 }
 
 .row-strip {

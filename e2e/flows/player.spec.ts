@@ -859,36 +859,31 @@ test('player: the end screen comes 30 s before the end, counts down after it and
   await expect(page.getByTestId('player-end-ondeck').locator('[data-focus-key]:focus')).toHaveCount(
     1,
   );
-  // The pointer's arrows stand clear of a focused card, and take the clicks above the cards alone.
-  await cards.nth(2).hover();
-  await expect(cards.nth(2)).toBeFocused();
-  await page.waitForTimeout(500);
+  // The pointer's arrows stand beside the column, clear of a focused card, and the way from the card
+  // to its arrow never loses it.
+  const reach = async (card: Locator, arrow: Locator) => {
+    await card.hover();
+    await expect(card).toBeFocused();
+    await page.waitForTimeout(500);
+    const art = (await card.locator('.card-art').boundingBox())!;
+    const box = (await arrow.boundingBox())!;
+    const side = Math.sign(box.x - art.x);
+    const gap = side > 0 ? box.x - art.x - art.width : art.x - box.x - box.width;
+    expect(gap).toBeGreaterThanOrEqual(0);
+    for (let x = art.x + art.width / 2; Math.abs(x - box.x - box.width / 2) > 5; x += side * 5) {
+      await page.mouse.move(x, box.y + box.height / 2);
+      expect(await arrow.locator('svg').isVisible(), `at ${x}`).toBe(true);
+    }
+  };
   const on = ondeck.getByTestId('page-on');
-  const circle = (await on.boundingBox())!;
-  expect(circle.y + circle.height).toBeLessThanOrEqual(
-    (await cards.nth(2).locator('.card-art').boundingBox())!.y,
-  );
-  const sectionTop = (await ondeck.boundingBox())!.y;
-  const arrowAt = (y: number, side = 0) =>
-    page.evaluate(
-      `document.elementFromPoint(${circle.x + circle.width / 2 + side}, ${sectionTop + y})
-        ?.closest('[data-testid="page-on"]') != null`,
-    );
-  // From the row's upper edge to the cards', 46 px below it, and 75 px wide.
-  for (const [y, side, taken] of [
-    [-1, 0, false],
-    [1, 0, true],
-    [45, 0, true],
-    [47, 0, false],
-    [20, 32, true],
-    [20, -41, true],
-    [20, -43, false],
-  ] as const) {
-    expect(await arrowAt(y, side), `${y}, ${side}`).toBe(taken);
-  }
+  await reach(cards.nth(2), on);
   await on.click();
-  await expect(on).toHaveCSS('opacity', '0.35');
   await expect.poll(async () => (await boxOf(cards.nth(3)))[0]).toBe(1024 + 2 * (204 + 14));
+  await expect(on.locator('svg')).toBeHidden();
+  // One click too many plays nothing (the starts are counted below) and takes no focus.
+  await on.click();
+  await expect(cards.nth(2)).toBeFocused();
+  await reach(cards.nth(1), ondeck.getByTestId('page-back'));
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
   await expect(page.getByRole('button', { name: 'Nächste Folge abspielen' })).toBeFocused();

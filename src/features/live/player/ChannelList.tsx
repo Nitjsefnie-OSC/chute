@@ -187,7 +187,7 @@ export function ChannelList({
           {t('live.player.channels')}
         </Button>
         {Array.from({ length: PAGE_SIZE }, (_, i) => (
-          <div className="row skeleton" key={i} />
+          <div className="btn skeleton" key={i} />
         ))}
       </FocusGroup>
     );
