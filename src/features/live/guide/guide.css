@@ -24,6 +24,8 @@
 .live-guide-tools {
   position: relative;
   z-index: 6;
+  /* prettier-ignore */
+  --flex-gap: after :not(:last-child);
   gap: 14px;
 }
 .live-guide-tools .btn {
@@ -118,6 +120,7 @@
 .live-guide-row button {
   box-sizing: border-box;
   flex: 1 1 0;
+  --flex-gap: before * + .live-guide-label;
   gap: 14px;
   height: 84px;
   min-width: var(--target);
@@ -292,6 +295,8 @@
     --station-width: 320px;
   }
   .live-guide-tools {
+    /* prettier-ignore */
+    --flex-gap: after :not(:last-child);
     gap: 6px;
   }
   .live-guide-tools .btn {
@@ -304,6 +309,7 @@
   .live-guide-row button {
     font-size: var(--fs-small);
     padding: 0 8px;
+    --flex-gap: before * + .live-guide-label;
     gap: 8px;
   }
 }

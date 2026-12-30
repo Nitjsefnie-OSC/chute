@@ -414,6 +414,7 @@ html:not([data-high-contrast='true'])
   }
 
   .pin-screen .pad {
+    display: grid;
     gap: 8px;
   }
 }
@@ -2383,11 +2384,13 @@ html {
 
 /* Begins where its tab does, but stays inside the bar's 88 px at the right. */
 .menu {
+  /* Only the label and count scale. Insets, the icon and both gaps take 136 px. */
+  --menu-width: calc(136px + 324px * var(--text-scale));
   position: absolute;
   top: 140px;
-  left: min(var(--menu-left, 100vw), calc(100vw - 88px - 460px));
+  left: min(var(--menu-left, 100vw), calc(100vw - 88px - var(--menu-width)));
   box-sizing: border-box;
-  width: 460px;
+  width: var(--menu-width);
   padding: 14px;
   background: var(--surface-raised);
   border: 2px solid var(--hairline);
@@ -2432,10 +2435,14 @@ html {
 }
 
 .menu-item-icon {
-  --flex-gap: after svg;
   display: flex;
-  gap: 20px;
   align-items: center;
+}
+
+/* The label is bare text, and Chromium 79 overlaps grid items inside a button. */
+.menu-item-icon svg {
+  flex: none;
+  margin-right: 20px;
 }
 
 .menu-item-icon:not(:focus) svg {
@@ -2755,6 +2762,7 @@ html {
 
 .menu-count {
   margin-left: auto;
+  padding-left: 20px;
   font-size: var(--fs-small);
   color: var(--text-secondary);
 }
