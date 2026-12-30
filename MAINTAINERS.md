@@ -41,11 +41,7 @@ Nobody merges their own pull request without a second pair of eyes, except the o
 
 ## Releases
 
-A release is made as soon as one of these holds:
-
-1. a feature is merged and confirmed on a TV (a MINOR version);
-2. a fix is merged for a fault a viewer meets (a PATCH version, without waiting for more);
-3. a week has passed since the last release and something a viewer can see has come in.
+From 2027-01-01 on a release comes once a week, on Friday, when something a viewer can see has come in.
 
 Changes to documentation, tests or the build alone start no release. And none is made while a merged pull request still owes its proof on a TV, while the gate on `main` is red, or before `main` has been installed and walked through on a TV once.
 
