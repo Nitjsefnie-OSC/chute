@@ -21,7 +21,7 @@ The addresses stay the same, and the files behind them change with every build.
 
 ## Install
 
-Install it like a release, with the [install guide](https://github.com/Thazzr/chute/blob/main/docs/install.md). It replaces the Chute on your TV, and you stay signed in.
+Install the file from your computer, as the [install guide](https://github.com/Thazzr/chute/blob/main/docs/install.md#from-a-file) describes it for a release. It replaces the Chute on your TV, and you stay signed in. The Awesome App Store carries releases only.
 
 ## Report what you find
 

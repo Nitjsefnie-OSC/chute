@@ -27,6 +27,6 @@ features:
 
 Chute is a client for [Silo](https://github.com/Silo-Server/silo-server), the self-hosted media server, made for LG webOS TVs from 2021 on. It works with any Silo server: you type your server's address on the TV, and nothing is built in. Chute is free and open source under the MPL-2.0 license. It is an independent project and not an official Silo app.
 
-::: tip Not in the LG Content Store yet
-Today you install Chute yourself, through LG's Developer Mode. [Getting started](guide/getting-started.md) shows how.
+::: tip In its first app store
+You get Chute from the [Awesome App Store](https://tolgakurtuluss.github.io/awesome-webos/#io.github.thazzr.chute), a community store for LG TVs. It is not in the LG Content Store yet, so your TV needs LG's Developer Mode. [Getting started](guide/getting-started.md) shows how.
 :::
