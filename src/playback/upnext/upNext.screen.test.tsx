@@ -246,6 +246,25 @@ describe('the end screen', () => {
     });
   });
 
+  it('counts to the length the stream has now, where the plan names none', async () => {
+    const plan = playbackPlan();
+    const { at, state } = await mount({
+      plan: { ...plan, source: { ...plan.source, duration_seconds: undefined } },
+    });
+    const startsIn = () => screen.getByTestId('player-end-startsin');
+    at(5380);
+    expect(startsIn()).toHaveTextContent('Starts in 20s');
+    state.duration = 5410;
+    at(5381);
+    advance(1000);
+    expect(startsIn()).toHaveTextContent('Starts in 29s');
+    // Longer than Show Next Up's 30 s from here: the end screen stays, and so does the count.
+    state.duration = 5500;
+    at(5382);
+    advance(1000);
+    expect(startsIn()).toHaveTextContent('Starts in 118s');
+  });
+
   it('is entered on the end of the stream when the 30 s were missed', async () => {
     const { at, video, state } = await mount();
     at(100);

@@ -695,10 +695,12 @@ function PlayingView({
     shown: playback.bufferingShown,
   });
   // The moment Show Next Up names brings up the end screen; 0 seconds is the end of the stream
-  // alone, or a title with nothing to follow it.
+  // alone, or a title with nothing to follow it. While the end screen shows, its count needs the
+  // length wherever the playhead is: a stream can turn out longer than it was.
+  const stretch = postRoll ? Infinity : nextUpSeconds;
   const remaining = duration - position;
   const lastStretch =
-    nextUpSeconds > 0 && started && position > 0 && remaining >= 0 && remaining <= nextUpSeconds;
+    stretch > 0 && started && position > 0 && remaining >= 0 && remaining <= stretch;
   useEffect(() => {
     if (lastStretch) onPostRoll(duration);
   }, [lastStretch, onPostRoll, duration]);
