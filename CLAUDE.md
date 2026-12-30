@@ -334,6 +334,6 @@ From LG's app self-checklist, approval process, Back button, Magic Remote and AC
 
 A failing step stops nothing, except that a failed `build` skips the three steps that need it. At the end it prints a table with each step's time and result, and it exits non-zero as soon as a result is neither `ok` nor `skipped`. `-Only "<step>"` runs single steps and `-Skip "<step>"` leaves steps out (reported as `skipped`); an unknown name, or both options together, exits 2 before anything runs.
 
-On GitHub the gate runs as parallel jobs (`.github/workflows/gate.yml`): one with every step but `e2e`, eight with a share of the e2e tests each, and one that joins their results into the same table and reports.
+On GitHub the gate runs as parallel jobs (`.github/workflows/gate.yml`): one with every step but `e2e`, eight with a share of the e2e tests each, and one (`Gate / Report`) that joins their results into the same table and reports, and ends red unless every other job is green: it is the one check the rules of `main` require.
 
 Quick checks per package: `npm run typecheck`, `npm run lint`, `npx vitest run <paths>` for the touched area, and `npx playwright test -g "<pattern>"` for the e2e tests it touches (after `npm run build`). The full gate runs on GitHub for every pull request, a release's included, and locally only before a push that no pull request carries (see *Workflow*).
