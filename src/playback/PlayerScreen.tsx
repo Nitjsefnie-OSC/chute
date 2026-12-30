@@ -586,8 +586,7 @@ function PlayingView({
   const hasSettings = qualities !== null;
   const hasChapters = previews.chapters.length > 0;
   const hasAudio = media.audioTracks.length > 1;
-  // A plan that leaves `subtitle` out (the schema requires it; a partial server may not) has none.
-  const hasSubtitles = searchOffered || (plan.subtitle?.inventory?.length ?? 0) > 0;
+  const hasSubtitles = searchOffered || plan.subtitle.inventory.length > 0;
   const menus = useMemo(
     () =>
       MENU_ORDER.filter(
