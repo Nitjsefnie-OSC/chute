@@ -8,13 +8,15 @@ import {
   setFocusFromPointer,
   type ArrowDirection,
 } from '../../app/nav';
-import { PageArrows } from '../PageArrows';
+import { RowArrows } from '../PageArrows';
 import { ExploreAllCard } from './Cards';
 import {
   CARD_SIZE,
+  metricsOf,
   rowStep,
   rowVisibleCards,
   ROW_INSET,
+  STRIP_PADDING,
   type CardMetrics,
   type CardShape,
 } from './layout';
@@ -79,8 +81,8 @@ export interface RowProps<T> {
 
 /**
  * A titled horizontal list of cards. The focus moves card by card; the strip scrolls with a
- * transform so the focused card stays on screen, or by a page with the pointer's arrows in the
- * title's line; only the cards near the viewport are mounted.
+ * transform so the focused card stays on screen, or by a page with the pointer's arrows at its
+ * ends; only the cards near the viewport are mounted.
  * Each row remembers its own focused card (also when the screen is covered), so Down and Up land
  * on the card you left.
  */
@@ -124,10 +126,7 @@ function RowImpl<T>({
   }, [items, leadSpace]);
   const placeOf = (index: number) => index * step + (leads?.[index] ?? 0);
   const totalLead = leads === null ? 0 : leads[leads.length - 1]!;
-  const visible = Math.max(
-    1,
-    (visibleCards ?? rowVisibleCards(size)) - Math.ceil(totalLead / step),
-  );
+  const visible = Math.max(1, visibleCards ?? rowVisibleCards(size, inset + totalLead));
   const [focused, setFocused] = useState(() =>
     Math.max(0, Math.min(memory?.get(rowId) ?? initialIndex, count - 1)),
   );
@@ -239,17 +238,14 @@ function RowImpl<T>({
         <h2 className="row-title" data-testid="row-title" style={{ paddingLeft: inset }}>
           {title}
         </h2>
-        {count > visible ? (
-          <div className="row-arrows">
-            <PageArrows
-              atStart={effectiveScroll === 0}
-              atEnd={effectiveScroll === count - visible}
-              onTurn={turn}
-            />
-          </div>
-        ) : null}
         {note === undefined ? null : <span className="row-note">{note}</span>}
       </div>
+      <RowArrows
+        atStart={effectiveScroll === 0}
+        atEnd={effectiveScroll >= count - visible}
+        onTurn={turn}
+        middle={Math.round(STRIP_PADDING + metricsOf(size).height / 2)}
+      />
       {mounted ? (
         <FocusGroup
           focusKey={rowFocusKey(rowId)}

@@ -658,7 +658,7 @@
   padding-right: var(--safe-x);
 }
 
-/* One line: a long title ends before the arrows' place. */
+/* One line: a long title ends before the note. */
 .row-title {
   flex: 1;
   min-width: 0;
@@ -693,47 +693,59 @@
 }
 
 .page-arrow svg {
-  width: var(--arrow-icon, 36px);
-  height: var(--arrow-icon, 36px);
+  width: 36px;
+  height: 36px;
 }
 
-/* The place of the page arrows, kept free while they are away. They stand in the title's line and
-   the strip's padding (62 px), above a focused card that grows into it. The place holds a circle and
-   a target, so that the two targets lie side by side. */
+/* A row's arrows stand at the edges of the screen, in the strip's margins, where no whole card is,
+   not even one that has grown. A column has them beside it (--arrow-out) and cuts its strip. */
 .row-arrows {
-  --arrow: 56px;
-  --arrow-icon: 32px;
-  --arrow-top: 2px;
   position: relative;
   z-index: 1;
-  flex: none;
-  align-self: flex-start;
-  width: calc(var(--arrow) + var(--target));
-  margin-left: 24px;
 }
 
-.row-arrows .page-arrows {
+/* The target, 76 px around the circle's 60, so that both lie on whole pixels. At the screen's edge
+   4 px of it are outside, clear of a grown card. */
+.row-arrow {
   position: absolute;
-  top: var(--arrow-top);
-  right: 0;
-  gap: calc(var(--target) - var(--arrow));
+  top: -38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 76px;
+  height: 76px;
+  cursor: default;
 }
 
-.row-arrows .page-arrow {
-  position: relative;
-  min-width: var(--arrow);
-  height: var(--arrow);
+/* Only the row under the pointer shows its arrows. The target stays: to point at it is to point at the
+   row, and in a row that has just come under a resting cursor it takes the click, not the card. */
+.row-section:not(:hover) .row-arrow svg {
+  visibility: hidden;
 }
 
-/* A full target of 75 px, from the row's upper edge on: Home's rows are cut there. The circle's edge
-   of 2 px counts. */
-.row-arrows .page-arrow::after {
-  position: absolute;
-  top: calc(-2px - var(--arrow-top));
-  right: -11.5px;
-  width: var(--target);
-  height: var(--target);
-  content: '';
+.row-arrow-back {
+  left: calc(-1 * var(--arrow-out, 4px));
+}
+
+.row-arrow-on {
+  right: calc(-1 * var(--arrow-out, 4px));
+}
+
+/* The circle is the symbol's own box: dark with a light edge, to be seen on any picture. */
+.row-arrow svg {
+  width: 32px;
+  height: 32px;
+  padding: 12px;
+  color: var(--text);
+  background: var(--surface-raised);
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-radius: 50%;
+}
+
+.row-arrow:hover svg {
+  color: var(--focus-content);
+  background: var(--focus-fill);
+  border-color: var(--focus-fill);
 }
 
 .row-strip {

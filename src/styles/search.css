@@ -129,12 +129,14 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 736px;
+  left: 672px;
   display: flex;
   flex-direction: column;
   width: 1112px;
-  padding-top: 12px;
+  /* The free space at both sides holds the rows' arrows. */
+  padding: 12px 72px 0 64px;
   overflow: hidden;
+  --arrow-out: 64px;
 }
 
 .lib-pills.search-pills {
@@ -147,6 +149,12 @@
   position: relative;
   flex: 1;
   min-height: 0;
+  padding: 0 72px 0 64px;
+  margin: 0 -72px 0 -64px;
+  overflow: hidden;
+}
+
+.search-results .row-strip {
   overflow: hidden;
 }
 
