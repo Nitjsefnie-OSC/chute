@@ -299,18 +299,8 @@ describe('checkStyles', () => {
     ['.row:has(.card){color:red}', '.row:has(.card)', ':has()'],
     ['.screen{inset:var(--top) 0 0}', '.screen', 'inset'],
     ['.screen{inset-inline:var(--side) 0}', '.screen', 'inset-inline'],
-    ['.a{overflow-wrap:break-word}.b{overflow-wrap:anywhere}', '.b', 'overflow-wrap'],
-    ['.b{overflow-wrap:normal;overflow-wrap:anywhere}', '.b', 'overflow-wrap'],
-    [
-      '.b{overflow-wrap:break-word;overflow-wrap:normal;overflow-wrap:anywhere}',
-      '.b',
-      'overflow-wrap',
-    ],
-    [
-      '.b{overflow-wrap:normal!important;overflow-wrap:break-word;overflow-wrap:anywhere}',
-      '.b',
-      'overflow-wrap',
-    ],
+    ['.b{overflow-wrap:anywhere}', '.b', 'overflow-wrap'],
+    ['.b{overflow-wrap:break-word;overflow-wrap:anywhere}', '.b', 'overflow-wrap'],
     ['.a :is(.b,.c){color:red}', '.a :is(.b,.c)', ':is()'],
   ])('rejects %s and names the rule', (css, selector, feature) => {
     const violations = checkStyles(`.x{color:red}@media (max-width:1600px){${css}}`);
@@ -322,9 +312,8 @@ describe('checkStyles', () => {
     expect(checkStyles('.a:has(.b){aspect-ratio:1}.c:where(.d){inset:var(--x)}')).toHaveLength(4);
   });
 
-  it('accepts break-word alone or followed by anywhere in the same rule', () => {
-    const css = '.a{overflow-wrap:break-word}.b{overflow-wrap:break-word;overflow-wrap:anywhere}';
-    expect(checkStyles(css)).toEqual([]);
+  it('accepts overflow-wrap: break-word', () => {
+    expect(checkStyles('.b{overflow-wrap:break-word}')).toEqual([]);
   });
 
   it('accepts an :is() behind its :-webkit-any() twin', () => {

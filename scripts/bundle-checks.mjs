@@ -79,17 +79,12 @@ export function checkStyles(css) {
     if (selector.includes(':is(') && !hasTwin(rule)) {
       report(rule, ':is() without a :-webkit-any() twin');
     }
-    let usesAnywhere = false;
-    let wrapFallback;
     for (const node of rule.nodes) {
       if (node.type !== 'decl') continue;
       if (/^(aspect-ratio|inset(-.+)?)$/.test(node.prop)) report(rule, node.prop);
-      if (node.prop !== 'overflow-wrap') continue;
-      if (node.value === 'anywhere') usesAnywhere = true;
-      else if (!wrapFallback?.important || node.important) wrapFallback = node;
-    }
-    if (usesAnywhere && wrapFallback?.value !== 'break-word') {
-      report(rule, 'overflow-wrap: anywhere without a break-word fallback');
+      if (node.prop === 'overflow-wrap' && node.value === 'anywhere') {
+        report(rule, 'overflow-wrap: anywhere');
+      }
     }
   });
   return violations;
