@@ -94,6 +94,8 @@ test('shuffle: a library plays in random order with Pick Another, Play Next Up a
   await expectColumnFits(page);
   await page.keyboard.press('ArrowRight');
   await expect(pick).toBeFocused();
+  // The last of its line: a second Right leaves the focus there, for the OK that follows.
+  await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
   await expect(next).toHaveText('Second Title');
   await expect(pick).toBeFocused();

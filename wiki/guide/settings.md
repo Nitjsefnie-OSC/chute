@@ -94,6 +94,10 @@ This section shows only when your server offers the speed test.
 - **Report a problem:** a QR code that opens the [report form](../help/report-a-problem.md) on your phone, with the app version, the TV model and the webOS version filled in.
 - **Error log:** the last 20 unexpected errors in the app, with their time and app version. It stays on the TV.
 
+## About Chute
+
+The version of the app, and whose pictures it shows: those of titles that are not in your library come from TMDB.
+
 ## Settings that are not on the TV
 
 Some settings of Silo's web app have no meaning on a TV, or need a keyboard. Account, password and signed-in devices are among them. Change those in the web app.

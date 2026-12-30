@@ -82,14 +82,14 @@ The title's chapters, with pictures. The one that plays says **Now playing**. OK
 
 ## At the end of an episode
 
-Shortly before an episode ends, the **Up next** screen appears. The episode keeps playing in a small picture on the left. Press **OK** on it to return to the full picture.
+Shortly before an episode ends, the **Up next** screen appears. The episode keeps playing in a small picture on the left, and the next one is described on the right. Press **OK** on the small picture to return to the full one.
 
 ![The Up next screen with the episode still playing in a small picture and the next episode beside it](/img/player-up-next.webp)
 
 - **Play Next Up** starts the next episode now. When the episode has ended, a countdown starts it by itself.
 - **Auto-play** switches that off and on.
 - **Close** stays with the current episode.
-- **On Deck** shows other titles you are in the middle of.
+- **On Deck**, under the small picture, shows other titles you are in the middle of. **Left** leads there, **Right** back to the next episode.
 
 When the screen comes is **Show Next Up** in the settings. After several episodes that started on their own, the next one waits for you. That number is **Still watching?** in the settings.
 

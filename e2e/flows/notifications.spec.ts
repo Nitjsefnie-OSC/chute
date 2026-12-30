@@ -102,7 +102,22 @@ const DAY = 24 * 60 * MINUTE;
 const film = (id: string, title: string, at: number) =>
   fakeNotification(id, at, { type: 'watchlist.available', series_id: 'm2', series_title: title });
 
-/** Signs in at noon and opens the page, with the focus on the first line. */
+const COUNT = '/notifications/unread-count';
+const UNREAD_LIST = '/notifications?status=unread';
+
+/**
+ * Takes a step that has the app read the count or a list, and ends when that read is through. The app joins
+ * a read still under way when it comes back, and the answer to that one need not hold what came since.
+ */
+async function reading(page: Page, read: string, step: () => Promise<void>) {
+  const [answer] = await Promise.all([
+    page.waitForResponse((response) => response.url().includes(read)),
+    step(),
+  ]);
+  await answer.finished();
+}
+
+/** Signs in at noon and opens the page, with the focus on the first line and nothing left to read. */
 async function openPage(page: Page, options: FakeOptions) {
   await page.clock.install({ time: NOON });
   const { origin, seen } = await startFakeSilo({ series: true, episodeCount: 3, ...options }, page);
@@ -115,8 +130,9 @@ async function openPage(page: Page, options: FakeOptions) {
   });
   await page.getByRole('button', { name: 'Entdecken', exact: true }).focus();
   await page.keyboard.press('Enter');
-  await page.getByRole('menuitem', { name: /^Benachrichtigungen/ }).focus();
-  await page.keyboard.press('Enter');
+  // With its number: the bar's own read of the count is through.
+  await page.getByRole('menuitem', { name: /^Benachrichtigungen, \d+ ungelesen$/ }).focus();
+  await reading(page, COUNT, () => page.keyboard.press('Enter'));
   await expect(page.getByTestId('notifications-list')).toBeVisible();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
@@ -139,11 +155,11 @@ test('Notifications, unread: what was opened is gone on return, down to the last
   const press = (key: string) => page.keyboard.press(key);
   const focused = page.locator(':focus');
   const unread = page.getByRole('tab', { name: 'Ungelesen', exact: true });
-  /** Opens the title of the focused line and comes back. */
+  /** Opens the title of the focused line and comes back: the list is read after the mark and on return. */
   const visit = async () => {
-    await press('Enter');
+    await reading(page, UNREAD_LIST, () => press('Enter'));
     await expect(page.getByTestId('detail-primary')).toBeFocused();
-    await press('Escape');
+    await reading(page, UNREAD_LIST, () => press('Escape'));
     await expect(page.getByTestId('notifications')).toBeVisible();
   };
 

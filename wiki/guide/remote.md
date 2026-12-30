@@ -83,7 +83,7 @@ Not every LG remote has these keys. Where they exist:
 
 - **Pointer:** point at anything and click to activate it. Pointing gives it the focus.
 - **Cards:** a play disc appears under the pointer. Click the disc to play, click beside it to open the page. Hold the click for the card menu.
-- **Long rows:** while you use the pointer, a row that is wider than the screen has two arrows at the right end of its title. A click turns the row by a page. Pointing alone never scrolls. The next key press takes the arrows away.
+- **Long rows:** point at a row that is wider than the screen and an arrow appears at its right end. A click turns the row by a page; then there is one at the left end too, to go back. Pointing alone never scrolls. The next key press takes the arrows away.
 - **Wheel:** moves through lists, rows and grids like **Up** and **Down**.
 - **In the player:** moving the pointer shows the bar. Right after **Back** it does not, so a second **Back** leaves the player even while your hand moves. A click on the picture pauses or plays. A click on the timeline jumps to that point. A click outside an open menu closes it.
 - Press any key and the pointer's highlight goes away, so the focus is clear again.
@@ -96,4 +96,4 @@ With the keys, **Left** and **Right** set your rating in half stars. The pointer
 
 - **Search** has its own keyboard on the screen. See [Search](search.md).
 - For the server address, the password sign-in and a profile's name, press **OK** on the field. The TV's keyboard opens.
-- A PIN is typed on a number pad on the screen.
+- A PIN is typed on a number pad on the screen, or with the number keys of your remote. It has four digits and is checked after the fourth, without **OK**.
