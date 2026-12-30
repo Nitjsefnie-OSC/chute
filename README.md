@@ -31,7 +31,7 @@ A chute is where a silo lets its grain out. This one brings what is on your Silo
 
 | webOS | State |
 |---|---|
-| 24 and 26 | developed and tested here, on the maintainer's own LG TV |
+| 24 and 26 | developed and tested here, on the maintainer's own LG TV; webOS 26 also by a contributor on an LG C2 |
 | 6 | tested by a contributor on an LG C1 (webOS 6.5.3), Dolby Vision included; some screens may not look right yet |
 | 22 and 23 | nobody has reported a test yet; [yours would help](https://thazzr.github.io/chute/contribute/testing-on-your-tv) |
 
