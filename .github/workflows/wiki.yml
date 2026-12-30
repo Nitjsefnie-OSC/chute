@@ -1,6 +1,11 @@
 # Builds the wiki (wiki/, VitePress): on a pull request that touches it, so that a dead link or a page
 # without its place in the sidebar fails there, and for pages.yml, which calls this workflow and
 # deploys the result. Nothing here can deploy.
+#
+# A pull request builds its own pages. The site that gets deployed describes the app as it is released:
+# its index.md, guide/ and help/ are those of the latest release, so a text can come to main together
+# with its feature. contribute/ is about the project and comes from main, like the site's machinery; a
+# link from there to a page that is not released yet fails the build until the release.
 name: Wiki
 
 on:
@@ -24,6 +29,20 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # GitHub's latest release is never a pre-release. `restore` also removes the pages the release does
+      # not have, while the `checkout` keeps the pictures that only main has. The token, which can only
+      # read, stays in this step.
+      - name: Take the pages about the app from the latest release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          git fetch --quiet --depth 1 origin "refs/tags/$tag"
+          git restore --source FETCH_HEAD -- index.md guide help
+          git checkout --quiet FETCH_HEAD -- public
+          echo "The guide is the one of $tag."
 
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
