@@ -104,7 +104,7 @@ async function holdChannels(page: Page) {
 async function checkChannelList(page: Page, answer: () => void) {
   await page.keyboard.press('ArrowDown');
   const list = page.locator('.live-channel-list');
-  await expect(key(page, 'live-cancel')).toBeVisible();
+  await expect(key(page, 'live-cancel')).toBeFocused();
   await expect(list.getByRole('button')).toHaveCount(1);
   const placeholders = list.locator('.skeleton');
   await expect(placeholders).toHaveCount(8);

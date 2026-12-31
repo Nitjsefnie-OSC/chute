@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -172,6 +172,15 @@ function setup(
     return renderWithSilo(<Host />, { session });
   };
   return { playback, starts, stops, tunes, beats, pages, render };
+}
+
+/** Holds the answer to the channel list until the returned function is called. */
+function holdChannels() {
+  let answer!: () => void;
+  const ready = new Promise<void>((resolve) => (answer = resolve));
+  // Without an answer of its own the request goes on to the handler of `setup`.
+  server.use(http.get(api + '/channels', () => ready));
+  return answer;
 }
 
 async function picture() {
@@ -535,6 +544,45 @@ describe('Live TV', () => {
     await pressKey(KEY.up);
     expect(await screen.findByRole('alert')).toHaveTextContent(/channel list/i);
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    await pressKey(KEY.back);
+    await pressKey(413);
+    await waitFor(() => expect(stops).toEqual(['session-one']));
+  });
+
+  it.each([
+    ['OK', KEY.enter],
+    ['Back', KEY.back],
+  ])('closes the channel list with %s while it loads', async (_name, key) => {
+    const { render, stops } = setup();
+    const answer = holdChannels();
+    render();
+    await picture();
+    await pressKey(KEY.down);
+    const list = document.querySelector<HTMLElement>('.live-channel-list')!;
+    expect(within(list).getByRole('button', { name: 'Channels' })).toHaveFocus();
+    await pressKey(key);
+    expect(list).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pause' })).toHaveFocus();
+    answer();
+    await pressKey(413);
+    await waitFor(() => expect(stops).toEqual(['session-one']));
+  });
+
+  it('gives the focus to the channel when the list arrives, and at once when it is opened again', async () => {
+    const { render, stops, pages } = setup();
+    const answer = holdChannels();
+    // Kept while the list is closed, as in the app; the client of the tests drops it.
+    render().queryClient.setQueryDefaults(['tv'], { gcTime: Infinity });
+    await picture();
+    await pressKey(KEY.down);
+    answer();
+    const current = await screen.findByRole('button', { name: 'Station one' });
+    await waitFor(() => expect(current).toHaveFocus());
+    await pressKey(KEY.back);
+    expect(screen.getByRole('button', { name: 'Pause' })).toHaveFocus();
+    await pressKey(KEY.down);
+    expect(screen.getByRole('button', { name: 'Station one' })).toHaveFocus();
+    expect(pages).toHaveLength(1);
     await pressKey(KEY.back);
     await pressKey(413);
     await waitFor(() => expect(stops).toEqual(['session-one']));
