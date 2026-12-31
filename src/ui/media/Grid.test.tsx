@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { delay } from 'msw';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { getCurrentFocusKey, setFocus } from '../../app/nav';
@@ -24,6 +25,7 @@ function TestGrid({
   items,
   hasMore = false,
   loadingMore = false,
+  answeredAt = 0,
   onLoadMore = () => {},
   memory,
   hideRowsAbove,
@@ -32,6 +34,7 @@ function TestGrid({
   hideRowsAbove?: boolean;
   hasMore?: boolean;
   loadingMore?: boolean;
+  answeredAt?: number;
   onLoadMore?: () => void;
   memory?: FocusIndexMemory;
 }) {
@@ -42,6 +45,7 @@ function TestGrid({
       getKey={(item) => item.content_id}
       hasMore={hasMore}
       loadingMore={loadingMore}
+      answeredAt={answeredAt}
       onLoadMore={onLoadMore}
       memory={memory}
       hideRowsAbove={hideRowsAbove}
@@ -59,6 +63,28 @@ function TestGrid({
   );
 }
 
+/** Pages of one card that take a moment. The first `good` ones come, and every later one fails. */
+function ShortPagesGrid({ good, onPage }: { good: number; onPage: () => void }) {
+  const [came, setCame] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  return (
+    <TestGrid
+      items={makeItems(0, 12 + came)}
+      hasMore
+      loadingMore={loadingMore}
+      answeredAt={came}
+      onLoadMore={() => {
+        onPage();
+        setLoadingMore(true);
+        setTimeout(() => {
+          setLoadingMore(false);
+          setCame((n) => Math.min(good, n + 1));
+        }, 5);
+      }}
+    />
+  );
+}
+
 /** Pages of 30 from a pretend server with `total` items; the grid asks for the next one. */
 function PagedGrid({ total, onPage }: { total: number; onPage: () => void }) {
   const [count, setCount] = useState(30);
@@ -66,6 +92,7 @@ function PagedGrid({ total, onPage }: { total: number; onPage: () => void }) {
     <TestGrid
       items={makeItems(0, count)}
       hasMore={count < total}
+      answeredAt={count}
       onLoadMore={() => {
         onPage();
         setCount((c) => Math.min(total, c + 30));
@@ -259,6 +286,18 @@ describe('Grid', () => {
     expect(screen.getAllByTestId('card-skeleton')).toHaveLength(6);
   });
 
+  it('asks again for a page that failed at the next step, and not before', async () => {
+    const onPage = vi.fn();
+    renderWithSilo(<ShortPagesGrid good={2} onPage={onPage} />);
+    // The focus stays near the end: each page that comes is followed by the next, until one fails.
+    await waitFor(() => expect(onPage).toHaveBeenCalledTimes(3));
+    await act(() => delay(100));
+    expect(onPage).toHaveBeenCalledTimes(3);
+    await down(1);
+    await act(() => delay(100));
+    expect(onPage).toHaveBeenCalledTimes(4);
+  });
+
   it('starts at the remembered card, scrolled to its row', async () => {
     const memory = new FocusIndexMemory();
     memory.set('g', 30);
@@ -304,6 +343,7 @@ describe('Grid with a layout of four columns', () => {
         getKey={(item) => item.content_id}
         hasMore={false}
         loadingMore={false}
+        answeredAt={0}
         onLoadMore={() => {}}
         layout={layout}
         renderCard={(item, ctx) => (
@@ -369,6 +409,7 @@ describe('Grid by position', () => {
         getKey={(item) => item.content_id}
         hasMore={false}
         loadingMore={false}
+        answeredAt={0}
         onLoadMore={() => {}}
         memory={memory}
         onWindow={onWindow}

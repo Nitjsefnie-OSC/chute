@@ -1,6 +1,6 @@
 import type { UseInfiniteQueryResult } from '@tanstack/react-query';
 import type { LucideIcon } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { FocusGroup, useFocusHeir, type FocusableProps } from '../../app/nav';
 import { useBarAway } from '../../app/shell/ShellBar';
 import { Button } from '../../app/ui';
@@ -9,6 +9,7 @@ import {
   rowFocusKey,
   slotWidth,
   thumbhashColor,
+  useNextPage,
   type FocusIndexMemory,
   type RowPlace,
   type RowReach,
@@ -46,22 +47,6 @@ type Pages = Pick<
 >;
 
 /**
- * Asks for the next page when the focus nears the end. Once for each place and answer: a page that failed
- * is asked for again at the next step, and not before.
- */
-function useNextPage(pages: Pages | undefined, activeRow: number, count: number) {
-  const { hasNextPage = false, isFetching = false, dataUpdatedAt, fetchNextPage } = pages ?? {};
-  const asked = useRef('');
-  useEffect(() => {
-    if (!hasNextPage || isFetching || activeRow < count - LOAD_AHEAD) return;
-    const place = `${activeRow}:${dataUpdatedAt}`;
-    if (place === asked.current) return;
-    asked.current = place;
-    void fetchNextPage?.();
-  }, [hasNextPage, isFetching, dataUpdatedAt, fetchNextPage, activeRow, count]);
-}
-
-/**
  * Lines of text over the page's width, under each other and in groups. A line is as high as its text needs,
  * so the list measures where the active one stands and slides by a transform.
  */
@@ -93,7 +78,16 @@ export function LineList<L extends ListLine>({
   const away = !atHead && activeRow > 0;
   useBarAway(away);
   const list = useSlide(lines, activeRow, away);
-  useNextPage(pages, activeRow, lines.length);
+  useNextPage(
+    {
+      hasMore: pages?.hasNextPage ?? false,
+      busy: pages?.isFetching ?? false,
+      answeredAt: pages?.dataUpdatedAt ?? 0,
+      load: () => void pages?.fetchNextPage(),
+    },
+    activeRow,
+    activeRow >= lines.length - LOAD_AHEAD,
+  );
   const reach = small ? SMALL_REACH : REACH;
   return (
     <div ref={list} className="line-list" data-testid={testId}>

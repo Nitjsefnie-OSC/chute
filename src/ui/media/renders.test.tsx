@@ -185,6 +185,7 @@ describe('focus moves redraw nothing that did not change', () => {
         getKey={(item) => item.content_id}
         hasMore={false}
         loadingMore={false}
+        answeredAt={0}
         onLoadMore={() => {}}
         renderCard={(item, ctx) => (
           <Profiler id={`card:${item.content_id}`} onRender={onRender}>

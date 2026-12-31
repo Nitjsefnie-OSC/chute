@@ -233,6 +233,7 @@ function BoxSetBody({
               getKey={(item) => item.content_id}
               hasMore={false}
               loadingMore={false}
+              answeredAt={0}
               onLoadMore={noop}
               memory={memory.grid}
               artUrl={artUrl}

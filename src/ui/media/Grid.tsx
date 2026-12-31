@@ -5,6 +5,7 @@ import { CardSkeleton, GridHead } from './Skeletons';
 import { DEFAULT_GRID, type GridMetrics } from './layout';
 import { useMeasures } from './measures';
 import { prefetchImage } from './prefetch';
+import { useNextPage } from './useNextPage';
 import {
   FocusIndexMemory,
   keepAtOrigin,
@@ -62,6 +63,8 @@ export interface GridProps<T> {
   /** The server has more pages. */
   hasMore: boolean;
   loadingMore: boolean;
+  /** When the list was last answered (`dataUpdatedAt`): a page that failed waits for the next step. */
+  answeredAt: number;
   onLoadMore: () => void;
   memory?: FocusIndexMemory;
   /** The picture URL of a card; the rows just beyond the window are fetched ahead. Must be stable. */
@@ -96,6 +99,7 @@ export function Grid<T>({
   renderCard,
   hasMore,
   loadingMore,
+  answeredAt,
   onLoadMore,
   memory,
   artUrl,
@@ -138,14 +142,12 @@ export function Grid<T>({
     if (jumpTo) memory?.set(gridId, jumpTo.index);
   }, [jumpTo, gridId, memory]);
 
-  const loadMore = useRef(onLoadMore);
-  useEffect(() => {
-    loadMore.current = onLoadMore;
-  });
   // Before the end: the focus is within three rows of the last loaded card.
-  useEffect(() => {
-    if (hasMore && !loadingMore && focused >= count - loadAhead) loadMore.current();
-  }, [hasMore, loadingMore, focused, count, loadAhead]);
+  useNextPage(
+    { hasMore, busy: loadingMore, answeredAt, load: onLoadMore },
+    focused,
+    focused >= count - loadAhead,
+  );
 
   // What a card does when the focus arrives. It changes only with the row count (a page loading),
   // so the cards, which are memoised, are not redrawn by a focus move.

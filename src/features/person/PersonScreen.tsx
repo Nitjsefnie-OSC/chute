@@ -203,6 +203,7 @@ export function PersonScreen({ target, memory, onPlay, onOpenDetail, onBack }: P
         getKey={(item) => item.content_id}
         hasMore={titles.hasNextPage}
         loadingMore={titles.isFetchingNextPage}
+        answeredAt={titles.dataUpdatedAt}
         onLoadMore={() => void titles.fetchNextPage()}
         memory={memory.grid}
         artUrl={artUrl}

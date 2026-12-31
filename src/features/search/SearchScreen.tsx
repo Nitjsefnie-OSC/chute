@@ -316,6 +316,7 @@ export function SearchScreen({
         getKey={titleKey}
         hasMore={titles.hasNextPage}
         loadingMore={titles.isFetchingNextPage}
+        answeredAt={titles.dataUpdatedAt}
         onLoadMore={() => void titles.fetchNextPage()}
         memory={memory.indices}
         artUrl={artUrl}

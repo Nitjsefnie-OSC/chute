@@ -113,6 +113,7 @@ export function EpisodeGrid({
         getKey={episodeId}
         hasMore={false}
         loadingMore={false}
+        answeredAt={0}
         onLoadMore={noop}
         memory={memory}
         artUrl={artUrl}
