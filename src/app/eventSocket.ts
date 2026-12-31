@@ -17,6 +17,8 @@ interface Subscription {
   onGap: () => void;
   onAccessChanged: () => void;
   onDisconnect: () => void;
+  /** The app is in the foreground again, with a socket or without one. */
+  onReturn: () => void;
 }
 
 function parseFrame(text: unknown) {
@@ -52,7 +54,7 @@ export function watchEvents(silo: SiloContextValue, listen: (profileId: string) 
 
 function subscribe(
   { baseUrl, client, session }: SiloContextValue,
-  { channels, onGap, onAccessChanged, onDisconnect }: Subscription,
+  { channels, onGap, onAccessChanged, onDisconnect, onReturn }: Subscription,
 ) {
   const origin = new URL(baseUrl);
   const scheme = origin.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -190,10 +192,14 @@ function subscribe(
       else void connect();
     }
   }
-  document.addEventListener('visibilitychange', visibility);
+  function visibilityChanged() {
+    visibility();
+    if (!document.hidden) onReturn();
+  }
+  document.addEventListener('visibilitychange', visibilityChanged);
   visibility();
   return () => {
-    document.removeEventListener('visibilitychange', visibility);
+    document.removeEventListener('visibilitychange', visibilityChanged);
     disconnect();
   };
 }

@@ -29,6 +29,7 @@ export function watchProfile(silo: SiloContextValue, client: QueryClient) {
         reads.reset();
         notifications.reset();
       },
+      onReturn: notifications.catchUp,
       onAccessChanged() {
         const canRefresh = notLosingTitles(client);
         void client.invalidateQueries({
