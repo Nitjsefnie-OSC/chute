@@ -139,6 +139,7 @@ export function BrowseFrame({
         getKey={(item) => item.content_id}
         hasMore={paged && pages.hasNextPage}
         loadingMore={paged && pages.isFetchingNextPage}
+        answeredAt={pages.dataUpdatedAt}
         onLoadMore={() => void pages.fetchNextPage()}
         memory={memory}
         onWindow={onWindow}

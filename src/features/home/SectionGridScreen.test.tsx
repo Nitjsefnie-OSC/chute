@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { HttpResponse } from 'msw';
+import { delay, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Session } from '../../api/session';
@@ -123,6 +123,36 @@ describe('SectionGridScreen', () => {
     });
     expect(seen).toHaveLength(3);
     expect(getCurrentFocusKey()).toBe(gridCardKey('trending', 't67'));
+  });
+
+  it('keeps its titles when a further page fails, and asks for it again at the next step only', async () => {
+    let failed = 0;
+    // In steps, since the page is only drawn again at the end of each.
+    const wait = async () => {
+      for (let i = 0; i < 4; i += 1) await act(() => delay(25));
+    };
+    serveHome(server, {
+      page: async (params) => {
+        if (params.has('cursor')) {
+          failed += 1;
+          // Not at once: the grid would not see that the page was on its way.
+          await delay(10);
+          return new HttpResponse(null, { status: 500 });
+        }
+        return { ...catalogPage(titles(0, 30)), page: { has_more: true, next_cursor: 'c2' } };
+      },
+    });
+    setup();
+    await waitFor(() => expect(getCurrentFocusKey()).toBe(gridCardKey('trending', 't1')));
+    await down(2);
+    await waitFor(() => expect(failed).toBe(1));
+    await wait();
+    expect(failed).toBe(1);
+    expect(getCurrentFocusKey()).toBe(gridCardKey('trending', 't13'));
+    await down(1);
+    await waitFor(() => expect(failed).toBe(2));
+    await wait();
+    expect(failed).toBe(2);
   });
 
   it('shows an error with Try again when the first page fails, and recovers', async () => {

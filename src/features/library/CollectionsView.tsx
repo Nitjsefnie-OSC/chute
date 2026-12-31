@@ -131,6 +131,7 @@ export function CollectionsView({
         getKey={(card) => card.id}
         hasMore={false}
         loadingMore={false}
+        answeredAt={0}
         onLoadMore={() => undefined}
         memory={memory.indices}
         renderCard={(card, ctx) => (

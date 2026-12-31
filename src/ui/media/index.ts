@@ -65,5 +65,6 @@ export { thumbhashColor, thumbhashPreview } from './thumbhash';
 export { tmdbPicture } from './tmdb';
 export { useMediaUrl } from './useMediaUrl';
 export { useActiveRow } from './useActiveRow';
+export { useNextPage } from './useNextPage';
 export { ROW_IDLE_MS, useRowWindow } from './useRowWindow';
 export type { RowReach, RowWindow } from './useRowWindow';

@@ -84,6 +84,7 @@ export function SectionGridScreen({
         getKey={(item) => item.content_id}
         hasMore={pages.hasNextPage}
         loadingMore={pages.isFetchingNextPage}
+        answeredAt={pages.dataUpdatedAt}
         onLoadMore={() => void pages.fetchNextPage()}
         memory={memory}
         renderCard={(item, ctx) => (
