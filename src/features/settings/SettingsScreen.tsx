@@ -741,7 +741,6 @@ export function SettingsScreen({
     {
       id: 'about',
       title: 'settings.section.about',
-      // Text only: no control carries this key, so Right finds nothing to enter and drops the press.
       rows: [{ focusKey: 'settings-about', element: <AboutRow /> }],
     },
   ];

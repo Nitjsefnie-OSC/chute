@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { buildNotices } from '../../scripts/third-party-notices.mjs';
 import { distIndexUrl } from '../paths.ts';
 import { pressPlayKey, startFakeSilo, stopFakeServers } from '../fakeSilo.ts';
 import {
@@ -1128,10 +1131,10 @@ test('Settings: Show Next Up "Aus" writes the switch only, and the end of an epi
   ).toHaveLength(1);
 });
 
-test('Settings: About Chute is read without a control in it: OK shows it whole, Right stays on its entry, and Back and Up go on from there', async ({
+test('Settings: About Chute shows attribution, source and the bundled notices, with remote scrolling and Back', async ({
   page,
 }) => {
-  // The narrow window in the largest text: nothing in this section can scroll, so all of it has to fit.
+  // Keep the complete About section visible, even in the narrow window with the largest text.
   const { origin } = await startFakeSilo({ subtitles: true, rewatch: true, largeText: true });
   await page.setViewportSize({ width: 1280, height: 720 });
   await openSettingsFromHome(page, origin);
@@ -1151,11 +1154,46 @@ test('Settings: About Chute is read without a control in it: OK shows it whole, 
     ),
   ).toBeInViewport({ ratio: 1 });
 
+  await expect(pane.getByText('MPL-2.0', { exact: false })).toBeInViewport({ ratio: 1 });
+  await expect(pane.getByText('https://github.com/Thazzr/chute', { exact: false })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(pane.getByRole('img', { name: 'QR-Code zum Quellcode-Repository' })).toBeInViewport({
+    ratio: 1,
+  });
   await page.keyboard.press('ArrowRight');
+  const entry = pane.getByRole('button', { name: 'Drittanbieterhinweise' });
+  await expect(entry).toBeFocused();
+  await expect(entry).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Drittanbieterhinweise' });
+  const scroll = dialog.getByTestId('synopsis-scroll');
+  await expect(dialog.getByRole('button', { name: 'Schließen' })).toBeFocused();
+  const expected = readFileSync(
+    new URL('../../dist/THIRD_PARTY_NOTICES.txt', import.meta.url),
+    'utf-8',
+  );
+  const generated = buildNotices(fileURLToPath(new URL('../..', import.meta.url)));
+  expect(generated.problems).toEqual([]);
+  expect(expected).toBe(generated.text);
+  expect(await dialog.getByTestId('synopsis-full').textContent()).toBe(expected);
+  await expect(scroll).toHaveAttribute('data-more-above', 'false');
+  await expect(scroll).toHaveAttribute('data-more-below', 'true');
+  await page.keyboard.press('ArrowDown');
+  await expect(scroll).toHaveAttribute('data-more-above', 'true');
+  await page.keyboard.press('ArrowUp');
+  await expect(scroll).toHaveAttribute('data-more-above', 'false');
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  await expect(entry).toBeFocused();
+  await page.keyboard.press('Escape');
   await expect(about).toBeFocused();
   await page.keyboard.press('ArrowUp');
   await expect(page.getByRole('button', { name: 'Dieser TV' })).toBeFocused();
   await page.keyboard.press('ArrowRight');
+  await expect(entry).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(about).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('home')).toBeVisible();
 });
