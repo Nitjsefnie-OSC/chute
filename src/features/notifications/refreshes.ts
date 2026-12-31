@@ -26,13 +26,20 @@ export function notificationRefreshes(
     requestsToo = false;
   }
 
+  const readAgain = () => void readNotificationsAgain(queryClient, baseUrl, profileId, 'active');
+
   return {
+    /**
+     * Not every server tells of new ones over the socket, and none does while the app is in the background.
+     * A read that was under way when the app was left is not waited for: it can have the old state.
+     */
+    catchUp: readAgain,
     frame({ type, event, data }: { type?: unknown; event?: unknown; data?: unknown }) {
       if (type !== 'snapshot' && !(type === 'event' && EVENTS.includes(event))) return;
       // A snapshot lists the unread ones, and with them what became of requests while nobody listened.
       if ([data].flat().some(isOfRequest)) requestsToo = true;
       timer ??= setTimeout(() => {
-        void readNotificationsAgain(queryClient, baseUrl, profileId, 'active');
+        readAgain();
         if (requestsToo) void queryClient.invalidateQueries({ queryKey: REQUEST_READS });
         reset();
       }, COLLECT_MS);

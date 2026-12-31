@@ -55,8 +55,6 @@ export function useUnreadCount(enabled = true): number {
   const { data = 0 } = useQuery({
     queryKey: [...reads, 'count'],
     enabled,
-    // Not every server tells of new ones over the socket, and none does while the app is in the background.
-    refetchOnWindowFocus: 'always',
     queryFn: async () => {
       const { data, error, response } = await client.GET('/api/v2/notifications/unread-count', {});
       if (!data) throw toApiError(error, response);
@@ -80,7 +78,6 @@ export function useNotifications(filter: NotificationFilter) {
   const { client, reads } = useReader();
   return useInfiniteQuery({
     queryKey: [...reads, 'list', filter],
-    refetchOnWindowFocus: 'always',
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => {
       const { data, error, response } = await client.GET('/api/v2/notifications', {

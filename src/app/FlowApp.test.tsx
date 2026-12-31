@@ -203,7 +203,7 @@ describe('live catalog artwork', () => {
   function show(state: 'hidden' | 'visible') {
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(state === 'hidden');
-    fireEvent(document, new Event('visibilitychange'));
+    fireEvent(document, new Event('visibilitychange', { bubbles: true }));
   }
 
   function events(channels = ['catalog'], allowed = true) {
@@ -320,6 +320,46 @@ describe('live catalog artwork', () => {
     vi.useRealTimers();
     await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
     expect(reads).toEqual({ count: 6, requests: 4 });
+  });
+
+  it('shows what arrived while the app was away, also when it was left during a read of the notifications', async () => {
+    serveData();
+    signedIn(BASE_URL, 'p1');
+    // This server does not tell of notifications: only the return has them read again.
+    events();
+    const titled = (id: string, title: string) =>
+      notification({ id, type: 'issue.reply', reason_flags: { title } });
+    let inbox = [titled('n1', 'Moss')];
+    let hold = false;
+    const held: (() => void)[] = [];
+    const answer = async (body: object) => {
+      if (hold) await new Promise<void>((resolve) => held.push(resolve));
+      return HttpResponse.json(body);
+    };
+    server.use(
+      http.get(`${NOTIFICATIONS}/capabilities`, () =>
+        HttpResponse.json(notificationCapabilities()),
+      ),
+      http.get(`${NOTIFICATIONS}/unread-count`, () => answer({ count: inbox.length })),
+      http.get(NOTIFICATIONS, () =>
+        answer({ items: inbox, page: { has_more: false }, read_cutoff: 'c' }),
+      ),
+    );
+    flow();
+    await pickFromGroup('Discover', 'Notifications, 1 unread');
+    await screen.findByRole('button', { name: /Moss/ });
+    show('hidden');
+    hold = true;
+    show('visible');
+    await waitFor(() => expect(held).toHaveLength(2));
+
+    show('hidden');
+    inbox = [titled('n2', 'Fern'), ...inbox];
+    hold = false;
+    show('visible');
+    held.forEach((release) => release());
+    expect(await screen.findByRole('button', { name: /Fern/ })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Unread (2)' })).toBeInTheDocument();
   });
 
   it('renews a lost connection and closes it when the profile, server or session ends', async () => {
