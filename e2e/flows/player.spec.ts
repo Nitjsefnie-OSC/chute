@@ -722,7 +722,36 @@ test('player: repeated stalls ask to lower the quality, Lower sends a quality_ch
   );
 });
 
-test('player: the end screen comes 30 s before the end, counts down after it and plays the next episode, and the last episode shows the finished state, keyboard only', async ({
+test('player: OK on the button in the credits plays the next episode, keyboard only', async ({
+  page,
+}) => {
+  const { origin } = await startFakeSilo({ rewatch: true, seasons: 1, upNext: {}, credits: true });
+  await playRewatchFromHome(page, origin);
+  await expect(page.getByTestId('player-detail')).toContainText('EPISODE 1.1');
+  await armVideo(page);
+  await moveTo(page, 2590);
+  await expect(page.getByTestId('player-skip')).toHaveText('Nächste Folge');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('player-detail')).toContainText('EPISODE 1.2');
+});
+
+test('player: the count runs beside the mini player, and the next episode starts with the end', async ({
+  page,
+}) => {
+  const { origin } = await startFakeSilo({ rewatch: true, seasons: 1, upNext: {} });
+  await playRewatchFromHome(page, origin);
+  await expect(page.getByTestId('player-detail')).toContainText('EPISODE 1.1');
+  await armVideo(page);
+  await moveTo(page, 2670);
+  await expect(page.getByTestId('player-end-startsin')).toHaveText('Startet in 30 Sek.');
+  await moveTo(page, 2688);
+  await expect(page.getByTestId('player-end-startsin')).toHaveText('Startet in 12 Sek.');
+  await page.evaluate('window.__endVideo()');
+  // Well within the 10 s an end screen counts that comes only with the end.
+  await expect(page.getByTestId('player-detail')).toContainText('EPISODE 1.2', { timeout: 5_000 });
+});
+
+test('player: the end screen comes 30 s before the end, counts down and plays the next episode, and the last episode shows the finished state, keyboard only', async ({
   page,
 }) => {
   const { origin, seen } = await startFakeSilo({
@@ -736,8 +765,8 @@ test('player: the end screen comes 30 s before the end, counts down after it and
   await expect(page.getByTestId('player-detail')).toContainText('EPISODE 1.1');
   await armVideo(page);
 
-  // 40 s before the end nothing shows; at 30 s the end screen covers the picture and waits for the
-  // credits to end.
+  // 40 s before the end nothing shows; at 30 s the end screen covers the picture and counts
+  // what is left.
   await moveTo(page, 2660);
   await expect(page.getByTestId('player-end')).toHaveCount(0);
   await expect(page.getByTestId('player-upnext')).toHaveCount(0);
@@ -751,9 +780,7 @@ test('player: the end screen comes 30 s before the end, counts down after it and
     'The Long Night of the Patrol Car',
   );
   await expect(page.getByTestId('player-end-meta')).toHaveText('1. Januar 20262 Std. 8 Min.');
-  await expect(page.getByTestId('player-end-waits')).toHaveText(
-    'Startet automatisch nach dem Abspann',
-  );
+  await expect(page.getByTestId('player-end-startsin')).toHaveText('Startet in 30 Sek.');
   await expect(page.getByRole('button', { name: 'Nächste Folge abspielen' })).toBeFocused();
   const covered = (await end.boundingBox())!;
   expect([covered.x, covered.y, covered.width, covered.height]).toEqual([0, 0, 1920, 1080]);
@@ -875,7 +902,7 @@ test('player: the end screen comes 30 s before the end, counts down after it and
   await expect(mini).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('button', { name: 'Nächste Folge abspielen' })).toBeFocused();
-  // Still waiting for the end: nothing starts by itself.
+  // The picture stands still, and the count with it: nothing starts by itself.
   await page.waitForTimeout(1500);
   expect(starts()).toHaveLength(1);
 
@@ -909,7 +936,8 @@ test('player: the end screen comes 30 s before the end, counts down after it and
   await expect(mini).toBeDisabled();
   await expect(page.locator('.player')).toHaveAttribute('data-end', 'ended');
 
-  // The countdown takes the note's place, so nothing moves, and the next episode starts by itself.
+  // The countdown after the end stands where the one before it stood, so nothing moves, and the next
+  // episode starts by itself.
   await expect(page.getByTestId('player-end-startsin')).toContainText('Startet in');
   expect(await boxOf(autoPlay)).toEqual(switchBox);
   await expect.poll(() => starts().length, { timeout: 20_000 }).toBe(2);

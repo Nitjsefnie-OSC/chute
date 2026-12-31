@@ -69,8 +69,18 @@ export function activeSegmentIndex(segments: readonly Segment[], seconds: number
 }
 
 /** Skipping this segment ends the stream: it runs to the end of the title. */
-export function runsToEnd(segment: Segment, duration: number): boolean {
+function runsToEnd(segment: Segment, duration: number): boolean {
   return duration > 0 && duration - segment.end <= CREDITS_TO_END_SECONDS;
+}
+
+/**
+ * What skipping a segment does: a seek to these seconds, which is the very end for one that runs to
+ * it, or, from the credits or the preview at the end of an episode that `hasNext`, the next episode.
+ */
+export function skipTarget(segment: Segment, duration: number, hasNext: boolean): number | 'next' {
+  if (!runsToEnd(segment, duration)) return segment.end;
+  const closing = segment.kind === 'credits' || segment.kind === 'preview';
+  return hasNext && closing ? 'next' : duration;
 }
 
 /** The segment under a preview time: of those that hold it, the shortest wins. */

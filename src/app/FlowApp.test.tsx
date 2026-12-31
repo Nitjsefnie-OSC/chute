@@ -1710,9 +1710,9 @@ describe('FlowApp', () => {
         fireEvent.ended(video);
       };
       await endEpisode();
-      // The first end screen's countdown runs out: an automatic start opens the next episode.
-      expect(await screen.findByTestId('player-end-startsin')).toBeInTheDocument();
-      await waitFor(() => expect(calls.start).toHaveLength(2), { timeout: 15_000 });
+      // The first end screen's countdown is over with the stream: an automatic start opens the
+      // next episode.
+      await waitFor(() => expect(calls.start).toHaveLength(2));
       await waitFor(() => expect(screen.queryByTestId('player-end')).toBeNull());
       // That was the one automatic advance: the new player's end screen waits for the viewer.
       await endEpisode();
