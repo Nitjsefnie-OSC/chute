@@ -3,7 +3,13 @@ import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { toApiError } from '../../../api/client';
 import { useSilo, type SiloContextValue } from '../../../app/SiloContext';
-import { FocusGroup, moveFocusTo, useBackHandler, useReturnFocus } from '../../../app/nav';
+import {
+  FocusGroup,
+  moveFocusTo,
+  setFocus,
+  useBackHandler,
+  useReturnFocus,
+} from '../../../app/nav';
 import { Button } from '../../../app/ui';
 import { useT } from '../../../i18n';
 import type { S } from '../../../playback/session/types';
@@ -93,7 +99,9 @@ function OptionsPage({ title, choices, close, previous, next, error }: Options) 
   const key = (index: number) => 'live-option-' + index;
   const [firstFocus] = useState(() => key(selected + Number(!!previous)));
   useEffect(() => {
-    moveFocusTo(firstFocus);
+    // Not moveFocusTo: the key press that opens the list is still under way, and the navigation
+    // does not know the new buttons until it has ended.
+    void setFocus(firstFocus);
   }, [firstFocus]);
   return (
     <FocusGroup
@@ -172,7 +180,7 @@ export function ChannelList({
   useReturnFocus('live-toggle');
   useBackHandler(close);
   useEffect(() => {
-    if (query.isPending) moveFocusTo('live-cancel');
+    if (query.isPending) void setFocus('live-cancel');
   }, [query.isPending]);
   if (query.isPending) {
     return (
